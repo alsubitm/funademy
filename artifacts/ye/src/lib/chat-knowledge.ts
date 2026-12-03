@@ -102,7 +102,7 @@ async function loadLiveKnowledge(): Promise<KnowledgeSource[]> {
       titleAr: 'سياسة الاسترداد والإلغاء',
       titleEn: 'Refunds & Cancellation',
       url: '/terms',
-      text: clean('قبل بداية البرنامج استرداد كامل. بعد البداية تخصم الحصص المنفذة. طلبات الاسترداد عبر الدعم وتعالج خلال 5–10 أيام عمل | Full refund before program start; delivered classes deducted after start; requests through support, processed in 5–10 business days'),
+      text: clean('استرداد كامل رسوم الحصص خلال ٧ أيام من الدفع أو قبل أول حصة للطفل (أيهما أبعد)، وبعدها لا تُسترد رسوم الشهر المدفوع. رسوم الطقم تُسترد فقط عند إعادته كاملًا وبحالة جيدة. طلبات الاسترداد عبر الدعم وتعالج خلال 5–10 أيام عمل | Full class-fee refund within 7 days of paying or any time before the child\'s first class (whichever is later); after that the month\'s class fee is not refundable. The kit fee is refunded only if the kit is returned complete and in good condition. Requests through support, processed in 5–10 business days'),
     },
     ...programs.map((p) => ({
       id: `program:${p.id}`,

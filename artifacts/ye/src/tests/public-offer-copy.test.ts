@@ -74,6 +74,8 @@ describe('public offer wording is consistent: live online only', () => {
     expect(OFFER.en.formatShort).toBe('Live online');
     expect(OFFER.ar.term).toContain('الجزء الثاني');
     expect(OFFER.en.term).toContain('Part 2');
+    expect(OFFER.ar.term).toContain('سبتمبر ٢٠٢٧');
+    expect(OFFER.en.term).toContain('September 2027');
     expect(OFFER).not.toHaveProperty('ar.venue');
   });
 
@@ -99,6 +101,18 @@ describe('public offer wording is consistent: live online only', () => {
     expect(home).toContain('data-testid="link-sticky-trial"');
     expect(home).not.toContain('mailto:${EMAIL}?subject');
     expect(home).not.toMatch(/\['\/admin',/);
+  });
+
+  it('the terms state the owner refund rule, not pro-rata refunds', () => {
+    const ar = read('app/(ar)/terms/page.tsx');
+    const en = read('app/en/terms/page.tsx');
+    expect(ar).toContain('خلال ٧ أيام من الدفع، أو في أي وقت قبل أول حصة لطفلك');
+    expect(ar).toContain('تُسترد فقط عند إعادة الطقم');
+    expect(ar).not.toContain('يُخصم ما يعادل قيمة الحصص المنفذة');
+    expect(en).toContain('within 7 days of paying, or at any time before your child’s first class');
+    expect(en).toContain('refunded only if the kit is returned');
+    expect(en).not.toContain('the value of delivered classes is deducted');
+    expect(read('lib/chat-knowledge.ts')).not.toContain('delivered classes deducted');
   });
 
   it('the chat assistant is told the current offer', () => {

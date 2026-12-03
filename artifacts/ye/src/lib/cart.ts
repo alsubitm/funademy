@@ -105,13 +105,32 @@ export function kitFeeFor(run: { format: string; kitFeeSar: number }): number {
 }
 
 /**
+ * Owner rule (3 Dec 2026): one kit per child PER PROGRAMME. A child who already
+ * has this programme's kit (a shipment that was not returned or cancelled)
+ * pays only the class fee when moving group or continuing into Part 2; a new
+ * kit is charged only for a different programme. Keys are `${studentId}:${programId}`.
+ */
+export async function kitsAlreadyHeld(familyId: number): Promise<Set<string>> {
+  const shipments = await prisma.kitShipment.findMany({
+    where: { familyId, enrollmentId: { not: null }, status: { notIn: ['returned', 'cancelled'] } },
+    select: { enrollmentId: true },
+  });
+  if (shipments.length === 0) return new Set();
+  const enrollments = await prisma.enrollment.findMany({
+    where: { id: { in: shipments.map((s) => s.enrollmentId!) }, student: { familyId } },
+    select: { studentId: true, courseRun: { select: { programId: true } } },
+  });
+  return new Set(enrollments.map((e) => `${e.studentId}:${e.courseRun.programId}`));
+}
+
+/**
  * Validate cart items against the DB (ownership, active run, age eligibility)
  * and price them. Invalid items are dropped. Discount: full price for the
  * item with the highest base price, 10% off every additional item.
  */
 export async function priceCart(familyId: number, items: CartItem[]): Promise<PricedCart> {
   const currentYear = new Date().getFullYear();
-  const [family, students, runs, trialBookings] = await Promise.all([
+  const [family, students, runs, trialBookings, kitHeld] = await Promise.all([
     prisma.family.findUnique({ where: { id: familyId }, select: { phone: true } }),
     prisma.student.findMany({ where: { familyId, id: { in: items.map((i) => i.studentId) } } }),
     prisma.courseRun.findMany({
@@ -121,6 +140,7 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
     prisma.booking.findMany({
       where: { id: { in: items.flatMap((i) => i.trialBookingId ? [i.trialBookingId] : []) } },
     }),
+    kitsAlreadyHeld(familyId),
   ]);
   const sMap = new Map(students.map((s) => [s.id, s]));
   const rMap = new Map(runs.map((r) => [r.id, r]));
@@ -156,8 +176,11 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
 
   const priced: PricedItem[] = valid.map(({ s, r, trialBookingId }, idx) => {
     const discountPct = idx === 0 ? 0 : SIBLING_DISCOUNT_PCT;
-    // Sibling discount applies to the class fee only; the kit is charged in full.
-    const kitSar = kitFeeFor(r);
+    // Sibling discount applies to the class fee only; the kit is charged in full,
+    // once per child per programme (also within this cart).
+    const kitKey = `${s.id}:${r.programId}`;
+    const kitSar = kitHeld.has(kitKey) ? 0 : kitFeeFor(r);
+    if (kitSar > 0) kitHeld.add(kitKey);
     const totalSar = effectiveMonthlySar(r.monthlyPriceSar, discountPct) + kitSar;
     return {
       studentId: s.id,
