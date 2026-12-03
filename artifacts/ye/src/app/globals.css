@@ -557,7 +557,8 @@ body{background:linear-gradient(180deg,var(--v6-navy) 0%,#091d52 42%,var(--v6-de
 .site-footer{background:var(--ink);color:rgba(255,255,255,0.7);padding:80px 0 40px;position:relative}
 .site-footer::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent)}
 .fgrid{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr;gap:40px}
-@media(max-width:960px){.fgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:960px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fgrid>*{min-width:0}.fgrid a{overflow-wrap:anywhere}}
+@media(max-width:480px){.fgrid{gap:28px 20px}}
 .site-footer h4{color:#fff;font-family:var(--font-display);font-size:16px;margin-bottom:20px;letter-spacing:0.02em}
 .site-footer nav ul{list-style:none;padding:0;margin:0}
 .site-footer nav ul li{padding:0;margin:0}
