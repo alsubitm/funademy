@@ -104,21 +104,27 @@ describe.each(['ar', 'en'] as const)('classroom location rendering (%s)', (lang)
     checkLocation(renderToStaticMarkup(createElement(ClassroomLocation, { lang, location })), lang, location);
   });
 
-  it('shows a city map before trial phone verification', () => {
-    checkLocation(renderClient(createElement(BookingFlow, { lang, programs: [program], slots: [] }), []), lang, null);
-  });
+  // BookingFlow useState call order: step, programId, format, slotId, ageFilter,
+  // details, family, booked, error, validationAttempted.
+  // Steps: 3 = time (slot list), 5 = phone verification (last), 6 = booked.
+  const details = { parentName: 'Parent', childFirstName: 'Child', childBirthYear: '2018', email: '', contactConsent: true };
+  const family = { phone: '0500000000', parentName: 'Parent', students: [] };
+  const booked = { when: 'Sunday — 16:00', meetUrl: null, emailInvite: false };
+  const marker = { 3: 'slot-list', 5: 'bk-verify', 6: 'success-box' } as const;
 
   for (const location of [null, 'Riyadh', 'الرياض', venue]) {
-    it.each([2, 4])(`keeps the selected trial location at step %s (${location})`, (step) => {
+    it.each([3, 5, 6] as const)(`keeps the selected trial location at step %s (${location})`, (step) => {
       const html = renderClient(createElement(BookingFlow, {
         lang, programs: [program], slots: [run('Wrong venue', 11), run(location)],
       }), [
-        step, 1, 12, null, 'Parent', '', 'Child', '2018', '', true, null, '', true,
+        step, 1, 'in_person', 12, null, details,
+        step === 5 ? null : family, step === 6 ? booked : null, '', true,
       ]);
-      expect(html).toContain(step === 2 ? 'slot-list' : 'success-box');
-      if (step === 2) expect(html).toContain(location === venue ? 'class="slot-item sel"' : 'class="slot-item full"');
+      expect(html).toContain(marker[step]);
+      if (step === 3) expect(html).toContain(location === venue ? 'class="slot-item sel"' : 'class="slot-item full"');
+      // The phone is verified last: the summary above the code step already shows the place.
       checkLocation(html, lang, location);
-      if (step === 4) expect(html).not.toContain('Wrong venue');
+      if (step !== 3) expect(html).not.toContain('Wrong venue');
     });
 
     it.each([false, true])(`keeps enrollment location in selection/confirmation done=%s (${location})`, (confirmed) => {

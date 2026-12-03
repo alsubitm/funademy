@@ -60,12 +60,18 @@ export async function createTrialBooking(input: TrialInput) {
         if ((await trialSeatsLeftAt(tx, slot, trialStartsAt)) <= 0) throw new Error('slot_full');
         const reminderAt = new Date(trialStartsAt.getTime() - 24 * 60 * 60_000);
         const followUpAt = new Date(trialStartsAt.getTime() + 60 * 60_000);
+        // Email is optional. Without one the family is reached by phone/WhatsApp
+        // (contactChannel 'phone'): reminderAt/followUpAt still drive the admin
+        // pipeline, but no email reminder/follow-up is queued.
+        const email = input.email?.trim() || null;
         const booking = await tx.booking.create({
           data: {
-            programId: input.programId, slotId: input.slotId, parentName: input.parentName, phone: input.phone, email: input.email,
+            programId: input.programId, slotId: input.slotId, parentName: input.parentName, phone: input.phone, email,
             childFirstName: input.childFirstName, childBirthYear: input.childBirthYear, neighborhood: input.neighborhood || 'riyadh',
-            contactChannel: input.email ? 'email' : 'phone', contactConsentAt: new Date(), trialStartsAt, reminderAt, followUpAt,
-            communications: { create: [{ kind: 'reminder', dueAt: reminderAt }, { kind: 'follow_up', dueAt: followUpAt }] },
+            contactChannel: email ? 'email' : 'phone', contactConsentAt: new Date(), trialStartsAt, reminderAt, followUpAt,
+            ...(email
+              ? { communications: { create: [{ kind: 'reminder', dueAt: reminderAt }, { kind: 'follow_up', dueAt: followUpAt }] } }
+              : {}),
           },
         });
         return { booking, slot };
@@ -75,6 +81,10 @@ export async function createTrialBooking(input: TrialInput) {
 
   try {
     const { booking, slot } = created;
+    // The academy's own calendar event is always kept (it carries the Meet
+    // link for online trials and the staff schedule); the parent is invited
+    // as a guest only when they gave an email.
+    const guestEmail = booking.email;
     const existing = await prisma.appointment.findFirst({
       where: { kind: 'trial', programId: input.programId, startsAt: booking.trialStartsAt!, status: 'scheduled', calendarEventId: { not: null }, meetUrl: slot.format === 'online' ? { not: null } : null },
     });
@@ -83,19 +93,19 @@ export async function createTrialBooking(input: TrialInput) {
       meet = { eventId: existing.calendarEventId, meetUrl: existing.meetUrl };
       // Guest invitation failure must not hide an already-scheduled trial;
       // the original booking contract falls back to manual contact.
-      if (input.email) await addAttendeeToEvent(existing.calendarEventId, input.email).catch(() => {});
+      if (guestEmail) await addAttendeeToEvent(existing.calendarEventId, guestEmail).catch(() => {});
     } else {
       meet = await createMeetEvent({
         summary: `حصة تجريبية FunAdemy — ${slot.program.nameAr}`,
         description: slot.format === 'online' ? `حصة تجريبية عبر الإنترنت — ${slot.program.nameEn}` : `حصة تجريبية حضورية في الرياض\nالبرنامج: ${slot.program.nameAr} / ${slot.program.nameEn}\n${classroomLocation(slot.location, 'ar')}\nالبحث عن المقر في الخرائط: ${classroomMapUrl(slot.location)}`,
         inPerson: slot.format !== 'online',
         location: slot.format === 'online' ? undefined : slot.location,
-        startsAt: booking.trialStartsAt!, durationMin: CATALOG[slot.program.slug]?.lessonMin ?? 45, attendeeEmail: input.email,
+        startsAt: booking.trialStartsAt!, durationMin: CATALOG[slot.program.slug]?.lessonMin ?? 45, attendeeEmail: guestEmail,
       });
     }
     const appointment = await prisma.appointment.create({
       data: {
-        kind: 'trial', parentName: input.parentName, phone: input.phone, email: input.email, childFirstName: input.childFirstName,
+        kind: 'trial', parentName: input.parentName, phone: input.phone, email: guestEmail, childFirstName: input.childFirstName,
         programId: input.programId, bookingId: booking.id, startsAt: booking.trialStartsAt!,
         durationMin: CATALOG[slot.program.slug]?.lessonMin ?? 45, meetUrl: meet.meetUrl, calendarEventId: meet.eventId,
       },

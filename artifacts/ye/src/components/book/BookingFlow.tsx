@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { bookDict } from '@/app/(ar)/book/dict';
 import { waLink, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
@@ -9,20 +9,55 @@ import { classroomLocation, isCityOnlyLocation } from '@/lib/classroom-location'
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import '@/app/(ar)/account/page.css';
 
+type Lang = 'ar' | 'en';
+type Format = 'online' | 'in_person';
+type Program = { id: number; slug: string; nameAr: string; nameEn: string; ageMin: number; ageMax: number; kitCode?: string | null };
+type Slot = {
+  id: number; programId: number; weekday: number; time: string; format: string;
+  location?: string | null; seatsLeft: number;
+  /** Next weekly date (seats are counted per date) — set by the book pages. */
+  nextStartsAt?: string; dateLabel?: string; timeLabel?: string;
+};
+type Family = { phone: string; parentName: string; students: { id: number; firstName: string; birthYear: number }[] };
+type Details = { parentName: string; childFirstName: string; childBirthYear: string; email: string; contactConsent: boolean };
+type Booked = { when: string; meetUrl: string | null; emailInvite: boolean };
+/** 1 programme · 2 online/in-person · 3 time · 4 details · 5 phone verification · 6 booked */
+type Step = 1 | 2 | 3 | 4 | 5 | 6;
+
 type BookingFlowProps = {
-  programs: any[];
-  slots: any[];
-  lang: 'ar' | 'en';
+  programs: Program[];
+  slots: Slot[];
+  lang: Lang;
   preselectProgramSlug?: string;
   preselectAge?: number;
 };
 
+const FORMATS: Format[] = ['online', 'in_person'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMPTY_DETAILS: Details = { parentName: '', childFirstName: '', childBirthYear: '', email: '', contactConsent: false };
+
+/** Online slots never need a venue; in-person ones need a confirmed venue (not just "Riyadh"). */
+const isBookable = (s: Slot) => s.seatsLeft > 0 && !(s.format === 'in_person' && isCityOnlyLocation(s.location));
+
+const toFamily = (me: { phone?: string; parentName?: string; students?: Family['students'] }): Family => ({
+  phone: me.phone ?? '',
+  parentName: me.parentName ?? '',
+  students: Array.isArray(me.students) ? me.students : [],
+});
+
+/**
+ * Free-trial booking: programme → online/in-person → time → parent & child
+ * details → phone verification LAST (reuses the family OTP sign-in; the server
+ * only books for a verified family session) → booking is created automatically
+ * with the saved details.
+ *
+ * NOTE: src/tests/classroom-location-rendering.test.ts seeds this component's
+ * useState values BY CALL ORDER: step, programId, format, slotId, ageFilter,
+ * details, family, booked, error, validationAttempted. Keep it in sync.
+ */
 export function BookingFlow({ programs, slots, lang, preselectProgramSlug, preselectAge }: BookingFlowProps) {
   const d = bookDict[lang];
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [isPending, startTransition] = useTransition();
-
-  // State
+  const [step, setStep] = useState<Step>(1);
   const [programId, setProgramId] = useState<number | null>(() => {
     if (preselectProgramSlug) {
       const p = programs.find((p) => p.slug === preselectProgramSlug);
@@ -30,8 +65,18 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     }
     return null;
   });
+  const [format, setFormat] = useState<Format | null>(null);
   const [slotId, setSlotId] = useState<number | null>(null);
   const [ageFilter, setAgeFilterState] = useState<number | null>(preselectAge ?? null);
+  const [details, setDetails] = useState<Details>(EMPTY_DETAILS);
+  // undefined = still checking, null = not signed in, object = verified family session.
+  const [family, setFamily] = useState<Family | null | undefined>(undefined);
+  const [booked, setBooked] = useState<Booked | null>(null);
+  const [error, setError] = useState('');
+  const [validationAttempted, setValidationAttempted] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const submitting = useRef(false);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   // Fall back to the age remembered from other pages (sessionStorage);
   // an explicit ?age= in the URL takes priority.
@@ -44,182 +89,204 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     if (saved !== null) setAgeFilterState(saved);
   }, [preselectAge]);
 
+  // Already signed in? Then the code step is skipped and the parent name prefilled.
+  useEffect(() => {
+    let alive = true;
+    fetch('/svc/account/me', { cache: 'no-store' })
+      .then(async (res) => (res.ok ? toFamily(await res.json()) : null))
+      .catch(() => null)
+      .then((me) => {
+        if (!alive) return;
+        setFamily(me);
+        if (me?.parentName) setDetails((prev) => (prev.parentName.trim() ? prev : { ...prev, parentName: me.parentName }));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const setAgeFilter = (a: number | null) => {
     setAgeFilterState(a);
     saveAge(a);
   };
-  
-  const [parentName, setParentName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [childFirstName, setChildFirstName] = useState('');
-  const [childBirthYear, setChildBirthYear] = useState('');
-  const [email, setEmail] = useState('');
-  const [contactConsent, setContactConsent] = useState(false);
-  const neighborhood = 'riyadh';
-  const [appointment, setAppointment] = useState<{
-    startsAt: string;
-    meetUrl: string | null;
-    whenAr: string;
-    whenEn: string;
-  } | null>(null);
-  
-  const [error, setError] = useState('');
-  const [verified, setVerified] = useState(false);
-  const [validationAttempted, setValidationAttempted] = useState(false);
-  const invalidFields = {
-    parentName: validationAttempted && !parentName,
-    phone: validationAttempted && !/^(\+?966|0)?5\d{8}$/.test(phone.replace(/[\s-]/g, '')),
-    childFirstName: validationAttempted && !childFirstName,
-    childBirthYear: validationAttempted && !childBirthYear,
-    email: validationAttempted && !email.trim(),
-    contactConsent: validationAttempted && !contactConsent,
-  };
-  const fieldErrorProps = (invalid: boolean) => ({
-    'aria-invalid': invalid || undefined,
-    'aria-describedby': invalid && error ? 'book-error' : undefined,
-  });
+  const setField = <K extends keyof Details>(key: K, value: Details[K]) => setDetails((prev) => ({ ...prev, [key]: value }));
 
   // Derived
-  const programSlots = slots.filter((s) => s.programId === programId);
-  const filteredSlots = programSlots;
-  const selectedProgram = programs.find(p => p.id === programId);
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 15 }, (_, i) => currentYear - 18 + i).reverse();
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
+  const selectedProgram = programs.find((p) => p.id === programId);
+  const programName = selectedProgram ? (lang === 'ar' ? selectedProgram.nameAr : selectedProgram.nameEn) : '';
+  const programSlots = slots.filter((s) => s.programId === programId);
+  const formats = FORMATS.filter((f) => programSlots.some((s) => s.format === f && isBookable(s)));
+  const formatSlots = programSlots
+    .filter((s) => s.format === format)
+    .sort((a, b) => (a.nextStartsAt && b.nextStartsAt ? a.nextStartsAt.localeCompare(b.nextStartsAt) : 0));
+  const selectedSlot = slots.find((s) => s.id === slotId);
+  const slotWhen = (s: Slot) => (s.dateLabel && s.timeLabel ? `${s.dateLabel} — ${s.timeLabel}` : `${weekdays[s.weekday]} — ${s.time}`);
 
-  const nextStep = () => {
-    setError('');
-    if (step === 1 && !programId) {
-      setError(d.valError);
-      return;
-    }
-    if (step === 2 && !slotId) {
-      setError(d.valError);
-      return;
-    }
-    const chosen = slots.find(s => s.id === slotId);
-    if (step === 2 && (!chosen || chosen.seatsLeft <= 0 || (chosen.format === 'in_person' && isCityOnlyLocation(chosen.location)))) {
-      setError(lang === 'ar' ? 'الموعد أو المقر غير متاح للتأكيد بعد.' : 'This time or venue is not yet available for confirmation.');
-      return;
-    }
-    setStep((s) => (s + 1) as 1 | 2 | 3 | 4);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const currentYear = new Date().getFullYear();
+  const baseYears = Array.from({ length: 15 }, (_, i) => currentYear - 18 + i).reverse();
+  const chosenYear = Number(details.childBirthYear);
+  const years = chosenYear && !baseYears.includes(chosenYear) ? [chosenYear, ...baseYears] : baseYears;
+  const childAge = chosenYear ? currentYear - chosenYear : null;
+  const ageOk = !selectedProgram || childAge === null || (childAge >= selectedProgram.ageMin && childAge <= selectedProgram.ageMax);
+  const email = details.email.trim();
+  const emailOk = !email || (email.length <= 254 && EMAIL_RE.test(email));
+  const invalidFields = {
+    parentName: validationAttempted && !details.parentName.trim(),
+    childFirstName: validationAttempted && !details.childFirstName.trim(),
+    childBirthYear: validationAttempted && (!details.childBirthYear || !ageOk),
+    email: validationAttempted && !emailOk,
+    contactConsent: validationAttempted && !details.contactConsent,
+  };
+  const fieldErrorProps = (invalid: boolean, hintId?: string) => ({
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': invalid && error ? 'book-error' : hintId,
+  });
+  const ageError = selectedProgram ? d.ageError(selectedProgram.ageMin, selectedProgram.ageMax) : d.valError;
+  const detailsProblem = () => {
+    if (!details.parentName.trim() || !details.childFirstName.trim() || !details.childBirthYear || !details.contactConsent) return d.valError;
+    if (!ageOk) return ageError;
+    if (!emailOk) return d.emailError;
+    return '';
   };
 
-  const prevStep = () => {
-    setError('');
-    setStep((s) => (s - 1) as 1 | 2 | 3 | 4);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const go = (next: Step) => {
+    setStep(next);
+    boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const onSubmit = () => {
+  const submitBooking = (fam: Family) => {
+    if (submitting.current || !selectedProgram || !selectedSlot) return;
+    submitting.current = true;
     setError('');
-    setValidationAttempted(true);
-    if (!parentName || !phone || !childFirstName || !childBirthYear || !contactConsent || !email.trim()) {
-      setError(d.valError);
-      return;
-    }
-    
-    // validate phone (starts with 05 or +9665)
-    const cleanPhone = phone.replace(/[\s-]/g, '');
-    if (!/^(\+?966|0)?5\d{8}$/.test(cleanPhone)) {
-      setError(d.valError);
-      return;
-    }
-
     startTransition(async () => {
       try {
         const res = await fetch('/svc/bookings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            programId,
-            slotId,
-            parentName,
-            phone: cleanPhone,
-            childFirstName,
-            childBirthYear: Number(childBirthYear),
-            neighborhood,
-            email: email.trim() || undefined,
-            contactChannel: 'email',
-            contactConsent,
+            programId: selectedProgram.id,
+            slotId: selectedSlot.id,
+            parentName: details.parentName.trim() || fam.parentName,
+            phone: fam.phone,
+            childFirstName: details.childFirstName.trim(),
+            childBirthYear: Number(details.childBirthYear),
+            neighborhood: 'riyadh',
+            email: email || undefined,
+            contactConsent: details.contactConsent,
           }),
         });
-
         const data = await res.json().catch(() => null);
         if (res.status === 201) {
-          setAppointment(data?.appointment ?? null);
-          setStep(4);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else if (data?.error === 'slot_full' || data?.error === 'slot_not_found') {
+          setBooked({
+            when: (lang === 'ar' ? data?.trial?.whenAr : data?.trial?.whenEn) || slotWhen(selectedSlot),
+            meetUrl: data?.appointment?.meetUrl ?? null,
+            emailInvite: Boolean(email && data?.appointment),
+          });
+          go(6);
+        } else if (['slot_full', 'slot_not_found', 'venue_unconfirmed'].includes(data?.error)) {
           setError(d.slotFullError);
           setSlotId(null);
-          setStep(2);
+          go(3);
         } else if (res.status === 401) {
-          setVerified(false);
+          setFamily(null);
+          setError(d.verifyAgain);
+          go(5);
+        } else if (data?.error === 'already_booked') {
+          setError(d.alreadyBooked);
+        } else if (data?.error === 'program_not_eligible') {
+          setError(ageError);
+          go(4);
         } else if (data?.error === 'trial_limit' || data?.error === 'rate_limited') {
-          setError(lang === 'ar' ? 'تم بلوغ حد الحجز. يرجى المحاولة لاحقاً.' : 'Booking limit reached. Please try again later.');
+          setError(d.limitError);
         } else {
           setError(d.genericError);
         }
-      } catch (err) {
+      } catch {
         setError(d.genericError);
+      } finally {
+        submitting.current = false;
       }
     });
   };
 
-  const confirmWaLink = () => {
-    let msg = `${d.confirmMsg} (${childFirstName}) - ${selectedProgram?.nameEn}`;
-    if (appointment) {
-      msg += `\n${d.apptWhen}: ${lang === 'ar' ? appointment.whenAr : appointment.whenEn}`;
-      if (appointment.meetUrl) msg += `\n${d.apptJoin}: ${appointment.meetUrl}`;
+  const nextStep = () => {
+    setError('');
+    if (step === 1) {
+      if (!selectedProgram) return setError(d.valError);
+      if (!format || !formats.includes(format)) setFormat(formats.length === 1 ? formats[0] : null);
+      return go(2);
     }
+    if (step === 2) {
+      if (!format || !formats.includes(format)) return setError(d.valError);
+      if (selectedSlot && selectedSlot.format !== format) setSlotId(null);
+      return go(3);
+    }
+    if (step === 3) {
+      if (!selectedSlot) return setError(d.valError);
+      if (selectedSlot.format !== format || !isBookable(selectedSlot)) return setError(d.slotUnavailable);
+      return go(4);
+    }
+    if (step === 4) {
+      setValidationAttempted(true);
+      const problem = detailsProblem();
+      if (problem) return setError(problem);
+      if (family) return submitBooking(family);
+      return go(5);
+    }
+  };
+
+  const prevStep = () => {
+    setError('');
+    go(Math.max(1, step - 1) as Step);
+  };
+
+  const confirmWaLink = (when: string, meetUrl: string | null) => {
+    let msg = `${d.confirmMsg} (${details.childFirstName.trim()}) — ${programName}\n${d.sumWhen}: ${when}`;
+    if (meetUrl) msg += `\n${d.sumLink}: ${meetUrl}`;
     return waLink(msg);
   };
 
-  const waitlistWaLink = (programName: string) => {
-    return waLink(`${d.waitlistMsg} ${programName}`);
+  /** Programme, time (Riyadh), format and place — before verification and on confirmation. */
+  const summary = (done: Booked | null) => {
+    if (!selectedSlot) return null;
+    const online = selectedSlot.format === 'online';
+    const child = details.childFirstName.trim();
+    return (
+      <dl className="bk-sum">
+        <div><dt>{d.sumProgram}</dt><dd>{programName}</dd></div>
+        {child && <div><dt>{d.sumChild}</dt><dd>{child}</dd></div>}
+        <div><dt>{d.sumWhen}</dt><dd>{done?.when ?? slotWhen(selectedSlot)}</dd></div>
+        <div><dt>{d.sumFormat}</dt><dd>{online ? `💻 ${d.onlineTitle}` : `🏫 ${d.inPersonTitle}`}</dd></div>
+        {online ? (
+          done && (
+            <div>
+              <dt>{d.sumLink}</dt>
+              <dd>
+                {done.meetUrl ? (
+                  <a href={done.meetUrl} target="_blank" rel="noopener noreferrer" dir="ltr">{done.meetUrl}</a>
+                ) : d.linkLater}
+              </dd>
+            </div>
+          )
+        ) : (
+          <div><dt>{d.sumPlace}</dt><dd><ClassroomLocation location={selectedSlot.location} lang={lang} /></dd></div>
+        )}
+      </dl>
+    );
   };
 
-  if (!verified) {
-    return <div className="acct-pg">
-      <p>{lang === 'ar' ? 'يرجى تأكيد رقم الجوال لحجز مقعد تجريبي.' : 'Please verify your phone number to reserve a trial seat.'}</p>
-      <p><ClassroomLocation lang={lang} /></p>
-      <AccountFlow lang={lang} onAuthenticated={(family) => {
-        setPhone(family.phone);
-        setParentName(family.parentName);
-        setVerified(true);
-      }} />
-    </div>;
-  }
-
-  if (step === 4) {
+  if (step === 6) {
+    const done = booked ?? { when: selectedSlot ? slotWhen(selectedSlot) : '', meetUrl: null, emailInvite: false };
     return (
-      <div className="w-box">
+      <div className="w-box" ref={boxRef}>
         <div className="success-box">
-          <div className="icon">🎉</div>
+          <div className="icon" aria-hidden="true">🎉</div>
           <h3>{d.successTitle}</h3>
-          <p>{d.successDesc}</p>
-          <p>{slots.find(s => s.id === slotId)?.format === 'online' ? d.online : <ClassroomLocation location={slots.find((s) => s.id === slotId)?.location} lang={lang} />}</p>
-          {appointment ? (
-            <div className="appt-box" style={{ margin: '16px 0', padding: '14px', border: '1px solid var(--line)', borderRadius: '12px', textAlign: 'start' }}>
-              <p style={{ margin: '4px 0' }}>
-                🗓️ <b>{d.apptWhen}:</b> {lang === 'ar' ? appointment.whenAr : appointment.whenEn}
-              </p>
-              {appointment.meetUrl && (
-                <p style={{ margin: '4px 0' }}>
-                  🎥 <b>{d.apptJoin}:</b>{' '}
-                  <a href={appointment.meetUrl} target="_blank" rel="noopener noreferrer" dir="ltr">
-                    {appointment.meetUrl}
-                  </a>
-                </p>
-              )}
-              {email.trim() && <p style={{ margin: '4px 0' }}>{d.apptEmailSent}</p>}
-            </div>
-          ) : (
-            <p>{d.apptPending}</p>
-          )}
-          <a href={confirmWaLink()} target="_blank" rel="noopener noreferrer" className="btn wa">
+          <p>{d.successDesc(details.childFirstName.trim())}</p>
+          {summary(done)}
+          {done.emailInvite && <p className="bk-note">{d.apptEmailSent}</p>}
+          <a href={confirmWaLink(done.when, done.meetUrl)} target="_blank" rel="noopener noreferrer" className="btn bk-wa">
             {d.successWaBtn}
           </a>
         </div>
@@ -227,24 +294,30 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     );
   }
 
+  const stepLabels = family ? [d.step1, d.step2, d.step3, d.step4] : [d.step1, d.step2, d.step3, d.step4, d.step5];
+  const headings: Record<number, string> = { 1: d.selectProgram, 2: d.selectFormat, 3: d.selectSlot, 4: d.fillDetails, 5: d.verifyTitle };
+
   return (
-    <div className="w-box">
+    <div className="w-box" ref={boxRef}>
       <div className="w-header">
         {/* WCAG 1.3.1: step indicators as semantic ordered list with aria-current */}
-        <ol className="w-steps" aria-label={lang === 'ar' ? 'خطوات الحجز' : 'Booking steps'}>
-          {[d.step1, d.step2, d.step3].map((label, i) => (
-            <li
-              key={i}
-              className={`w-step ${step === i + 1 ? 'active' : step > i + 1 ? 'done' : ''}`}
-              aria-current={step === i + 1 ? 'step' : undefined}
-            >
-              {label}
-            </li>
-          ))}
+        <ol className="w-steps" aria-label={d.stepsLabel}>
+          {stepLabels.map((label, i) => {
+            // "٢. نوع الحصة" → number + name; on phones only the current step shows its name.
+            const [num, ...name] = label.split('. ');
+            return (
+              <li
+                key={i}
+                className={`w-step ${step === i + 1 ? 'active' : step > i + 1 ? 'done' : ''}`}
+                aria-current={step === i + 1 ? 'step' : undefined}
+              >
+                <span className="w-step-num">{num}</span>
+                <span className="w-step-name">. {name.join('. ')}</span>
+              </li>
+            );
+          })}
         </ol>
-        {step === 1 && <h3>{d.selectProgram}</h3>}
-        {step === 2 && <h3>{d.selectSlot}</h3>}
-        {step === 3 && <h3>{d.fillDetails}</h3>}
+        <h3>{headings[step]}</h3>
       </div>
 
       <div id="book-error" role="alert" aria-atomic="true" className={error ? 'err-box' : undefined}>{error}</div>
@@ -252,45 +325,89 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
       <div className="w-content">
         {step === 1 && (
           <>
-          <div className="fmt-question">
-            <span className="fmt-q-label">{lang === 'ar' ? 'كم عمر طفلك؟' : 'How old is your child?'}</span>
-            <div className="fmt-q-opts" role="group" aria-label={lang === 'ar' ? 'كم عمر طفلك؟' : 'How old is your child?'} style={{ flexWrap: 'wrap' }}>
-              <button type="button" aria-pressed={ageFilter === null} className={`fmt-q-btn ${ageFilter === null ? 'sel' : ''}`} onClick={() => setAgeFilter(null)}>
-                {lang === 'ar' ? 'الكل' : 'All'}
-              </button>
-              {Array.from({ length: 15 }, (_, i) => i + 4).map((a) => (
-                <button key={a} type="button" aria-pressed={ageFilter === a} className={`fmt-q-btn ${ageFilter === a ? 'sel' : ''}`} onClick={() => setAgeFilter(a)}>
-                  {a}
+            <div className="fmt-question">
+              <span className="fmt-q-label">{d.ageQ}</span>
+              <div className="fmt-q-opts" role="group" aria-label={d.ageQ} style={{ flexWrap: 'wrap' }}>
+                <button type="button" aria-pressed={ageFilter === null} className={`fmt-q-btn ${ageFilter === null ? 'sel' : ''}`} onClick={() => setAgeFilter(null)}>
+                  {d.ageAll}
                 </button>
-              ))}
+                {Array.from({ length: 15 }, (_, i) => i + 4).map((a) => (
+                  <button key={a} type="button" aria-pressed={ageFilter === a} className={`fmt-q-btn ${ageFilter === a ? 'sel' : ''}`} onClick={() => setAgeFilter(a)}>
+                    {a}
+                  </button>
+                ))}
+              </div>
             </div>
+            <div className="prog-grid">
+              {programs.filter((p) => ageFilter === null || (ageFilter >= p.ageMin && ageFilter <= p.ageMax) || p.id === programId).map((p) => {
+                const isSelected = p.id === programId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    className={`prog-card ${isSelected ? 'sel' : ''}`}
+                    onClick={() => {
+                      if (p.id !== programId) {
+                        setFormat(null);
+                        setSlotId(null);
+                      }
+                      setProgramId(p.id);
+                    }}
+                  >
+                    <div className="check">✓</div>
+                    {p.kitCode && <div className="p-code">{p.kitCode}</div>}
+                    <h4>{lang === 'ar' ? p.nameAr : p.nameEn}</h4>
+                    <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {step === 2 && (formats.length === 0 ? (
+          <div className="bk-empty">
+            <p>{d.noFormats}</p>
+            <a href={waLink(`${d.noFormatsMsg} ${programName}`)} target="_blank" rel="noopener noreferrer" className="btn bk-wa">
+              {d.noFormatsWa}
+            </a>
           </div>
-          <div className="prog-grid">
-            {programs.filter((p) => ageFilter === null || (ageFilter >= p.ageMin && ageFilter <= p.ageMax) || p.id === programId).map((p) => {
-              const isSelected = p.id === programId;
+        ) : (
+          <div className="prog-grid fmt-grid" role="group" aria-label={d.selectFormat}>
+            {formats.map((f) => {
+              const isSelected = format === f;
+              const count = programSlots.filter((s) => s.format === f && isBookable(s)).length;
               return (
                 <button
-                  key={p.id}
+                  key={f}
                   type="button"
                   aria-pressed={isSelected}
-                  className={`prog-card ${isSelected ? 'sel' : ''}`}
-                  onClick={() => { setProgramId(p.id); setSlotId(null); }}
+                  className={`prog-card fmt-card ${isSelected ? 'sel' : ''}`}
+                  onClick={() => {
+                    setFormat(f);
+                    if (selectedSlot && selectedSlot.format !== f) setSlotId(null);
+                  }}
                 >
                   <div className="check">✓</div>
-                  <div className="p-code">{p.kitCode}</div>
-                  <h4>{p.nameEn}</h4>
-                  <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
+                  <div className="fmt-icon" aria-hidden="true">{f === 'online' ? '💻' : '🏫'}</div>
+                  <h4>{f === 'online' ? d.onlineTitle : d.inPersonTitle}</h4>
+                  <div className="p-age">{f === 'online' ? d.onlineDesc : d.inPersonDesc}</div>
+                  <div className="fmt-count">{d.availableTimes(count)}</div>
                 </button>
               );
             })}
           </div>
-          </>
-        )}
+        ))}
 
-                {step === 2 && (
+        {step === 3 && (
           <div className="slot-list">
-            <p>{slots.find(s => s.id === slotId)?.format === 'online' ? d.online : <ClassroomLocation location={slots.find((s) => s.id === slotId)?.location} lang={lang} />}</p>
-            {filteredSlots.length === 0 ? (
+            {format === 'online' ? (
+              <p className="slot-where">{d.onlineWhere}</p>
+            ) : selectedSlot && selectedSlot.format === 'in_person' ? (
+              <p className="slot-where"><ClassroomLocation location={selectedSlot.location} lang={lang} /></p>
+            ) : null}
+            {formatSlots.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--mut)' }}>
                 <p>{d.noSlots}</p>
                 <button type="button" className="btn" style={{ marginTop: 14 }} onClick={() => window.location.reload()}>
@@ -298,7 +415,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                 </button>
               </div>
             ) : null}
-            {filteredSlots.map((s) => {
+            {formatSlots.map((s) => {
               const isFull = s.seatsLeft <= 0;
               const isSelected = s.id === slotId;
               const unconfirmed = s.format === 'in_person' && isCityOnlyLocation(s.location);
@@ -306,15 +423,15 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
               const slotInfo = (
                 <>
                   <div className="slot-main">
-                    <div className="slot-time">{weekdays[s.weekday]} — {s.time}</div>
+                    <div className="slot-time">{slotWhen(s)}</div>
                     <div className="slot-meta">
-                      <span className={`slot-fmt ${s.format}`}>{fmtLabel}</span>
-                      <span>{s.format === 'online' ? d.online : `📍 ${classroomLocation(s.location, lang)}`}</span>
+                      <span className={`slot-fmt ${s.format === 'online' ? 'online' : 'in-person'}`}>{fmtLabel}</span>
+                      <span>{s.format === 'online' ? 'Google Meet' : `📍 ${classroomLocation(s.location, lang)}`}</span>
                     </div>
                   </div>
                   <div className="slot-action">
                     <div className="slot-seats">
-                      {unconfirmed ? (lang === 'ar' ? 'المقر غير مؤكّد' : 'Venue unconfirmed') : isFull ? d.fullSlot : <><b>{s.seatsLeft}</b> {d.seatsLeft}</>}
+                      {unconfirmed ? d.venueUnconfirmed : isFull ? d.fullSlot : d.seatsLeft(s.seatsLeft)}
                     </div>
                   </div>
                 </>
@@ -324,7 +441,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                   <div key={s.id} className="slot-item full">
                     {slotInfo}
                     <a
-                      href={waitlistWaLink(selectedProgram?.nameEn || '')}
+                      href={waLink(`${d.waitlistMsg} ${programName}`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn"
@@ -339,7 +456,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                   key={s.id}
                   type="button"
                   aria-pressed={isSelected}
-                  className={`slot-item ${isSelected ? 'sel' : ''}`}
+                  className={isSelected ? 'slot-item sel' : 'slot-item'}
                   onClick={() => setSlotId(s.id)}
                 >
                   {slotInfo}
@@ -349,59 +466,105 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="form-grid">
+            {family && (
+              <p className="bk-verified">
+                {d.verifiedAs} <bdo dir="ltr">{family.phone}</bdo>
+              </p>
+            )}
+            {family && family.students.length > 0 && (
+              <div className="bk-kids" role="group" aria-label={d.pickChild}>
+                <span>{d.pickChild}</span>
+                {family.students.map((kid) => {
+                  const picked = details.childFirstName === kid.firstName && details.childBirthYear === String(kid.birthYear);
+                  return (
+                    <button
+                      key={kid.id}
+                      type="button"
+                      aria-pressed={picked}
+                      className={`fmt-q-btn ${picked ? 'sel' : ''}`}
+                      onClick={() => setDetails((prev) => ({ ...prev, childFirstName: kid.firstName, childBirthYear: String(kid.birthYear) }))}
+                      disabled={isPending}
+                    >
+                      {kid.firstName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="f-group">
               <label htmlFor="book-parent-name">{d.parentName}</label>
-              <input id="book-parent-name" {...fieldErrorProps(invalidFields.parentName)} type="text" value={parentName} onChange={(e) => setParentName(e.target.value)} disabled={isPending} />
-            </div>
-            <div className="f-group">
-              <label htmlFor="book-mobile">{d.mobile}</label>
-              <input id="book-mobile" {...fieldErrorProps(invalidFields.phone)} type="tel" dir="ltr" style={{ textAlign: lang === 'ar' ? 'right' : 'left' }} value={phone} readOnly disabled={isPending} />
+              <input id="book-parent-name" {...fieldErrorProps(invalidFields.parentName)} type="text" autoComplete="name" maxLength={80} value={details.parentName} onChange={(e) => setField('parentName', e.target.value)} disabled={isPending} />
             </div>
             <div className="f-group">
               <label htmlFor="book-child-name">{d.childName}</label>
-              <input id="book-child-name" {...fieldErrorProps(invalidFields.childFirstName)} type="text" value={childFirstName} onChange={(e) => setChildFirstName(e.target.value)} disabled={isPending} />
+              <input id="book-child-name" {...fieldErrorProps(invalidFields.childFirstName)} type="text" maxLength={40} value={details.childFirstName} onChange={(e) => setField('childFirstName', e.target.value)} disabled={isPending} />
             </div>
             <div className="f-group">
               <label htmlFor="book-birth-year">{d.birthYear}</label>
-              <select id="book-birth-year" {...fieldErrorProps(invalidFields.childBirthYear)} value={childBirthYear} onChange={(e) => setChildBirthYear(e.target.value)} disabled={isPending}>
+              <select id="book-birth-year" {...fieldErrorProps(invalidFields.childBirthYear)} value={details.childBirthYear} onChange={(e) => setField('childBirthYear', e.target.value)} disabled={isPending}>
                 <option value="">--</option>
-                {years.map(y => <option key={y} value={y}>{y}</option>)}
+                {years.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
             <div className="f-group">
               <label htmlFor="book-email">{d.email}</label>
-              <input id="book-email" {...fieldErrorProps(invalidFields.email)} type="email" dir="ltr" style={{ textAlign: lang === 'ar' ? 'right' : 'left' }} value={email} onChange={(e) => setEmail(e.target.value)} disabled={isPending} />
+              <input id="book-email" {...fieldErrorProps(invalidFields.email, 'book-email-hint')} type="email" autoComplete="email" dir="ltr" style={{ textAlign: lang === 'ar' ? 'right' : 'left' }} value={details.email} onChange={(e) => setField('email', e.target.value)} disabled={isPending} />
+              <small id="book-email-hint" className="f-hint">{d.emailHint}</small>
             </div>
-            <div className="f-group">
-              <label>{d.contactChannel}</label>
-              <div style={{ padding: '12px 14px', border: '1px solid var(--line)', borderRadius: 10 }}>{d.contactEmail}</div>
-            </div>
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, gridColumn: '1 / -1', cursor: 'pointer' }}>
+            <label className="bk-consent">
               <input
                 type="checkbox"
                 {...fieldErrorProps(invalidFields.contactConsent)}
-                checked={contactConsent}
-                onChange={(e) => setContactConsent(e.target.checked)}
+                checked={details.contactConsent}
+                onChange={(e) => setField('contactConsent', e.target.checked)}
                 disabled={isPending}
-                style={{ width: 18, height: 18, marginTop: 3 }}
               />
               <span>{d.contactConsent}</span>
             </label>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="bk-verify">
+            <p className="bk-lead">{d.verifyDesc}</p>
+            {summary(null)}
+            {family ? (
+              <p className="bk-verified" role="status">
+                {isPending ? d.bookingNow : <>{d.verifiedAs} <bdo dir="ltr">{family.phone}</bdo></>}
+              </p>
+            ) : (
+              <AccountFlow
+                lang={lang}
+                verifyOnly
+                presetParentName={details.parentName}
+                onAuthenticated={(me) => {
+                  const fam = toFamily(me);
+                  setFamily(fam);
+                  submitBooking(fam);
+                }}
+              />
+            )}
           </div>
         )}
       </div>
 
       <div className="w-acts">
         {step > 1 ? (
-          <button className="btn ghost" style={{ color: 'var(--mut)', borderColor: 'var(--line)' }} onClick={prevStep} disabled={isPending}>{d.back}</button>
+          <button type="button" className="btn ghost" style={{ color: 'var(--mut)', borderColor: 'var(--line)' }} onClick={prevStep} disabled={isPending}>{d.back}</button>
         ) : <div />}
-        
-        {step < 3 ? (
-          <button className="btn y" onClick={nextStep}>{d.continue}</button>
-        ) : (
-          <button className="btn y" onClick={onSubmit} disabled={isPending}>
+
+        {step < 4 && !(step === 2 && formats.length === 0) && (
+          <button type="button" className="btn y" onClick={nextStep}>{d.continue}</button>
+        )}
+        {step === 4 && (
+          <button type="button" className="btn y" onClick={nextStep} disabled={isPending}>
+            {family ? (isPending ? d.submitting : d.submit) : d.continue}
+          </button>
+        )}
+        {step === 5 && family && (
+          <button type="button" className="btn y" onClick={() => submitBooking(family)} disabled={isPending}>
             {isPending ? d.submitting : d.submit}
           </button>
         )}

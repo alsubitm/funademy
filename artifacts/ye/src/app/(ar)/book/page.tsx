@@ -2,6 +2,8 @@ export const revalidate = 300;
 import { prisma, withDbRetry } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import { nextOccurrence } from '@/lib/appointments';
+import { formatTrialDate, formatTrialTime } from '@/lib/trial-when';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -16,7 +18,7 @@ const _bookBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'حجز حصة تجريبية',
   description:
-    'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — حصص حضورية في الرياض.',
+    'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — أونلاين مباشر من أي مدينة في السعودية أو حضوري في الرياض.',
   openGraph: {
     type: 'website',
     locale: 'ar_SA',
@@ -55,7 +57,12 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             where: { active: true },
             orderBy: [{ weekday: 'asc' }, { time: 'asc' }],
           })
-          .then((slots) => withTrialSeats(slots)),
+          .then((slots) => withTrialSeats(slots))
+          // Seats are per weekly date: show the parent the concrete next date.
+          .then((slots) => slots.map((slot) => {
+            const at = nextOccurrence(slot.weekday, slot.time);
+            return { ...slot, nextStartsAt: at.toISOString(), dateLabel: formatTrialDate(at, 'ar'), timeLabel: formatTrialTime(at, 'ar') };
+          })),
       ]),
       { operation: 'book-ar:availability', kind: 'read' },
     ),
