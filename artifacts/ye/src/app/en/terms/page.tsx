@@ -39,7 +39,7 @@ export default function TermsPageEn() {
       kick="TERMS & CONDITIONS"
       title="Terms & Conditions"
       intro="By using the FunAdemy website and services you agree to the following terms."
-      updated="Last updated: August 2026"
+      updated="Last updated: December 2026"
     >
       <h2>About the service</h2>
       <p>
@@ -64,8 +64,9 @@ export default function TermsPageEn() {
 
       <h2>Refunds & cancellation</h2>
       <ul>
-        <li>Before the program starts: cancel for a full refund.</li>
-        <li>After the program starts: the value of delivered classes is deducted and the remainder refunded.</li>
+        <li>Full refund of the class fee if you cancel within 7 days of paying, or at any time before your child’s first class (whichever is later).</li>
+        <li>After that, the month’s class fee is not refundable.</li>
+        <li>The engineering kit fee (570 SAR) is refunded only if the kit is returned to us complete and in good condition.</li>
         <li>If a class is missed, make-up sessions are available per the policy shown in the parent portal.</li>
         <li>Refund requests go through WhatsApp or email and are processed within 5–10 business days to the original payment method.</li>
       </ul>
