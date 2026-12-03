@@ -156,3 +156,18 @@ html:has(.fa3){scroll-behavior:smooth;scroll-padding-top:100px}body:has(.fa3){ba
 @media(max-width:900px){.fa3 .service-links{grid-template-columns:repeat(2,minmax(0,1fr))}.fa3 .online-grid{grid-template-columns:1fr;gap:36px}}
 @media(max-width:650px){.fa3 .service-links{grid-template-columns:1fr}.fa3 .online-course{padding-block:36px}.fa3 .online-grid{padding-block:36px}}
 @media(prefers-reduced-motion:reduce){.fa3 .online-link,.fa3 .button,.fa3 .reveal{transition:none!important}.fa3 .online-link:hover{transform:none}}
+
+/* Arabic pages: chat + WhatsApp sit bottom-left, so the motion toggle moves to the free right corner (it was hidden under the chat button). */
+[dir=rtl] .fa3 .motion-toggle,.fa3[dir=rtl] .motion-toggle{left:auto;right:15px}
+@media(max-width:650px){[dir=rtl] .fa3 .motion-toggle,.fa3[dir=rtl] .motion-toggle{right:10px}}
+
+/* Phones: sticky "book a free trial" button beside WhatsApp (bottom 16px, 52px tall).
+   Chat sits above WhatsApp and the motion toggle above the button, so nothing overlaps. */
+.fa3 .sticky-trial{display:none}
+@media(max-width:640px){
+  .fa3 .sticky-trial{display:flex;align-items:center;justify-content:center;position:fixed;z-index:85;bottom:calc(16px + env(safe-area-inset-bottom));left:14px;right:80px;height:52px;border-radius:26px;background:var(--blue);color:#fff;font-weight:800;font-size:15px;border:2px solid var(--navy);box-shadow:3px 3px 0 var(--navy);text-decoration:none;transform:translateY(140%);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease}
+  [dir=rtl] .fa3 .sticky-trial,.fa3[dir=rtl] .sticky-trial{left:80px;right:14px}
+  .fa3 .sticky-trial.is-shown{transform:none;opacity:1;pointer-events:auto}
+  .fa3 .motion-toggle{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+}
+@media(max-width:640px) and (prefers-reduced-motion:reduce){.fa3 .sticky-trial{transition:none}}

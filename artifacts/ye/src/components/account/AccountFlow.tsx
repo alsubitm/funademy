@@ -16,7 +16,16 @@ const toAscii = (raw: string) =>
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
 
-export function AccountFlow({ lang, onAuthenticated }: { lang: Lang; onAuthenticated?: (family: Me) => void }) {
+export function AccountFlow({ lang, onAuthenticated, presetParentName, verifyOnly = false }: {
+  lang: Lang;
+  onAuthenticated?: (family: Me) => void;
+  /** Parent name already collected elsewhere (trial booking): used when the
+   * verified phone is new, so the parent is not asked to type it again. The
+   * server ignores it for existing families. */
+  presetParentName?: string;
+  /** Phone verification only (trial booking): no children management once signed in. */
+  verifyOnly?: boolean;
+}) {
   const d = accountDict[lang];
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState<Me | null>(null);
@@ -97,7 +106,7 @@ export function AccountFlow({ lang, onAuthenticated }: { lang: Lang; onAuthentic
       const res = await fetch('/svc/account/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, parentName, locale: lang }),
+        body: JSON.stringify({ phone, code, parentName: parentName.trim() || presetParentName?.trim() || '', locale: lang }),
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? 'generic');
@@ -182,6 +191,16 @@ export function AccountFlow({ lang, onAuthenticated }: { lang: Lang; onAuthentic
         <button className="acct-btn primary" type="button" onClick={() => void refresh()}>
           {lang === 'ar' ? 'إعادة المحاولة' : 'Try again'}
         </button>
+      </div>
+    );
+  }
+
+  if (me && verifyOnly) {
+    return (
+      <div className="acct-box">
+        <div className="acct-note" role="status">
+          ✅ <bdo dir="ltr">{me.phone}</bdo>
+        </div>
       </div>
     );
   }

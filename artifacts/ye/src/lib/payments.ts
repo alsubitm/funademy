@@ -33,11 +33,26 @@ export const PAYMENT_PROVIDERS: PaymentProvider[] = [
 const MOYASAR_BASE = () => process.env.MOYASAR_API_BASE || 'https://api.moyasar.com';
 const TAMARA_BASE = () => process.env.TAMARA_API_BASE || 'https://api.tamara.co';
 
+let warnedTestCredentials = false;
+function refuseTestCredentials(what: string): false {
+  if (!warnedTestCredentials) {
+    warnedTestCredentials = true;
+    console.error(`[payments] ADMIN ACTION REQUIRED: ${what} configured in production — payments are DISABLED until live credentials are set (test credentials would let public test cards enrol for free).`);
+  }
+  return false;
+}
+
 export function moyasarLive(): boolean {
-  return Boolean(process.env.MOYASAR_SECRET_KEY);
+  const key = process.env.MOYASAR_SECRET_KEY;
+  if (!key) return false;
+  // A test key in production would accept Moyasar's public test cards as "paid".
+  if (productionDeployment() && key.startsWith('sk_test_')) return refuseTestCredentials('a Moyasar TEST secret key (sk_test_)');
+  return true;
 }
 export function tamaraLive(): boolean {
-  return Boolean(process.env.TAMARA_API_TOKEN);
+  if (!process.env.TAMARA_API_TOKEN) return false;
+  if (productionDeployment() && /sandbox/i.test(process.env.TAMARA_API_BASE ?? '')) return refuseTestCredentials('a Tamara SANDBOX API base');
+  return true;
 }
 export function providerLive(provider: PaymentProvider): boolean {
   return provider === 'tamara' ? tamaraLive() : moyasarLive();
@@ -291,6 +306,34 @@ export async function refundPayment(
 const moyasarAuth = () =>
   `Basic ${Buffer.from(`${process.env.MOYASAR_SECRET_KEY}:`).toString('base64')}`;
 
+/**
+ * Hosted invoices expire before the 45-minute seat hold is swept
+ * (pay-core sweepStalePayments), so a parent can never pay an invoice whose
+ * seat was already released. Moyasar: `expired_at` — "User will be prevented
+ * from paying the invoice once expired."
+ */
+export const MOYASAR_INVOICE_TTL_MINUTES = 40;
+
+/**
+ * Best-effort: cancel a Moyasar invoice we expired (PUT /v1/invoices/:id/cancel —
+ * "so it can no longer be paid by the customer"). Belt-and-braces on top of
+ * `expired_at`; failures are logged, never thrown.
+ */
+export async function cancelMoyasarInvoice(invoiceId: string): Promise<boolean> {
+  if (!moyasarLive() || !invoiceId || /^(INIT|SIM)-/.test(invoiceId)) return false;
+  try {
+    const res = await fetch(`${MOYASAR_BASE()}/v1/invoices/${encodeURIComponent(invoiceId)}/cancel`, {
+      method: 'PUT',
+      headers: { Authorization: moyasarAuth() },
+    });
+    if (!res.ok) console.error('[payments] Moyasar invoice cancel failed:', res.status);
+    return res.ok;
+  } catch (e) {
+    console.error('[payments] Moyasar invoice cancel error:', e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 async function createMoyasarInvoice(
   provider: PaymentProvider,
   amountSar: number,
@@ -309,6 +352,7 @@ async function createMoyasarInvoice(
       callback_url: opts.callbackUrl,
       success_url: opts.callbackUrl,
       back_url: opts.callbackUrl,
+      expired_at: new Date(Date.now() + MOYASAR_INVOICE_TTL_MINUTES * 60_000).toISOString(),
       metadata: { order_ref: opts.orderRef, preferred_method: provider },
     }),
   });

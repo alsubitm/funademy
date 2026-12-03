@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { createPayment, PAYMENT_PROVIDERS, type PaymentProvider } from '@/lib/payments';
-import { addOneMonth, effectiveMonthlySar } from '@/lib/billing';
+import { addOneMonth, canRenewBefore, effectiveMonthlySar } from '@/lib/billing';
 import { originFromRequest } from '@/lib/request-origin';
 import { createPaymentReturnState } from '@/lib/payment-return-state';
 
@@ -42,6 +42,10 @@ export async function POST(req: NextRequest) {
   // first payment expires) or have its month overwritten when it settles.
   if (enrollment.status !== 'active') {
     return NextResponse.json({ error: 'not_renewable' }, { status: 409 });
+  }
+  // No paying for months after the group's last class.
+  if (!canRenewBefore(enrollment.courseRun.endDate, enrollment.paidThrough)) {
+    return NextResponse.json({ error: 'run_ended' }, { status: 409 });
   }
 
   const totalSar = Math.round(effectiveMonthlySar(enrollment.monthlyPriceSar, enrollment.discountPct));

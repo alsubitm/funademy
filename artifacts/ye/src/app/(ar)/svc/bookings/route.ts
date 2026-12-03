@@ -3,6 +3,7 @@ import { allowRate, clientIp } from '@/lib/rate-limit';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { formatRiyadh } from '@/lib/appointments';
 import { getFamilyId } from '@/lib/family-auth';
+import { formatTrialWhen } from '@/lib/trial-when';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +28,13 @@ export async function POST(req: NextRequest) {
   const childFirstName = String(b.childFirstName ?? '').trim();
   const childBirthYear = Number(b.childBirthYear);
   const neighborhood = String(b.neighborhood ?? '').trim();
+  // Email is optional (owner decision). Without one the booking is contacted
+  // by phone/WhatsApp: createTrialBooking stores contactChannel 'phone' and
+  // schedules no email reminder/follow-up and no calendar invitation. The
+  // channel is derived server-side; a client-sent contactChannel is ignored.
   const email = String(b.email ?? '').trim() || null;
   const contactConsent = b.contactConsent === true;
-  const contactChannel = String(b.contactChannel ?? 'email');
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
   // Throttle: each accepted booking may create a real Google Calendar event.
@@ -46,9 +50,7 @@ export async function POST(req: NextRequest) {
     !childFirstName ||
     !/^(\+?966|0)?5\d{8}$/.test(phone.replace(/[\s-]/g, '')) ||
     !(childBirthYear >= currentYear - 19 && childBirthYear <= currentYear - 3) ||
-    !contactConsent ||
-    contactChannel !== 'email' ||
-    !email
+    !contactConsent
   ) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
@@ -85,5 +87,15 @@ export async function POST(req: NextRequest) {
         whenEn: formatRiyadh(outcome.appointment.startsAt, 'en'),
       }
     : null;
-  return NextResponse.json({ id: outcome.booking.id, appointment }, { status: 201 });
+  // The concrete trial date is known even when the calendar step degraded.
+  const startsAt = outcome.booking.trialStartsAt;
+  const trial = startsAt
+    ? {
+        startsAt: startsAt.toISOString(),
+        whenAr: formatTrialWhen(startsAt, 'ar'),
+        whenEn: formatTrialWhen(startsAt, 'en'),
+        contactChannel: outcome.booking.contactChannel,
+      }
+    : null;
+  return NextResponse.json({ id: outcome.booking.id, appointment, trial }, { status: 201 });
 }

@@ -21,6 +21,8 @@ describe('in-person calendar invitations', () => {
     expect(request.conferenceData).toBeUndefined();
     expect(request.location).toBe('Confirmed classroom');
     expect(request.attendees).toEqual([{ email: 'parent@example.com' }]);
+    // Shared trial events must not expose one family's email to another.
+    expect(request.guestsCanSeeOtherGuests).toBe(false);
     expect(result.meetUrl).toBeNull();
     expect(result.eventId).toBe('event');
   });

@@ -11,7 +11,26 @@ export function addOneMonth(d: Date): Date {
   return r;
 }
 
-/** Effective monthly price in SAR after the sibling discount. */
+/**
+ * First paid month of a NEW enrollment. It starts at the group's start date
+ * when the parent pays before classes begin (e.g. paying in December for a
+ * group starting 3 January), otherwise on the payment date. Starting on the
+ * payment date would make early payers lose the weeks before the first class.
+ */
+export function firstBilledPeriod(runStartDate: Date, now: Date = new Date()): { start: Date; end: Date } {
+  const start = runStartDate > now ? new Date(runStartDate) : new Date(now);
+  return { start, end: addOneMonth(start) };
+}
+
+/**
+ * Whether an enrollment can buy another month: only while the period it would
+ * start is before the group's end date (no paying for months after the last class).
+ */
+export function canRenewBefore(runEndDate: Date, paidThrough: Date | null, now: Date = new Date()): boolean {
+  const base = paidThrough && paidThrough > now ? paidThrough : now;
+  return base < runEndDate;
+}
+
 /**
  * Discounted monthly fee in WHOLE riyals. Payment amounts are stored as Int
  * SAR, so a fractional result (e.g. 10% off 1375 = 1237.5) would make checkout

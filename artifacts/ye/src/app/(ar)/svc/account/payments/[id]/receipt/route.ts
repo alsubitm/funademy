@@ -21,6 +21,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     include: { items: true, family: true },
   });
   if (!payment) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  // Only money actually received gets a receipt; an initiated, failed or
+  // expired checkout must never show "Total paid".
+  if (payment.status !== 'paid' && payment.status !== 'refunding' && payment.status !== 'refunded') {
+    return NextResponse.json({ error: 'not_paid' }, { status: 409 });
+  }
 
   const ar = lang === 'ar';
   const t = ar
@@ -32,6 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         kind: { enrollment: 'تسجيل جديد', renewal: 'تجديد اشتراك' } as Record<string, string>,
         print: 'طباعة / حفظ PDF', brand: 'FunAdemy — e² Young Engineers',
         refunded: 'تم استرجاع مبلغ هذه الدفعة بالكامل إلى وسيلة الدفع الأصلية',
+        vatNote: 'جميع المبالغ شاملة ضريبة القيمة المضافة (١٥٪). هذا إيصال دفع وليس فاتورة ضريبية؛ تصدر الفاتورة الضريبية بشكل منفصل.',
       }
     : {
         title: 'Payment receipt', receipt: 'Receipt no.', date: 'Date', payer: 'Parent',
@@ -41,6 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         kind: { enrollment: 'New enrollment', renewal: 'Subscription renewal' } as Record<string, string>,
         print: 'Print / Save PDF', brand: 'FunAdemy — e² Young Engineers',
         refunded: 'This payment has been fully refunded to the original payment method',
+        vatNote: 'All amounts include 15% VAT. This is a payment receipt, not a tax invoice; the tax invoice is issued separately.',
       };
   const providers: Record<string, string> = {
     moyasar_mada: 'Mada', moyasar_applepay: 'Apple Pay', moyasar_stcpay: 'STC Pay', tamara: 'Tamara',
@@ -107,6 +114,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       ${payment.discountSar > 0 ? `<div><span>${t.discount}</span><span dir="ltr">−${payment.discountSar} SAR</span></div>` : ''}
       <div class="grand"><span>${t.total}</span><span dir="ltr">${payment.totalSar} SAR</span></div>
     </div>
+    <div class="sim" style="background:none;border:0;padding:0;margin-top:12px">${t.vatNote}</div>
     ${payment.status === 'refunded' ? `<div class="refunded">${t.refunded}</div>` : ''}
     ${payment.simulated ? `<div class="sim">${t.simulated}</div>` : ''}
     <div class="print"><button onclick="window.print()">${t.print}</button></div>
