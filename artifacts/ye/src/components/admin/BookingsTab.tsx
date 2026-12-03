@@ -154,7 +154,7 @@ export function BookingsTab() {
                 <a href={`tel:${b.phone}`} dir="ltr" className="text-sm text-[#1C54CB]">{b.phone}</a>
                 {b.email && <div className="text-sm text-[#5F6B92]" dir="ltr">{b.email}</div>}
                 <div className="text-xs text-[#5F6B92] mt-2">
-                  موافقة التواصل: {b.contactConsentAt ? `${fmtDate(b.contactConsentAt)} · بريد إلكتروني` : 'غير مسجلة — لا يجوز التواصل'}
+                  موافقة التواصل: {b.contactConsentAt ? `${fmtDate(b.contactConsentAt)} · ${b.contactChannel === 'email' ? 'بريد إلكتروني' : 'جوال/واتساب (بدون بريد)'}` : 'غير مسجلة — لا يجوز التواصل'}
                 </div>
               </div>
 
@@ -204,7 +204,7 @@ export function BookingsTab() {
                 <>
                   <a href={b.enrollmentUrl} target="_blank" className="bg-[#1C54CB] text-white px-4 py-2 rounded-xl text-sm font-bold">فتح رابط التسجيل والدفع</a>
                 </>
-              ) : !b.converted ? <span className="bg-[#F0F5FF] text-[#1C54CB] px-4 py-2 rounded-xl text-sm font-bold">التذكير والمتابعة مجدولان بالبريد</span> : null}
+              ) : !b.converted ? <span className="bg-[#F0F5FF] text-[#1C54CB] px-4 py-2 rounded-xl text-sm font-bold">{b.contactChannel === 'email' ? 'التذكير والمتابعة مجدولان بالبريد' : 'لا يوجد بريد — التذكير والمتابعة يدوياً عبر الجوال/واتساب'}</span> : null}
               {b.communications?.filter((item: any) => item.status === 'failed').map((item: any) => (
                 <button
                   key={item.id}

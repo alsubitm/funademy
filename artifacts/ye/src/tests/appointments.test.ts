@@ -6,6 +6,9 @@
  *  - nextOccurrence / consultAvailability timing math (Riyadh UTC+3)
  *  - trial bookings reuse one calendar event per program+startsAt instead of
  *    creating a parallel meeting (Google layer mocked)
+ *  - email is optional for trials: phone-only bookings get contactChannel
+ *    'phone', no guest invitation and no email reminder/follow-up
+ *  - online trial slots need no venue; in-person ones need a confirmed venue
  *
  * Runs against the isolated ye_test database (see global-setup / setup-env),
  * calling the Next.js route handlers directly.
@@ -19,11 +22,12 @@ vi.mock('@/lib/family-auth', () => ({ getFamilyId: async () => auth.familyId }))
 vi.mock('@/lib/google-calendar', () => ({
   createMeetEvent: vi.fn(),
   addAttendeeToEvent: vi.fn(),
+  sendCalendarNotice: vi.fn(),
 }));
 
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
-import { createMeetEvent, addAttendeeToEvent } from '@/lib/google-calendar';
+import { createMeetEvent, addAttendeeToEvent, sendCalendarNotice } from '@/lib/google-calendar';
 import {
   nextOccurrence,
   consultAvailability,
@@ -34,6 +38,7 @@ import { POST as appointmentsPOST } from '@/app/(ar)/svc/appointments/route';
 import { POST as bookingsPOST } from '@/app/(ar)/svc/bookings/route';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import { processDueTrialCommunications } from '@/lib/trial-communications';
 
 const mockCreate = vi.mocked(createMeetEvent);
 const mockAddAttendee = vi.mocked(addAttendeeToEvent);
@@ -241,7 +246,9 @@ describe('POST /svc/appointments', () => {
 // ——— trial booking: one class occurrence = one meeting ———
 
 describe('POST /svc/bookings — trial meeting reuse', () => {
-  async function createProgramWithSlot() {
+  async function createProgramWithSlot(
+    slotData: { format: 'online' | 'in_person'; location: string | null } = { format: 'in_person', location: 'Synthetic Test Centre' },
+  ) {
     const program = await prisma.program.create({
       data: {
         slug: `prog-${RUN}-${Math.random().toString(36).slice(2, 8)}`,
@@ -264,7 +271,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
       },
     });
     const slot = await prisma.scheduleSlot.create({
-      data: { programId: program.id, weekday: 0, time: '17:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 12, seatsLeft: 12 },
+      data: { programId: program.id, weekday: 0, time: '17:00', ...slotData, capacity: 12, seatsLeft: 12 },
     });
     return { program, slot };
   }
@@ -500,6 +507,88 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(retried.appointment.meetUrl).toBeNull();
     const saved = await prisma.appointment.findFirstOrThrow({ where: { bookingId: retried.id } });
     expect(saved.calendarEventId).toBeTruthy();
+  });
+
+  it('books without an email: phone contact, no guest invitation, no email reminders', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    // Omitted, blank and null emails; each with a different child (same occurrence).
+    for (const email of [undefined, '   ', null]) {
+      const { email: _omit, ...withoutEmail } = bookingBody(program.id, slot.id);
+      const body = email === undefined ? withoutEmail : { ...withoutEmail, email };
+      mockCreate.mockClear();
+      mockAddAttendee.mockClear();
+      const res = await bookingsPOST(jsonReq('/svc/bookings', body));
+      expect(res.status).toBe(201);
+      const json = await res.json();
+      expect(json.trial).toMatchObject({ contactChannel: 'phone', startsAt: nextOccurrence(slot.weekday, slot.time).toISOString() });
+      expect(json.trial.whenAr).toMatch(/[٠-٩]/);
+      expect(json.trial.whenEn).toMatch(/\d/);
+      const booking = await prisma.booking.findUniqueOrThrow({ where: { id: json.id }, include: { communications: true } });
+      expect(booking).toMatchObject({ email: null, contactChannel: 'phone', phone: verifiedPhone });
+      expect(booking.contactConsentAt).toBeInstanceOf(Date);
+      expect(booking.reminderAt).toBeInstanceOf(Date); // admin pipeline still has the dates
+      expect(booking.communications).toHaveLength(0);
+      // The academy event may exist (staff calendar) but nobody is invited by email.
+      for (const [opts] of mockCreate.mock.calls) expect(opts.attendeeEmail ?? null).toBeNull();
+      expect(mockAddAttendee).not.toHaveBeenCalled();
+      expect((await prisma.appointment.findFirstOrThrow({ where: { bookingId: json.id } })).email).toBeNull();
+    }
+  });
+
+  it('never emails a phone-only booking, even if a stray reminder row exists', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    const { email: _omit, ...withoutEmail } = bookingBody(program.id, slot.id);
+    const res = await bookingsPOST(jsonReq('/svc/bookings', withoutEmail));
+    expect(res.status).toBe(201);
+    const { id } = await res.json();
+    const stray = await prisma.trialCommunication.create({
+      data: { bookingId: id, kind: 'reminder', dueAt: new Date('2000-01-01T00:00:00Z') },
+    });
+    vi.mocked(sendCalendarNotice).mockClear();
+    await processDueTrialCommunications(new Date('2001-01-01T00:00:00Z'));
+    expect(sendCalendarNotice).not.toHaveBeenCalled();
+    expect(await prisma.trialCommunication.findUniqueOrThrow({ where: { id: stray.id } }))
+      .toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('with an email: email channel, guest invitation and scheduled reminder + follow-up', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    const res = await bookingsPOST(jsonReq('/svc/bookings', bookingBody(program.id, slot.id, 'parent@example.com')));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.trial.contactChannel).toBe('email');
+    const booking = await prisma.booking.findUniqueOrThrow({ where: { id: json.id }, include: { communications: true } });
+    expect(booking).toMatchObject({ email: 'parent@example.com', contactChannel: 'email' });
+    expect(booking.communications.map((item) => item.kind).sort()).toEqual(['follow_up', 'reminder']);
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ attendeeEmail: 'parent@example.com' }));
+  });
+
+  it('still rejects a malformed email and a missing consent', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(program.id, slot.id, 'not-an-email')))).status).toBe(400);
+    expect((await bookingsPOST(jsonReq('/svc/bookings', { ...bookingBody(program.id, slot.id), contactConsent: false }))).status).toBe(400);
+    expect(await prisma.booking.count({ where: { slotId: slot.id } })).toBe(0);
+  });
+
+  it.each([null, '', 'Riyadh'])('books an ONLINE slot that has no venue (%j)', async (location) => {
+    const { program, slot } = await createProgramWithSlot({ format: 'online', location });
+    const { email: _omit, ...withoutEmail } = bookingBody(program.id, slot.id);
+    const res = await bookingsPOST(jsonReq('/svc/bookings', withoutEmail));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.appointment).toMatchObject({ meetUrl: 'https://meet.google.com/test-mock' });
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ inPerson: false, location: undefined }));
+    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(11);
+  });
+
+  it.each([null, 'Riyadh', 'الرياض'])('rejects an IN-PERSON slot without a confirmed venue at the route (%j)', async (location) => {
+    const { program, slot } = await createProgramWithSlot({ format: 'in_person', location });
+    const { email: _omit, ...withoutEmail } = bookingBody(program.id, slot.id);
+    const res = await bookingsPOST(jsonReq('/svc/bookings', withoutEmail));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('venue_unconfirmed');
+    expect(await prisma.booking.count({ where: { slotId: slot.id } })).toBe(0);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('recovers the real booking flow after the database aborts the seat transaction', async () => {
