@@ -48,8 +48,8 @@ for (const lang of ['ar', 'en'] as const) {
     const flow = page.locator('.w-box').filter({ has: page.locator('.w-steps') });
     const alert = flow.getByRole('alert');
     await expect(alert).toBeEmpty();
-    const ages = flow.getByRole('group', { name: lang === 'ar' ? 'كم عمر طفلك؟' : 'How old is your child?' });
-    const all = ages.getByRole('button', { name: lang === 'ar' ? 'الكل' : 'All', exact: true });
+    const ages = flow.getByRole('group', { name: d.ageQ });
+    const all = ages.getByRole('button', { name: d.ageAll, exact: true });
     await expect(all).toHaveAttribute('aria-pressed', 'true');
     await ages.getByRole('button', { name: '8', exact: true }).click();
     await expect(all).toHaveAttribute('aria-pressed', 'false');
@@ -60,21 +60,24 @@ for (const lang of ['ar', 'en'] as const) {
     await expect(alert).toHaveText(d.valError);
     await flow.locator('.prog-card').filter({ hasText: slug }).click();
     await flow.getByRole('button', { name: d.continue, exact: true }).click();
+    // Online is the only bookable format for this program: preselected.
+    await expect(flow.getByRole('button', { name: new RegExp(d.onlineTitle) })).toHaveAttribute('aria-pressed', 'true');
+    await flow.getByRole('button', { name: d.continue, exact: true }).click();
     await flow.getByRole('button', { name: d.continue, exact: true }).click();
     await expect(alert).toHaveText(d.valError);
-    await flow.locator('button.slot-item').filter({ hasText: '22:49' }).click();
+    await flow.locator('button.slot-item').first().click();
     await flow.getByRole('button', { name: d.continue, exact: true }).click();
     await expect(flow.getByLabel(d.childName, { exact: true })).not.toHaveAttribute('aria-invalid');
+    // Signed in already (mocked /me): no code step, the details step books directly.
     await flow.getByRole('button', { name: d.submit, exact: true }).click();
     await expect(alert).toHaveText(d.valError);
-    for (const name of [d.parentName, d.childName, d.birthYear, d.email, d.contactConsent]) {
+    for (const name of [d.parentName, d.childName, d.birthYear, d.contactConsent]) {
       await invalid(flow.getByLabel(name, { exact: true }), 'book-error');
     }
-    await expect(flow.getByLabel(d.mobile, { exact: true })).not.toHaveAttribute('aria-invalid');
+    await expect(flow.getByLabel(d.email, { exact: true })).not.toHaveAttribute('aria-invalid'); // optional
     await flow.getByLabel(d.parentName, { exact: true }).fill('Test parent');
     await flow.getByLabel(d.childName, { exact: true }).fill('Test child');
     await flow.getByLabel(d.birthYear, { exact: true }).selectOption(String(new Date().getFullYear() - 8));
-    await flow.getByLabel(d.email, { exact: true }).fill('accessibility@example.test');
     await flow.getByLabel(d.contactConsent, { exact: true }).check();
     await expect(flow.locator('[aria-invalid="true"]')).toHaveCount(0);
     await flow.getByRole('button', { name: d.submit, exact: true }).click();
@@ -83,6 +86,52 @@ for (const lang of ['ar', 'en'] as const) {
     await expect(alert).toHaveText(d.slotFullError);
     await expect(flow.locator('.slot-list')).toBeVisible();
     expect(submission).toBe(2);
+  });
+
+  test(`${lang}: trial verifies the phone last, then books without retyping`, async ({ page }) => {
+    const d = bookDict[lang];
+    let signedIn = false;
+    await page.route('**/svc/account/me', route => signedIn
+      ? route.fulfill({ json: { id: 1, parentName: 'Test parent', phone: '0500000000', students: [] } })
+      : route.fulfill({ status: 401, json: { error: 'unauthorized' } }));
+    await page.route('**/svc/account/otp', route => route.fulfill({ json: { sent: true } }));
+    let verifyBody: Record<string, unknown> | null = null;
+    await page.route('**/svc/account/verify', route => {
+      verifyBody = route.request().postDataJSON();
+      signedIn = true;
+      return route.fulfill({ json: { id: 1, parentName: 'Test parent' } });
+    });
+    let bookingBody: Record<string, unknown> | null = null;
+    await page.route('**/svc/bookings', route => {
+      bookingBody = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: {
+        id: 1, appointment: null,
+        trial: { startsAt: '2099-01-01T19:49:00.000Z', whenAr: 'WHEN-AR', whenEn: 'WHEN-EN', contactChannel: 'phone' },
+      } });
+    });
+    await page.goto(`${prefix}/book?program=${slug}`);
+    const flow = page.locator('.w-box').filter({ has: page.locator('.w-steps') });
+    await flow.getByRole('button', { name: d.continue, exact: true }).click();
+    await flow.getByRole('button', { name: d.continue, exact: true }).click();
+    await flow.locator('button.slot-item').first().click();
+    await flow.getByRole('button', { name: d.continue, exact: true }).click();
+    await flow.getByLabel(d.parentName, { exact: true }).fill('Test parent');
+    await flow.getByLabel(d.childName, { exact: true }).fill('Test child');
+    await flow.getByLabel(d.birthYear, { exact: true }).selectOption(String(new Date().getFullYear() - 8));
+    await flow.getByLabel(d.contactConsent, { exact: true }).check();
+    await flow.getByRole('button', { name: d.continue, exact: true }).click();
+    await expect(flow.locator('.bk-verify')).toBeVisible();
+    await flow.locator('#acct-phone').fill('0500000000');
+    await flow.locator('.acct-box button.acct-btn').first().click();
+    await flow.locator('#acct-code').fill('123456');
+    await flow.locator('.acct-box button.acct-btn').first().click();
+    const done = page.locator('.success-box');
+    await expect(done).toContainText(d.successTitle);
+    await expect(done).toContainText(lang === 'ar' ? 'WHEN-AR' : 'WHEN-EN');
+    await expect(done).toContainText(d.linkLater);
+    expect(verifyBody).toMatchObject({ phone: '0500000000', code: '123456', parentName: 'Test parent' });
+    expect(bookingBody).toMatchObject({ phone: '0500000000', childFirstName: 'Test child', contactConsent: true });
+    expect(bookingBody).not.toHaveProperty('email');
   });
 
   test(`${lang}: consultation announces date/time state, invalid fields, and server errors`, async ({ page }) => {

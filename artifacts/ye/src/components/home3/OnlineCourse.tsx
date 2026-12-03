@@ -3,24 +3,24 @@ import { prefix, type Lang } from './shared';
 
 const COPY = {
   en: {
-    eyebrow: 'JANUARY 2027, IN PREPARATION',
+    eyebrow: 'STARTS 3 JANUARY 2027',
     title1: 'Live classes,',
-    title2: 'from your living room.',
-    body: 'FunAdemy is preparing its first online course: small groups, a real tutor on screen, and hands-on engineering, coding and robotics challenges. For groups and prices available now, visit the enrolment page.',
-    points: ['Small live groups with a tutor', 'Arabic first, with English available', 'Join from home in Riyadh'],
-    status: 'January 2027 course in preparation',
-    linkTitle: 'See current groups and prices',
-    linkDescription: 'Open the enrolment page for available programmes.',
+    title2: 'online or in person.',
+    body: 'Small live groups with a real tutor: join online from anywhere in Saudi Arabia — your child gets their own engineering kit delivered by SMSA — or come to our in-person classes in Riyadh (venue to be announced soon).',
+    points: ['1,380 SAR per month, VAT included', 'First online month 1,950 SAR, including the kit and delivery', '10% sibling discount on class fees', 'Free trial class first — online or in person'],
+    status: 'Enrollment open for January 2027',
+    linkTitle: 'Book a free trial class',
+    linkDescription: 'Choose a programme, online or in person, and a time that suits you.',
   },
   ar: {
-    eyebrow: 'يناير 2027، قيد التجهيز',
+    eyebrow: 'تبدأ ٣ يناير ٢٠٢٧',
     title1: 'حصص مباشرة،',
-    title2: 'من صالة بيتكم.',
-    body: 'تجهّز FunAdemy أول دورة أونلاين: مجموعات صغيرة، ومدرّب حقيقي على الشاشة، وتحديات عملية في الهندسة والبرمجة والروبوتات. وللمجموعات والأسعار المتاحة الآن، زر صفحة التسجيل.',
-    points: ['مجموعات صغيرة مباشرة مع مدرّب', 'بالعربي أولًا، والإنجليزية متاحة', 'حضور من البيت في الرياض'],
-    status: 'دورة يناير 2027 قيد التجهيز',
-    linkTitle: 'المجموعات والأسعار الحالية',
-    linkDescription: 'انتقل إلى صفحة التسجيل للاطّلاع على البرامج المتاحة.',
+    title2: 'أونلاين أو حضوري.',
+    body: 'مجموعات صغيرة مباشرة مع مدرّب حقيقي: انضم أونلاين من أي مدينة في المملكة ويوصل لطفلك طقمه الهندسي مع سمسا، أو احضر حصصنا الحضورية في الرياض (المقر يُعلن قريبًا).',
+    points: ['١٣٨٠ ريال شهريًا شاملة الضريبة', 'الشهر الأول للأونلاين ١٩٥٠ ريال ويشمل الطقم والتوصيل', 'خصم ١٠٪ للإخوة على رسوم الحصص', 'ابدأ بحصة تجريبية مجانية — أونلاين أو حضوري'],
+    status: 'التسجيل مفتوح لدورات يناير ٢٠٢٧',
+    linkTitle: 'احجز حصة تجريبية مجانية',
+    linkDescription: 'اختر البرنامج، أونلاين أو حضوري، والموعد اللي يناسبك.',
   },
 } as const;
 
@@ -38,7 +38,7 @@ export function OnlineCourse({ lang }: { lang: Lang }) {
           <p className="online-status" data-testid="status-registration"><span aria-hidden="true" />{c.status}</p>
         </div>
         <div className="online-links reveal">
-          <Link href={prefix(lang, '/enroll')} className="online-link is-primary" data-testid="link-online-enroll">
+          <Link href={prefix(lang, '/book')} className="online-link is-primary" data-testid="link-online-enroll">
             <span className="online-link-num" aria-hidden="true">↗</span>
             <span className="online-link-text"><b>{c.linkTitle}</b><small>{c.linkDescription}</small></span>
           </Link>

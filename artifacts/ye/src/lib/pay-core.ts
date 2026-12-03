@@ -1,5 +1,5 @@
 import { addOneMonth } from '@/lib/billing';
-import { reconcilePaymentCreation, verifyPayment, type PaymentProvider, PAYMENT_PROVIDERS } from '@/lib/payments';
+import { cancelMoyasarInvoice, reconcilePaymentCreation, verifyPayment, type PaymentProvider, PAYMENT_PROVIDERS } from '@/lib/payments';
 import { prisma, withDbRetry } from '@/lib/db';
 import { createKitShipmentInTx } from '@/lib/kit-delivery';
 
@@ -284,17 +284,21 @@ export async function sweepStalePayments(
       } else {
         // Still pending after timeout — mark `expired` and release seats.
         // Enrollment rows are preserved (cancelled, not deleted) for reconciliation.
-        await withDbRetry(() => prisma.$transaction(async (tx) => {
+        const expiredNow = await withDbRetry(() => prisma.$transaction(async (tx) => {
           const claimed = await tx.payment.updateMany({
             where: { id: payment.id, status: 'initiated' },
             data: { status: 'expired' },
           });
-          if (claimed.count === 0) return;
+          if (claimed.count === 0) return false;
           if (payment.kind === 'enrollment') {
             console.warn(`[payments] sweep: payment ${payment.id} expired (provider pending) — releasing seats, reconcilable via late webhook`);
             await _cancelEnrollmentsInTx(tx, payment.items);
           }
+          return true;
         }), { operation: 'payment-sweep-expire', kind: 'transaction' });
+        // The invoice already carries expired_at; also cancel it so the hosted
+        // page can't be paid after its seat was released (outside the DB tx).
+        if (expiredNow && payment.provider.startsWith('moyasar')) await cancelMoyasarInvoice(payment.reference);
         expiredCount++;
       }
     } catch (e) {

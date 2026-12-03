@@ -452,7 +452,7 @@ body{background:linear-gradient(180deg,var(--v6-navy) 0%,#091d52 42%,var(--v6-de
 .path-sec{overflow:hidden}
 .pathmap{background:var(--v6-panel);border:1px solid var(--v6-line);border-radius:18px;padding:16px;box-shadow:0 30px 60px rgba(0,0,0,.28)}
 .legend{color:#aeb9dd}
-.bg-white{background:transparent!important;color:#fff}
+.bg-white{background:transparent!important}
 .kits{gap:18px}
 .kit{background:#f7efdd;border-color:var(--v6-line);box-shadow:0 20px 40px rgba(0,0,0,.28)}
 .field-head h3{color:#fff}
@@ -557,7 +557,8 @@ body{background:linear-gradient(180deg,var(--v6-navy) 0%,#091d52 42%,var(--v6-de
 .site-footer{background:var(--ink);color:rgba(255,255,255,0.7);padding:80px 0 40px;position:relative}
 .site-footer::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent)}
 .fgrid{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr;gap:40px}
-@media(max-width:960px){.fgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:960px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fgrid>*{min-width:0}.fgrid a{overflow-wrap:anywhere}}
+@media(max-width:480px){.fgrid{gap:28px 20px}}
 .site-footer h4{color:#fff;font-family:var(--font-display);font-size:16px;margin-bottom:20px;letter-spacing:0.02em}
 .site-footer nav ul{list-style:none;padding:0;margin:0}
 .site-footer nav ul li{padding:0;margin:0}
@@ -971,8 +972,17 @@ h2{color:inherit}
   .chat-ui__panel{height:min(calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),calc(var(--chat-vvh,100dvh) - 20px))}
   .chat-ui__composer{position:sticky;bottom:0}
 }
-/* Tablet split view: keep the Arabic chat header visible on short-height screens. */
+/* Tablet split view: keep the Arabic chat header visible on short-height screens
+   (only while open — closed, the launcher stays above the WhatsApp button). */
 @media(min-width:641px) and (max-height:860px){
-  [dir='rtl'] .chat-ui--widget{bottom:calc(24px + env(safe-area-inset-bottom))}
+  [dir='rtl'] .chat-ui--widget.is-open{bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+/* Phones: a compact round Nujaym launcher stacked above the WhatsApp button on
+   the same side, so it never covers page buttons (OTP, enroll, motion toggle). */
+@media(max-width:640px){
+  .chat-ui--widget:not(.is-open){left:auto;right:14px;bottom:calc(80px + env(safe-area-inset-bottom))}
+  [dir='rtl'] .chat-ui--widget:not(.is-open){right:auto;left:14px;bottom:calc(80px + env(safe-area-inset-bottom))}
+  .chat-ui__launcher{width:56px;min-height:56px;padding:0!important;justify-content:center;border-radius:50%}
+  .chat-ui__launcher > span:not(.chat-ui__avatar){display:none}
 }
 @media(prefers-reduced-motion:reduce){.chat-ui__avatar.is-glowing .chat-ui__avatar-star{animation:none;opacity:.8}}

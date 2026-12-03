@@ -29,6 +29,8 @@ export function FunHome({ lang }: { lang: Lang }) {
   const [drafted, setDrafted] = useState(false);
   const [year, setYear] = useState(2026);
   const [landed, setLanded] = useState(false);
+  const [showStickyTrial, setShowStickyTrial] = useState(false);
+  const heroTrialRef = useRef<HTMLAnchorElement>(null);
   const home = prefix(lang, '/');
   const credit = curriculumCredit();
 
@@ -44,6 +46,16 @@ export function FunHome({ lang }: { lang: Lang }) {
     }, { threshold: 0.08 });
     root.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
     return () => { observer.disconnect(); root.classList.remove('js-motion'); };
+  }, []);
+
+  // Phones: once the hero "book a free trial" button scrolls away, keep a
+  // booking button in reach at the bottom of the screen.
+  useEffect(() => {
+    const el = heroTrialRef.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+    const obs = new IntersectionObserver(([entry]) => setShowStickyTrial(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    obs.observe(el);
+    return () => obs.disconnect();
   }, []);
 
   const onEnquire = (p: Program) => {
@@ -63,9 +75,8 @@ export function FunHome({ lang }: { lang: Lang }) {
     const text = lang === 'en'
       ? `Hello FunAdemy,\n\nI’m getting in touch as a: ${type}\nI’m interested in: ${intr}\n\n${body}\n\nThank you!`
       : `مرحبًا FunAdemy،\n\nأتواصل بصفتي: ${type}\nأهتم بمعرفة المزيد عن: ${intr}\n\n${body}\n\nشكرًا لكم!`;
-    const link = document.createElement('a');
-    link.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-    link.click();
+    // WhatsApp reaches the team directly and works on phones without an email app.
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`${subject}\n\n${text}`)}`, '_blank', 'noopener');
     setDrafted(true);
   };
 
@@ -75,7 +86,6 @@ export function FunHome({ lang }: { lang: Lang }) {
       <a href="#online" onClick={() => setMenuOpen(false)}>{lang === 'ar' ? 'يناير 2027' : 'January 2027'}</a>
       <a href="#programs" onClick={() => setMenuOpen(false)}>{t('navPrograms')}</a>
       <a href="#schools" onClick={() => setMenuOpen(false)}>{t('navSchools')}</a>
-      <Link href={prefix(lang, '/instructor')} onClick={() => setMenuOpen(false)}>{lang === 'ar' ? 'دخول المدرّبين' : 'Instructor login'}</Link>
     </>
   );
 
@@ -90,8 +100,8 @@ export function FunHome({ lang }: { lang: Lang }) {
     ? [['/book', 'احجز حصة تجريبية'], ['/enroll', 'التسجيل'], ['/programs', 'البرامج'], ['/portal', 'بوابة الأهالي'], ['/learn', 'مكتبة الأنشطة'], ['/blog', 'المدونة'], ['/account', 'حسابي'], ['/contact', 'تواصل معنا']]
     : [['/book', 'Book a trial'], ['/enroll', 'Enroll'], ['/programs', 'Programs'], ['/portal', 'Parent portal'], ['/learn', 'Resource library'], ['/blog', 'Blog'], ['/account', 'My account'], ['/contact', 'Contact']];
   const panelLinks = lang === 'ar'
-    ? [['/admin', 'لوحة الإدارة'], ['/instructor', 'لوحة المدرّب'], ['/portal', 'بوابة الأهالي'], ['/account', 'حساب العائلة'], ['/learn', 'منطقة تعلّم الطالب']]
-    : [['/admin', 'Admin panel'], ['/instructor', 'Instructor panel'], ['/portal', 'Parent portal'], ['/account', 'Family account'], ['/learn', 'Student learning']];
+    ? [['/portal', 'بوابة الأهالي'], ['/account', 'حساب العائلة'], ['/learn', 'منطقة تعلّم الطالب'], ['/instructor', 'دخول المدرّبين']]
+    : [['/portal', 'Parent portal'], ['/account', 'Family account'], ['/learn', 'Student learning'], ['/instructor', 'Instructor login']];
 
   return (
     <div className={`fa3${paused ? ' motion-paused' : ''}`} ref={rootRef}>
@@ -104,12 +114,13 @@ export function FunHome({ lang }: { lang: Lang }) {
           <Link className="language-button" href={lang === 'ar' ? '/en' : '/'} lang={lang === 'ar' ? 'en' : 'ar'} aria-label={lang === 'en' ? 'Switch to Arabic' : 'Switch to English'} data-testid="link-language">
             {lang === 'en' ? 'العربية' : 'English'} <span aria-hidden="true">◎</span>
           </Link>
-          <a className="button button-small button-blue header-cta" href="#contact"><span>{t('letsTalk')}</span><span aria-hidden="true">↗</span></a>
+          <Link className="button button-small button-blue header-cta" href={prefix(lang, '/book')} data-testid="link-header-trial"><span>{lang === 'ar' ? 'احجز حصة مجانية' : 'Book a free trial'}</span><span aria-hidden="true">↗</span></Link>
           <button className="menu-button" type="button" aria-expanded={menuOpen} aria-controls="mobile-nav" aria-label={t(menuOpen ? 'closeMenu' : 'openMenu')} onClick={() => setMenuOpen((o) => !o)} data-testid="button-menu"><span /><span /></button>
         </div>
       </header>
       <nav className="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden={!menuOpen}>
         {navLinks}
+        <Link href={prefix(lang, '/book')} onClick={() => setMenuOpen(false)}>{lang === 'ar' ? 'احجز حصة تجريبية مجانية' : 'Book a free trial'}</Link>
         <a href="#contact" onClick={() => setMenuOpen(false)}>{t('letsTalk')}</a>
         <div className="mobile-extra">
           {feature.slice(0, 6).map(([path, label]) => <Link key={path} href={prefix(lang, path)}>{label}</Link>)}
@@ -123,8 +134,8 @@ export function FunHome({ lang }: { lang: Lang }) {
             <h1><span>{t('heroTitle1')}</span><br /><span className="highlight">{t('heroTitle2')}</span><span className="title-spark" aria-hidden="true">✦</span></h1>
             <p className="hero-description">{t('heroDescription')}</p>
             <div className="hero-actions">
-              <a className="button button-blue" href="#programs" data-testid="link-hero-explore"><span>{t('explore')}</span><span aria-hidden="true">↗</span></a>
-              <a className="text-link" href="#idea-machine" data-testid="link-hero-spark"><span className="play-icon" aria-hidden="true">▷</span><span>{t('trySpark')}</span></a>
+              <Link ref={heroTrialRef} className="button button-blue" href={prefix(lang, '/book')} data-testid="link-hero-trial"><span>{lang === 'ar' ? 'احجز حصة تجريبية مجانية' : 'Book a free trial class'}</span><span aria-hidden="true">↗</span></Link>
+              <a className="text-link" href="#programs" data-testid="link-hero-explore"><span className="play-icon" aria-hidden="true">▷</span><span>{t('explore')}</span></a>
             </div>
           </div>
           <div className="hero-visual">
@@ -270,6 +281,7 @@ export function FunHome({ lang }: { lang: Lang }) {
           <a href="#main" className="back-top"><span>{t('backTop')}</span> ↑</a>
         </div>
       </footer>
+      <Link className={`sticky-trial${showStickyTrial && !menuOpen ? ' is-shown' : ''}`} href={prefix(lang, '/book')} aria-hidden={!showStickyTrial || menuOpen} tabIndex={showStickyTrial && !menuOpen ? 0 : -1} data-testid="link-sticky-trial">{lang === 'ar' ? 'احجز حصة تجريبية مجانية' : 'Book a free trial'}</Link>
       <button className="motion-toggle" type="button" aria-pressed={paused} onClick={() => setPaused((p) => !p)} data-testid="button-motion">{t(paused ? 'resumeMotion' : 'pauseMotion')}</button>
     </div>
   );

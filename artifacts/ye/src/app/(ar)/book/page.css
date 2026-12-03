@@ -357,12 +357,107 @@
   margin-right: auto;
 }
 
-.success-box .btn.wa {
+/* Not `.wa`: globally that class is the fixed floating WhatsApp circle. */
+.w-box .btn.bk-wa {
   background: #25D366;
   color: #fff;
   box-shadow: 0 7px 0 #1DA851;
+  max-width: 100%;
 }
 
-.success-box .btn.wa:hover {
+.w-box .btn.bk-wa:hover {
   transform: translateY(-3px);
+}
+
+/* ——— Free-trial flow: format choice, summary, phone verification ——— */
+.w-box { scroll-margin-top: 96px; }
+
+.w-header h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.fmt-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.fmt-card .fmt-icon { font-size: 38px; line-height: 1; margin-bottom: 10px; }
+.fmt-card .p-age { line-height: 1.6; }
+.fmt-card .fmt-count {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--blue);
+  background: #F0F5FF;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.bk-empty { text-align: center; padding: 12px 0 4px; }
+.bk-empty p { color: var(--mut); font-size: 16px; line-height: 1.8; max-width: 460px; margin: 0 auto 20px; }
+
+.slot-where { font-size: 14px; color: var(--mut); line-height: 1.7; margin: 0 0 4px; }
+/* The mono font has no Arabic glyphs: keep the badge in the page font. */
+[dir="rtl"] .slot-fmt { font-family: inherit; letter-spacing: 0; font-size: 12px; }
+.slot-item { text-align: start; gap: 12px; width: 100%; font: inherit; color: inherit; }
+
+/* Inputs' intrinsic width (size=20 in the display font) overflowed phones. */
+.form-grid > * { min-width: 0; }
+.f-group input,
+.f-group select { width: 100%; min-width: 0; box-sizing: border-box; }
+
+.f-hint { font-size: 12.5px; color: var(--mut); line-height: 1.6; }
+.bk-consent { display: flex; align-items: flex-start; gap: 10px; grid-column: 1 / -1; cursor: pointer; line-height: 1.7; }
+.bk-consent input { width: 18px; height: 18px; margin-top: 4px; flex: none; }
+.bk-verified { grid-column: 1 / -1; margin: 0; padding: 12px 14px; border-radius: 12px; background: #EBF7EE; color: var(--ink); font-weight: 600; }
+.bk-kids { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+
+.bk-lead { text-align: center; color: var(--mut); line-height: 1.8; max-width: 520px; margin: 0 auto 20px; }
+.bk-verify .bk-verified { margin-top: 18px; text-align: center; }
+
+.bk-sum {
+  margin: 0 auto 20px;
+  max-width: 520px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 16px;
+  text-align: start;
+  background: #FAFCFF;
+}
+.bk-sum > div { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.bk-sum > div:last-child { border-bottom: 0; }
+.bk-sum dt { font-size: 13px; color: var(--mut); font-weight: 700; flex: none; }
+.bk-sum dd { margin: 0; font-weight: 700; color: var(--ink); text-align: end; line-height: 1.7; overflow-wrap: anywhere; }
+.bk-sum dd a { color: var(--blue); }
+/* --green is brand yellow here: too faint for the confirmation headline. */
+.success-box h3 { color: var(--ink); line-height: 1.5; }
+.success-box .bk-sum { margin-bottom: 24px; }
+.success-box .bk-note { margin-bottom: 20px; }
+
+/* AccountFlow embedded as the last booking step: flat, no second card. */
+.w-box .acct-box {
+  margin: 0 auto;
+  padding: 0;
+  max-width: 420px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 600px) {
+  .w-box { padding: 24px 16px; margin-top: 28px; }
+  .w-header { margin-bottom: 20px; }
+  .w-steps { gap: 6px; margin-bottom: 20px; flex-wrap: nowrap; }
+  .w-step { font-size: 13px; padding: 6px 12px; white-space: nowrap; }
+  .w-step.active { transform: none; }
+  .w-step:not(.active) .w-step-name { display: none; }
+  .w-header h3 { font-size: 19px; }
+  .prog-card { padding: 18px 14px; }
+  .slot-item { flex-direction: column; align-items: stretch; padding: 14px 16px; }
+  .slot-action { text-align: start; }
+  .slot-meta { flex-wrap: wrap; gap: 6px 10px; }
+  .w-acts { margin-top: 28px; gap: 12px; }
+  .success-box { padding: 16px 0; }
+  .bk-sum > div { flex-direction: column; gap: 2px; }
+  .bk-sum dd { text-align: start; }
 }

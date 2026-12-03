@@ -31,6 +31,9 @@ export async function createMeetEvent(opts: {
     // The durable trial communication outbox sends the reminder at its due
     // time; disable Calendar's default reminders to avoid duplicate emails.
     reminders: { useDefault: false },
+    // Trial events are shared by several families (one event per class
+    // occurrence): never show one parent's email to the others.
+    guestsCanSeeOtherGuests: false,
   };
   if (opts.attendeeEmail) body.attendees = [{ email: opts.attendeeEmail }];
   if (opts.location) body.location = opts.location;

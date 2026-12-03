@@ -508,7 +508,7 @@ describe('stale payment sweep', () => {
   });
 
   it('marks payment expired (not failed) and releases seats when provider is still pending after timeout', async () => {
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
 
     // Provider still says pending (parent abandoned the checkout page).
     vi.spyOn(global, 'fetch').mockImplementation(async () =>
@@ -542,7 +542,7 @@ describe('stale payment sweep', () => {
   });
 
   it('re-seats and activates enrollment when provider confirms paid after timeout (late webhook)', async () => {
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
 
     // Payment must be in 'expired' state from the previous test.
     const paymentBefore = await prisma.payment.findUnique({ where: { id: sweepPaymentId } });
@@ -613,7 +613,7 @@ describe('stale payment sweep', () => {
       },
     });
 
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     vi.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ status: 'initiated' }), { status: 200 }),
     );
@@ -1021,7 +1021,7 @@ describe('admin refund', () => {
       },
     });
 
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     let refundCalls = 0;
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
@@ -1063,7 +1063,7 @@ describe('admin refund', () => {
         subtotalSar: 100, totalSar: 100, simulated: false,
       },
     });
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/v1/invoices/')) {
@@ -1098,7 +1098,7 @@ describe('admin refund', () => {
         subtotalSar: 100, totalSar: 100, simulated: false,
       },
     });
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     let refundCalls = 0;
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
@@ -1139,7 +1139,7 @@ describe('admin refund', () => {
         subtotalSar: 100, totalSar: 100, simulated: false,
       },
     });
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ message: 'boom' }), { status: 500 }),
     );
@@ -1200,7 +1200,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   async function expectIndeterminateCheckout(fetchImpl: typeof fetch, expectedReference: RegExp = /^INIT-/) {
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     vi.spyOn(global, 'fetch').mockImplementation(fetchImpl);
     asFamily(familyB.id);
     cookieJar.set(CART_COOKIE, encodeCart(familyB.id, [{ studentId: studentB1.id, courseRunId: prodRunId }]));
@@ -1254,7 +1254,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('treats a non-JSON provider 4xx as definitive and releases the seat immediately', async () => {
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     vi.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response('', { status: 422 }),
     );
@@ -1293,7 +1293,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('does not release or recreate when the provider reference cannot be saved', async () => {
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     vi.spyOn(global, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ id: 'inv_save_lost', url: 'https://moyasar.example/pay' }), { status: 201 }),
     );
@@ -1351,7 +1351,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('live Moyasar checkout still works in production (redirect)', async () => {
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     let hostedBody: Record<string, string> = {};
     vi.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = String(typeof input === 'string' ? input : (input as Request).url);
@@ -1385,7 +1385,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('live renewal supplies a signed English return URL bound to its payment and family', async () => {
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     let hostedBody: Record<string, string> = {};
     vi.spyOn(global, 'fetch').mockImplementation(async (_input, init) => {
       hostedBody = JSON.parse(String(init?.body));
@@ -1592,7 +1592,7 @@ describe('hosted payment return route', () => {
 
   beforeEach(async () => {
     cookieJar.clear();
-    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_test_fake');
+    vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ status: 'paid', amount: BASE_SAR * 100, currency: 'SAR', payments: [{ status: 'paid', amount: BASE_SAR * 100, currency: 'SAR', captured: 0, refunded: 0 }] }), { status: 200 }),
     );
@@ -1821,7 +1821,7 @@ describe('late failure of an expired payment', () => {
     });
 
     // A delayed provider failure for attempt A arrives.
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     vi.spyOn(global, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ status: 'failed' }), { status: 200 }));
     expect(await finalizePayment(oldPayment.id)).toBe('failed');
 
@@ -1860,7 +1860,7 @@ describe('late success of an expired payment after a retry already paid', () => 
       data: { ...common, reference: `late-paid-new-${RUN}`, status: 'paid', items: { create: [item()] } },
     });
 
-    process.env.MOYASAR_SECRET_KEY = 'sk_test_fake';
+    process.env.MOYASAR_SECRET_KEY = 'sk_live_synthetic_fake';
     vi.spyOn(global, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
       status: 'paid', amount: BASE_SAR * 100, currency: 'SAR',
       payments: [{ status: 'paid', amount: BASE_SAR * 100, currency: 'SAR', captured: 0, refunded: 0 }],

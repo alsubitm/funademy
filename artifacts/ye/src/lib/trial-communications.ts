@@ -45,6 +45,11 @@ export async function processDueTrialCommunications(now = new Date()) {
   let sent = 0;
   let failed = 0;
   for (const item of due) {
+    // Email is optional for trials: phone-only bookings (contactChannel
+    // 'phone', email null) are excluded by the query above; never send to an
+    // empty address even if a row slips through.
+    const attendeeEmail = item.booking.email?.trim();
+    if (!attendeeEmail) continue;
     const claimToken = randomUUID();
     const claimed = await prisma.trialCommunication.updateMany({
       where: { id: item.id, status: 'pending' },
@@ -64,7 +69,7 @@ export async function processDueTrialCommunications(now = new Date()) {
       await sendCalendarNotice({
         communicationId: item.id,
         startsAt: now,
-        attendeeEmail: item.booking.email!,
+        attendeeEmail,
         summary: isReminder
           ? `تذكير بحصة ${item.booking.childFirstName} التجريبية — FunAdemy`
           : `الخطوة التالية بعد حصة ${item.booking.childFirstName} — FunAdemy`,

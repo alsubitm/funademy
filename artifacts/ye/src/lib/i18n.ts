@@ -1,6 +1,6 @@
 export const dict = {
   ar: {
-    topBanner: "🎓 التسجيل للعام الدراسي الجديد مفتوح — حصص حضورية في الرياض",
+    topBanner: "🎓 التسجيل مفتوح لدورات يناير ٢٠٢٧ — أونلاين لكل المملكة وحضوري في الرياض",
     whatsapp: "واتساب",
     navPath: "مسار التعلم",
     navPrograms: "البرامج",
@@ -26,7 +26,7 @@ export const dict = {
     pricingSub: "١٣٨٠ ريال للطفل — بمعدل ٤-٦ حصص شهرياً",
   },
   en: {
-    topBanner: "🎓 New school year enrollment open — in-person classes in Riyadh",
+    topBanner: "🎓 Enrollment open for January 2027 — online across Saudi Arabia and in person in Riyadh",
     whatsapp: "WhatsApp",
     navPath: "Learning path",
     navPrograms: "Programs",
