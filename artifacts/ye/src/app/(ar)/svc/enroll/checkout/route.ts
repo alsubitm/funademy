@@ -4,7 +4,7 @@ import { getFamilyId } from '@/lib/family-auth';
 import { CART_COOKIE, priceCart, readCart } from '@/lib/cart';
 import { createPayment, PAYMENT_PROVIDERS, type PaymentProvider } from '@/lib/payments';
 import { sweepStalePayments } from '@/lib/pay-core';
-import { addOneMonth } from '@/lib/billing';
+import { firstBilledPeriod } from '@/lib/billing';
 import { originFromRequest } from '@/lib/request-origin';
 import { createPaymentReturnState } from '@/lib/payment-return-state';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
@@ -69,23 +69,23 @@ export async function POST(req: NextRequest) {
     deliveryAddress = parsed.address;
   }
 
-  const periodStart = new Date();
-  const periodEnd = addOneMonth(periodStart);
-
   // Atomic: seat decrements + pending enrollments + initiated payment row,
   // all-or-nothing. If any run is full or a child is already enrolled,
   // everything rolls back and no seat is consumed.
   let outcome:
     | { error: string; item?: number }
-    | { enrollmentIds: number[]; paymentId: number };
+    | { enrollmentIds: number[]; paymentId: number; periods: { start: Date; end: Date }[] };
   try {
     const created = await withDbRetry(() => prisma.$transaction(async (tx) => {
       const enrollmentIds: number[] = [];
+      // First paid month per item starts at the group's start date when paying early.
+      const periods: { start: Date; end: Date }[] = [];
       for (const item of cart.items) {
         // Recheck under a row lock: venue may have changed since cart pricing.
         await tx.$queryRaw`SELECT id FROM ye_course_runs WHERE id = ${item.courseRunId} FOR UPDATE`;
         const run = await tx.courseRun.findUnique({ where: { id: item.courseRunId } });
         if (!run || (run.format === 'in_person' && isCityOnlyLocation(run.location))) throw new Error('venue_unconfirmed');
+        periods.push(firstBilledPeriod(run.startDate));
         const existing = await tx.enrollment.findUnique({
           where: { studentId_courseRunId: { studentId: item.studentId, courseRunId: item.courseRunId } },
         });
@@ -143,8 +143,8 @@ export async function POST(req: NextRequest) {
               studentName: item.studentName,
               programAr: item.programNameAr,
               programEn: item.programNameEn,
-              periodStart,
-              periodEnd,
+              periodStart: periods[i].start,
+              periodEnd: periods[i].end,
               baseSar: item.baseSar,
               discountPct: item.discountPct,
               kitFeeSar: item.kitSar,
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
           },
         },
       });
-      return { enrollmentIds, paymentId: payment.id };
+      return { enrollmentIds, paymentId: payment.id, periods };
     }), { operation: 'checkout-seat-reservation', kind: 'transaction' });
     outcome = created;
   } catch (e) {
@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 
-  const { enrollmentIds, paymentId } = outcome;
+  const { enrollmentIds, paymentId, periods } = outcome;
   const origin = originFromRequest(req);
   const returnState = createPaymentReturnState(paymentId, familyId);
   const payment = await createPayment(
@@ -247,10 +247,12 @@ export async function POST(req: NextRequest) {
       where: { id: paymentId },
       data: { reference: payment.reference, status: 'paid', simulated: true },
     });
-    await tx.enrollment.updateMany({
-      where: { id: { in: enrollmentIds } },
-      data: { status: 'active', startedAt: new Date(), paidThrough: periodEnd },
-    });
+    for (let i = 0; i < enrollmentIds.length; i++) {
+      await tx.enrollment.update({
+        where: { id: enrollmentIds[i] },
+        data: { status: 'active', startedAt: new Date(), paidThrough: periods[i].end },
+      });
+    }
     const settled = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { items: true } });
     for (const item of settled.items) await createKitShipmentInTx(tx, settled, item);
   }), { operation: 'checkout-simulated-settlement', kind: 'transaction' });

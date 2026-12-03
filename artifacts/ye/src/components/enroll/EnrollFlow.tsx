@@ -219,7 +219,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
               {r.format === 'in_person' && <ClassroomLocation location={r.location} lang={lang} />}
               <p>{fmt(lang, r.monthlyPriceSar)} {d.perMonth}</p>
               {r.kitFeeSar > 0 && <p>{d.kitOnce(fmt(lang, r.kitFeeSar))}</p>}
-              <p>{lang === 'ar' ? 'تفاصيل الضريبة، مدة وعدد الحصص، الأدوات وشروط التجديد: تُؤكَّد مع الإدارة قبل الدفع.' : 'Tax details, session count and duration, kits and renewal terms: confirm with the academy before paying.'}</p>
+              <p>{lang === 'ar' ? 'السعر شامل ضريبة القيمة المضافة، وحصة واحدة في الأسبوع. يتجدد الاشتراك شهريًا من حساب العائلة. خصم ١٠٪ للإخوة على رسوم الحصص.' : 'Price includes VAT; one lesson a week. Renew monthly from your family account. 10% sibling discount on class fees.'}</p>
               {unconfirmed ? <p>{lang === 'ar' ? 'المقر قيد التأكيد — التسجيل غير متاح لهذه المجموعة.' : 'Venue to be confirmed — enrollment unavailable for this group.'}</p>
                 : r.seatsLeft <= 0 ? <p>{d.full}</p>
                 : <a className="acct-btn" style={{ width: 'auto', display: 'inline-flex' }} href={`${accountHref}?next=${encodeURIComponent(next)}`}>{d.goLogin}</a>}

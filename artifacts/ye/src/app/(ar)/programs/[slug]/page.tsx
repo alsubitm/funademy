@@ -91,7 +91,8 @@ export default async function ProgramPage(props: { params: Promise<{ slug: strin
           suggestedMinAge: program.ageMin,
           suggestedMaxAge: program.ageMax,
         },
-        courseMode: program.format === 'online' ? 'online' : 'onsite',
+        // Every programme is offered both live online and in person (from Jan 2027).
+        courseMode: ['online', 'onsite'],
         educationalCredentialAwarded: 'شهادة إتمام',
         hasCourseInstance: program.slots.map(slot => ({
           '@type': 'CourseInstance',

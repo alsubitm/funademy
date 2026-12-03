@@ -5,7 +5,7 @@ import { arabicDigits, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { portalDict } from '@/app/(ar)/portal/dict';
 import { MakeupButton } from './MakeupButton';
 import { PortalNav } from './PortalNav';
-import { effectiveMonthlySar, subscriptionState } from '@/lib/billing';
+import { canRenewBefore, effectiveMonthlySar, subscriptionState } from '@/lib/billing';
 import { RenewButton } from '@/components/portal/RenewButton';
 import { portalSessions, joinUrlFor } from '@/lib/portal-sessions';
 import { formatRiyadh } from '@/lib/appointments';
@@ -569,7 +569,7 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
                 </div>
                 <div className="ptl-sub-side">
                   <span className={`ptl-tag sub-${st}`}>{stateLabel[st]}</span>
-                  {e.status === 'active' && (
+                  {e.status === 'active' && canRenewBefore(e.courseRun.endDate, e.paidThrough) && (
                     <RenewButton lang={lang} enrollmentId={e.id} amountSar={amount} live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available} />
                   )}
                 </div>
@@ -616,11 +616,20 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
               {p.items.map((i) => i.studentName).join(lang === 'ar' ? '، ' : ', ')}
               {p.simulated && <span className="ptl-tag gold" style={{ marginInlineStart: 8 }}>{d.simulatedPay}</span>}
               {p.status === 'refunded' && <span className="ptl-tag" style={{ marginInlineStart: 8, background: '#EFE7FD', color: '#6B3FD1' }}>{d.refundedPay}</span>}
+              {(p.status === 'initiated' || p.status === 'failed' || p.status === 'expired') && (
+                <span className="ptl-tag" style={{ marginInlineStart: 8 }}>
+                  {p.status === 'initiated'
+                    ? (lang === 'ar' ? 'قيد التأكيد' : 'Being confirmed')
+                    : (lang === 'ar' ? 'لم تكتمل — لم يُخصم مبلغ' : 'Not completed — not charged')}
+                </span>
+              )}
             </span>
             <span className="amt">{fmt(lang, p.totalSar)} {d.sar}</span>
-            <a className="rcpt" href={`/svc/account/payments/${p.id}/receipt?lang=${lang}`} target="_blank" rel="noopener">
-              {d.receipt}
-            </a>
+            {(p.status === 'paid' || p.status === 'refunding' || p.status === 'refunded') && (
+              <a className="rcpt" href={`/svc/account/payments/${p.id}/receipt?lang=${lang}`} target="_blank" rel="noopener">
+                {d.receipt}
+              </a>
+            )}
           </div>
         ))
       )}
