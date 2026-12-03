@@ -3,7 +3,7 @@ import { arabicDigits } from '@/lib/constants';
 export const bookDict = {
   ar: {
     title: 'احجز حصة تجريبية مجانية',
-    desc: 'خلّ طفلك يعيش لحظة «أنا سويتها!» في حصة تجريبية مجانية — أونلاين مباشر من أي مدينة في السعودية، أو حضوري في الرياض.',
+    desc: 'خلّ طفلك يعيش لحظة «أنا سويتها!» في حصة تجريبية مجانية — أونلاين مباشر من أي مدينة في السعودية.',
     step1: '١. البرنامج',
     step2: '٢. نوع الحصة',
     step3: '٣. الموعد',
@@ -84,7 +84,7 @@ export const bookDict = {
   },
   en: {
     title: 'Book a Free Trial',
-    desc: 'Let your child enjoy that “I made it!” moment in a free trial class — live online from anywhere in Saudi Arabia, or in person in Riyadh.',
+    desc: 'Let your child enjoy that “I made it!” moment in a free trial class — live online from anywhere in Saudi Arabia.',
     step1: '1. Program',
     step2: '2. Class type',
     step3: '3. Time',

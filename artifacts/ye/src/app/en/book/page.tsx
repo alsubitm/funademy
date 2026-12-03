@@ -18,7 +18,7 @@ const _bookBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'Book a Trial',
   description:
-    'Register your child for a free trial class with FunAdemy and experience building moving LEGO® models. STEM programs for kids aged 4–18 — live online from anywhere in Saudi Arabia or in person in Riyadh.',
+    'Register your child for a free trial class with FunAdemy and experience building moving LEGO® models. STEM programs for kids aged 4–18 — live online from anywhere in Saudi Arabia.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',

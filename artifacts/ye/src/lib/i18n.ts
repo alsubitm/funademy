@@ -1,6 +1,6 @@
 export const dict = {
   ar: {
-    topBanner: "🎓 التسجيل مفتوح لدورات يناير ٢٠٢٧ — أونلاين لكل المملكة وحضوري في الرياض",
+    topBanner: "🎓 التسجيل مفتوح لدورات يناير ٢٠٢٧ — أونلاين مباشر لكل مدن المملكة",
     whatsapp: "واتساب",
     navPath: "مسار التعلم",
     navPrograms: "البرامج",
@@ -13,7 +13,7 @@ export const dict = {
     navTrial: "حصة تجريبية مجانية",
     
     // Path map legend
-    legendOnline: "حضوري",
+    legendOnline: "أونلاين",
     legendInPerson: "حضوري",
     legendPathContinues: "المسار يستمر عامًا بعد عام",
 
@@ -26,7 +26,7 @@ export const dict = {
     pricingSub: "١٣٨٠ ريال للطفل — بمعدل ٤-٦ حصص شهرياً",
   },
   en: {
-    topBanner: "🎓 Enrollment open for January 2027 — online across Saudi Arabia and in person in Riyadh",
+    topBanner: "🎓 Enrollment open for January 2027 — live online across Saudi Arabia",
     whatsapp: "WhatsApp",
     navPath: "Learning path",
     navPrograms: "Programs",
@@ -39,7 +39,7 @@ export const dict = {
     navTrial: "Free trial class",
 
     // Path map legend
-    legendOnline: "In-person",
+    legendOnline: "Online",
     legendInPerson: "In-person",
     legendPathContinues: "The path continues year after year",
 

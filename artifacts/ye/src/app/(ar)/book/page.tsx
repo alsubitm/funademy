@@ -18,7 +18,7 @@ const _bookBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'حجز حصة تجريبية',
   description:
-    'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — أونلاين مباشر من أي مدينة في السعودية أو حضوري في الرياض.',
+    'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — أونلاين مباشر من أي مدينة في السعودية.',
   openGraph: {
     type: 'website',
     locale: 'ar_SA',
