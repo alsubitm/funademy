@@ -11,7 +11,7 @@ export function generateMetadata(): Metadata {
   return buildPageMetadata({
     title: 'Our Programs',
     description:
-      'Three educational fields, seven e² Young Engineers certified programs for ages 4–18. Engineering, coding, and robotics in person in Riyadh.',
+      'Three educational fields, seven e² Young Engineers certified programs for ages 4–18. Engineering, coding and robotics, live online from anywhere in Saudi Arabia.',
     alternates: {
       canonical: `${base}/en/programs`,
       languages: {

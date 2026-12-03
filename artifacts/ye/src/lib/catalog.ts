@@ -16,13 +16,13 @@ export const CATALOG: Record<
   string,
   { field: FieldId; lessonMin: number; classCap: number; formatAr: string; formatEn: string }
 > = {
-  'big-builders': { field: 'world', lessonMin: 45, classCap: 12, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  'bricks-challenge': { field: 'mech', lessonMin: 75, classCap: 16, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  'galileo-technic': { field: 'mech', lessonMin: 75, classCap: 16, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  smartivo: { field: 'code', lessonMin: 45, classCap: 12, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  algoplay: { field: 'code', lessonMin: 75, classCap: 16, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  robotoys: { field: 'code', lessonMin: 90, classCap: 16, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
-  algoc: { field: 'code', lessonMin: 90, classCap: 8, formatAr: 'أونلاين أو حضوري', formatEn: 'Online or in person' },
+  'big-builders': { field: 'world', lessonMin: 45, classCap: 12, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  'bricks-challenge': { field: 'mech', lessonMin: 75, classCap: 16, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  'galileo-technic': { field: 'mech', lessonMin: 75, classCap: 16, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  smartivo: { field: 'code', lessonMin: 45, classCap: 12, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  algoplay: { field: 'code', lessonMin: 75, classCap: 16, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  robotoys: { field: 'code', lessonMin: 90, classCap: 16, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
+  algoc: { field: 'code', lessonMin: 90, classCap: 8, formatAr: 'أونلاين مباشر', formatEn: 'Live online' },
 };
 
 /** Learning-path order (age order, finish flag at AlgoC). */

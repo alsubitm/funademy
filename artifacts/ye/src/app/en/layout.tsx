@@ -21,12 +21,12 @@ export const metadata: Metadata = {
     template: '%s | FunAdemy',
   },
   description:
-    'Engineering, coding and robotics for kids with e² Young Engineers: live online anywhere in Saudi Arabia or in person in Riyadh, from 3 January 2027. Book a free trial.',
+    'Engineering, coding and robotics for kids with e² Young Engineers: live online classes anywhere in Saudi Arabia, from 3 January 2027. Book a free trial.',
   ...buildSocialMetadata({
     canonical: `${SITE_URL}/en`,
     title: 'FunAdemy — Where Fun Meets Academy',
     description:
-      'Engineering, coding and robotics for kids with e² Young Engineers: live online anywhere in Saudi Arabia or in person in Riyadh, from 3 January 2027. Book a free trial.',
+      'Engineering, coding and robotics for kids with e² Young Engineers: live online classes anywhere in Saudi Arabia, from 3 January 2027. Book a free trial.',
   }, 'en'),
 };
 

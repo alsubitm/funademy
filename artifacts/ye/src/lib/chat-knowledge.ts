@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import { OFFER } from '@/config/offer';
 
 export type KnowledgeSource = {
   id: string;
@@ -68,6 +69,15 @@ async function loadLiveKnowledge(): Promise<KnowledgeSource[]> {
       text: 'Nujaym / نُجَيْم is the FunAdemy assistant for programme questions and engineering challenges. Use /book or /en/book for trial booking and personal details, /enroll or /en/enroll for enrollment, /contact or /en/contact for academy support. Unknown fees, schedules and availability must be confirmed with the academy.',
     },
     {
+      id: 'policy:offer',
+      type: 'policy' as const,
+      title: 'العرض الحالي / Current offer',
+      titleAr: 'العرض الحالي',
+      titleEn: 'Current offer',
+      url: '/book',
+      text: clean([OFFER.ar.summary, OFFER.ar.term, OFFER.ar.sibling, OFFER.en.summary, OFFER.en.term, OFFER.en.sibling].join(' ')),
+    },
+    {
       id: 'policy:privacy',
       type: 'policy' as const,
       title: 'سياسة الخصوصية / Privacy Policy',
@@ -105,7 +115,7 @@ async function loadLiveKnowledge(): Promise<KnowledgeSource[]> {
       titleAr: p.nameAr,
       titleEn: p.nameEn,
       url: '/programs',
-      text: clean(`${p.nameAr} / ${p.nameEn}; ages ${p.ageMin}-${p.ageMax}; ${p.format}; ${p.descAr}; ${p.descEn}`),
+      text: clean(`${p.nameAr} / ${p.nameEn}; ages ${p.ageMin}-${p.ageMax}; ${OFFER.en.formatShort} / ${OFFER.ar.formatShort}; ${p.descAr}; ${p.descEn}`),
     })),
     ...runs.map((r) => ({
       id: `run:${r.id}`,

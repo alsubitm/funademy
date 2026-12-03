@@ -58,7 +58,7 @@ export async function GET() {
         const spec = CATALOG[p.slug];
         const details = [
           `ages ${p.ageMin}-${p.ageMax}`,
-          spec ? `${spec.lessonMin}-minute classes, live online anywhere in Saudi Arabia or in person in Riyadh` : 'live online anywhere in Saudi Arabia or in person in Riyadh',
+          spec ? `${spec.lessonMin}-minute classes, live online anywhere in Saudi Arabia` : 'live online anywhere in Saudi Arabia',
           spec ? FIELDS[spec.field].en : null,
         ]
           .filter(Boolean)
@@ -77,12 +77,13 @@ export async function GET() {
 
   const md = `# FunAdemy — e² Young Engineers Riyadh (فناديمي)
 
-> FunAdemy is the official e² Young Engineers franchise in Riyadh, Saudi Arabia: LEGO®-based STEM enrichment for kids (${ageRange}) — engineering, coding and robotics classes taught in Arabic, live online for families anywhere in Saudi Arabia or in person in Riyadh, starting 3 January 2027, with program enrollment, trial booking and parent consultations handled on this site.
+> FunAdemy is the official e² Young Engineers franchise in Riyadh, Saudi Arabia: LEGO®-based STEM enrichment for kids (${ageRange}) — engineering, coding and robotics classes taught in Arabic, live online for families anywhere in Saudi Arabia, starting 3 January 2027, with program enrollment, trial booking and parent consultations handled on this site.
 
 Key facts:
 - Arabic is the site's primary language (right-to-left). Every public page has an English mirror under /en (for example ${base}/en/programs/...).
-- Programs run live online (any city in Saudi Arabia; each child's kit is delivered by SMSA) or in person in Riyadh, in three fields: The World Around Us (العالم من حولنا), Mechanical Engineering (الهندسة الميكانيكية), and Coding & Robotics (البرمجة والروبوتات).
-- Prices are in Saudi Riyal (SAR) and include VAT: 1,380 SAR per child per month; the first online month is 1,950 SAR including the kit; 10% sibling discount on class fees. Enrollment and payment happen online at ${base}/enroll.
+- Programs run live online (any city in Saudi Arabia; each child's kit is delivered by SMSA), in three fields: The World Around Us (العالم من حولنا), Mechanical Engineering (الهندسة الميكانيكية), and Coding & Robotics (البرمجة والروبوتات).
+- Prices are in Saudi Riyal (SAR) and include VAT: 1,380 SAR per child per month; the first month is 1,950 SAR including the kit; 10% sibling discount on class fees. Enrollment and payment happen online at ${base}/enroll.
+- Part 1 runs from 3 January to early June 2027 (one lesson a week); the rest of each programme continues in Part 2.
 - The parent portal, kids' learning area and admin dashboard require login and are private — they are excluded from crawling in robots.txt.
 
 ## Programs (البرامج)

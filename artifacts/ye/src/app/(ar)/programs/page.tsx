@@ -11,7 +11,7 @@ export function generateMetadata(): Metadata {
   return buildPageMetadata({
     title: 'برامجنا المعتمدة',
     description:
-      'ثلاثة مجالات تعليمية وسبعة برامج معتمدة من e² Young Engineers للأعمار ٤–١٨. هندسة، برمجة، وروبوتات حضورياً في الرياض.',
+      'ثلاثة مجالات تعليمية وسبعة برامج معتمدة من e² Young Engineers للأعمار ٤–١٨. هندسة، برمجة، وروبوتات أونلاين مباشرة من أي مدينة في المملكة.',
     alternates: {
       canonical: `${base}/programs`,
       languages: {

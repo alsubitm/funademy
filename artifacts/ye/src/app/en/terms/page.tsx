@@ -7,7 +7,7 @@ const _termsBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'Terms & Conditions',
   description:
-    'Read the FunAdemy terms of use, booking, payment, refund and support policies. STEM programs for kids in Riyadh governed by Saudi law.',
+    'Read the FunAdemy terms of use, booking, payment, refund and support policies. STEM programs for kids in Saudi Arabia, governed by Saudi law.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',
@@ -44,7 +44,7 @@ export default function TermsPageEn() {
       <h2>About the service</h2>
       <p>
         FunAdemy is a Saudi platform teaching kids engineering, coding and robotics (official partner of
-        e² Young Engineers). We offer in-person classes in Riyadh, plus a resource
+        e² Young Engineers). We offer live online classes across Saudi Arabia, plus a resource
         library for enrolled kids and a parent portal.
       </p>
 
