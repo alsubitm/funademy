@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { WEEKDAYS_AR } from '@/lib/constants';
+import { TrialTimesBuilder } from './TrialTimesBuilder';
 
 export function SlotsTab({ programs }: { programs: any[] }) {
   const [slots, setSlots] = useState<any[]>([]);
@@ -11,8 +12,10 @@ export function SlotsTab({ programs }: { programs: any[] }) {
   const [programId, setProgramId] = useState(programs[0]?.id || '');
   const [weekday, setWeekday] = useState('0');
   const [time, setTime] = useState('17:00');
-  const [format, setFormat] = useState('in_person');
-  const [capacity, setCapacity] = useState('12');
+  // January 2027 is online only (owner decision, Dec 2026).
+  const [format, setFormat] = useState('online');
+  const [capacity, setCapacity] = useState('4');
+  const [showBuilder, setShowBuilder] = useState(false);
   const [location, setLocation] = useState('');
 
   const fetchSlots = async () => {
@@ -88,6 +91,13 @@ export function SlotsTab({ programs }: { programs: any[] }) {
 
   return (
     <div className="space-y-8">
+      <div className="flex justify-end">
+        <button type="button" onClick={() => setShowBuilder(!showBuilder)} data-testid="button-trial-times-builder"
+          className="px-6 py-3 rounded-xl font-display font-bold border-2" style={{ borderColor: '#7C3AED', color: '#7C3AED', background: '#FFFEFA' }}>
+          {showBuilder ? 'إغلاق' : '+ مواعيد تجريبية لكل البرامج'}
+        </button>
+      </div>
+      {showBuilder && <TrialTimesBuilder onCreated={fetchSlots} />}
       <div className="bg-white p-6 sm:p-8 rounded-[24px] shadow-[0_8px_30px_rgba(7,17,42,0.04)] border border-[#DFE5F2]">
         <div className="flex items-center gap-3 mb-6 pb-6 border-b border-[#DFE5F2]">
           <div className="w-12 h-12 bg-[#F0F5FF] rounded-2xl flex items-center justify-center text-[#1C54CB]">
@@ -119,8 +129,8 @@ export function SlotsTab({ programs }: { programs: any[] }) {
           <div>
             <label className="block text-[13px] font-bold text-[#5F6B92] mb-2 uppercase tracking-wide">النوع</label>
             <select value={format} onChange={e => setFormat(e.target.value)} className="input-hq">
-              <option value="in_person">حضوري</option>
               <option value="online">أونلاين</option>
+              <option value="in_person">حضوري</option>
             </select>
           </div>
           <div>
