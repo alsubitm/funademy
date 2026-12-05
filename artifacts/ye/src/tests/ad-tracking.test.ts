@@ -1,0 +1,196 @@
+/**
+ * Ad measurement (Meta, Snapchat, TikTok, Google), Dec 2026:
+ * - ids are validated before they reach an inline script;
+ * - nothing is sent before the visitor accepts the cookie notice;
+ * - conversions: lead (trial booked), begin_checkout, purchase (deduped), contact;
+ * - campaign tags are remembered on the device for 90 days.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import path from 'path';
+import { sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
+import { pixelScripts } from '@/lib/tracking-scripts';
+import {
+  ATTR_KEY, CONSENT_KEY, captureAttribution, getAttribution, getConsent, metaClickCookie, parseAttribution, setConsent, track, trackPageView,
+} from '@/lib/tracking';
+
+const SRC = path.resolve(__dirname, '..');
+const read = (rel: string) => readFileSync(path.join(SRC, rel), 'utf8');
+
+const IDS = sanitizeTrackingIds({
+  metaPixelId: '123456789012345',
+  snapPixelId: '1a2b3c4d-1111-2222-3333-444455556666',
+  tiktokPixelId: 'C1A2B3C4D5E6F7G8H9',
+  ga4Id: 'G-ABC123XYZ',
+  googleAdsId: 'AW-1234567890',
+  googleAdsLeadLabel: 'leadLabel_1',
+  googleAdsPurchaseLabel: 'buyLabel-2',
+});
+
+class MemoryStorage {
+  private m = new Map<string, string>();
+  getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; }
+  setItem(k: string, v: string) { this.m.set(k, String(v)); }
+  removeItem(k: string) { this.m.delete(k); }
+  clear() { this.m.clear(); }
+  key() { return null; }
+  get length() { return this.m.size; }
+}
+
+type FakeWindow = {
+  localStorage: MemoryStorage; location: { search: string }; dispatchEvent: ReturnType<typeof vi.fn>;
+  fbq: ReturnType<typeof vi.fn>; snaptr: ReturnType<typeof vi.fn>; ttq: { track: ReturnType<typeof vi.fn>; page: ReturnType<typeof vi.fn> }; gtag: ReturnType<typeof vi.fn>;
+};
+let w: FakeWindow;
+
+beforeEach(() => {
+  w = {
+    localStorage: new MemoryStorage(), location: { search: '' }, dispatchEvent: vi.fn(() => true),
+    fbq: vi.fn(), snaptr: vi.fn(), ttq: { track: vi.fn(), page: vi.fn() }, gtag: vi.fn(),
+  };
+  (globalThis as unknown as { window: FakeWindow }).window = w;
+});
+afterEach(() => {
+  delete (globalThis as unknown as { window?: FakeWindow }).window;
+});
+
+describe('tracking ids', () => {
+  it('accepts only exact id formats, so nothing can be injected into the base codes', () => {
+    expect(IDS).toMatchObject({ metaPixelId: '123456789012345', ga4Id: 'G-ABC123XYZ', googleAdsId: 'AW-1234567890' });
+    const bad = sanitizeTrackingIds({
+      metaPixelId: "123');alert(1);//", snapPixelId: 'not-a-uuid', tiktokPixelId: 'c1<script>', ga4Id: 'UA-1234', googleAdsId: 'AW-12x', googleAdsLeadLabel: "a'b",
+    });
+    expect(Object.values(bad).every((v) => v === '')).toBe(true);
+    expect(trackingEnabled(bad)).toBe(false);
+    expect(trackingEnabled(IDS)).toBe(true);
+  });
+
+  it('builds base codes only for configured platforms', () => {
+    expect(pixelScripts(sanitizeTrackingIds({}))).toEqual([]);
+    const scripts = pixelScripts(IDS);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-meta', 'fa-snap', 'fa-tiktok', 'fa-gtag-src', 'fa-gtag']);
+    expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
+    expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
+    expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
+    expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
+    const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
+    expect(gtag).toContain("gtag('config','G-ABC123XYZ')");
+    expect(gtag).toContain("gtag('config','AW-1234567890')");
+  });
+});
+
+describe('consent', () => {
+  it('sends nothing until the visitor accepts, and nothing after "No thanks"', () => {
+    expect(getConsent()).toBeNull();
+    expect(track('lead', { id: 1 }, IDS)).toEqual([]);
+    setConsent('denied');
+    expect(track('lead', { id: 1 }, IDS)).toEqual([]);
+    trackPageView();
+    expect(w.fbq).not.toHaveBeenCalled();
+    expect(w.snaptr).not.toHaveBeenCalled();
+    expect(w.ttq.track).not.toHaveBeenCalled();
+    expect(w.gtag).not.toHaveBeenCalled();
+    expect(w.dispatchEvent).toHaveBeenCalled();
+  });
+
+  it('"change my choice" clears the stored answer', () => {
+    setConsent('granted');
+    expect(w.localStorage.getItem(CONSENT_KEY)).toBe('granted');
+    setConsent(null);
+    expect(getConsent()).toBeNull();
+  });
+});
+
+describe('conversions after consent', () => {
+  beforeEach(() => setConsent('granted'));
+
+  it('a booked free trial is a lead on every platform', () => {
+    expect(track('lead', { id: 42, program: 'smartivo', format: 'online' }, IDS)).toEqual(['meta', 'snap', 'tiktok', 'ga4', 'google_ads']);
+    expect(w.fbq).toHaveBeenCalledWith('track', 'Lead', { program: 'smartivo' }, { eventID: 'lead-42' });
+    expect(w.snaptr).toHaveBeenCalledWith('track', 'SIGN_UP', { transaction_id: '42' });
+    expect(w.ttq.track).toHaveBeenCalledWith('SubmitForm', {}, { event_id: 'lead-42' });
+    expect(w.gtag).toHaveBeenCalledWith('event', 'generate_lead', { program: 'smartivo' });
+    expect(w.gtag).toHaveBeenCalledWith('event', 'conversion', { send_to: 'AW-1234567890/leadLabel_1' });
+  });
+
+  it('a paid enrollment is a purchase in SAR, sent once per payment', () => {
+    expect(track('purchase', { value: 1950 }, IDS)).toEqual([]); // no payment id → never sent
+    expect(track('purchase', { id: 7, value: 1950 }, IDS)).toHaveLength(5);
+    expect(w.fbq).toHaveBeenCalledWith('track', 'Purchase', { value: 1950, currency: 'SAR' }, { eventID: 'purchase-7' });
+    expect(w.snaptr).toHaveBeenCalledWith('track', 'PURCHASE', { price: 1950, currency: 'SAR', transaction_id: '7' });
+    expect(w.ttq.track).toHaveBeenCalledWith('CompletePayment', { value: 1950, currency: 'SAR', content_type: 'product' }, { event_id: 'purchase-7' });
+    expect(w.gtag).toHaveBeenCalledWith('event', 'purchase', { value: 1950, currency: 'SAR', transaction_id: '7' });
+    expect(w.gtag).toHaveBeenCalledWith('event', 'conversion', { send_to: 'AW-1234567890/buyLabel-2', value: 1950, currency: 'SAR', transaction_id: '7' });
+    // Reloading the "paid" page must not count the same payment again.
+    expect(track('purchase', { id: 7, value: 1950 }, IDS)).toEqual([]);
+  });
+
+  it('WhatsApp taps and checkout starts are measured too', () => {
+    expect(track('contact', {}, IDS)).toEqual(['meta', 'tiktok', 'ga4']);
+    expect(w.fbq).toHaveBeenCalledWith('track', 'Contact', {}, undefined);
+    expect(track('begin_checkout', { value: 1380 }, IDS)).toEqual(['meta', 'snap', 'tiktok', 'ga4']);
+    expect(w.snaptr).toHaveBeenCalledWith('track', 'START_CHECKOUT', { price: 1380, currency: 'SAR' });
+  });
+
+  it('a broken pixel never breaks the page', () => {
+    w.fbq.mockImplementation(() => { throw new Error('blocked'); });
+    expect(track('lead', { id: 1 }, IDS)).toEqual(['snap', 'tiktok', 'ga4', 'google_ads']);
+  });
+
+  it('adds the remembered campaign to lead events', () => {
+    w.location.search = '?utm_source=snapchat&utm_medium=paid&utm_campaign=jan-launch';
+    captureAttribution();
+    w.location.search = '';
+    track('lead', { id: 9 }, IDS);
+    expect(w.fbq).toHaveBeenCalledWith('track', 'Lead', { utm_source: 'snapchat', utm_medium: 'paid', utm_campaign: 'jan-launch' }, { eventID: 'lead-9' });
+  });
+});
+
+describe('campaign memory', () => {
+  it('reads campaign tags and ad click ids from the landing URL', () => {
+    expect(parseAttribution('?utm_source=tiktok&utm_campaign=x&fbclid=abc&gclid=g1&ttclid=t1&ScCid=s1&other=1')).toEqual({
+      utm_source: 'tiktok', utm_campaign: 'x', fbclid: 'abc', gclid: 'g1', ttclid: 't1', ScCid: 's1',
+    });
+    expect(parseAttribution(`?utm_campaign=${'a'.repeat(500)}`).utm_campaign).toHaveLength(120);
+  });
+
+  it('keeps the last campaign visit for 90 days and ignores untagged visits', () => {
+    const t0 = Date.UTC(2026, 11, 10);
+    w.location.search = '?utm_source=meta&fbclid=CLICK1';
+    expect(captureAttribution(t0)).toMatchObject({ utm_source: 'meta', fbclid: 'CLICK1', at: t0 });
+    w.location.search = '';
+    expect(captureAttribution(t0 + 1000)).toMatchObject({ utm_source: 'meta' });
+    expect(getAttribution(t0 + 91 * 86_400_000)).toBeNull();
+    expect(JSON.parse(w.localStorage.getItem(ATTR_KEY)!)).toMatchObject({ fbclid: 'CLICK1' });
+    expect(metaClickCookie(getAttribution(t0 + 1000))).toBe(`fb.1.${t0}.CLICK1`);
+    expect(metaClickCookie(null)).toBeNull();
+  });
+});
+
+describe('wiring', () => {
+  it('every public page loads the notice + pixels, staff pages never do', () => {
+    expect(read('app/(ar)/layout.tsx')).toContain('<Tracking lang="ar" />');
+    expect(read('app/en/layout.tsx')).toContain('<Tracking lang="en" />');
+    const comp = read('components/tracking/Tracking.tsx');
+    expect(comp).toContain("const PRIVATE_SEGMENTS = ['/admin', '/instructor'];");
+    expect(comp).toContain("if (consent !== 'granted') return null;");
+  });
+
+  it('conversions fire at the right moments', () => {
+    expect(read('components/book/BookingFlow.tsx')).toContain("track('lead', { id: data?.id");
+    const enroll = read('components/enroll/EnrollFlow.tsx');
+    expect(enroll).toContain("track('purchase', { id: paidId, value: dp.totalSar })");
+    expect(enroll).toContain("track('begin_checkout'");
+    expect(read('components/WhatsAppFloat.tsx')).toContain("track('contact')");
+    expect(read('components/contact/TrackedWaLink.tsx')).toContain("track('contact')");
+  });
+
+  it('the privacy policy explains ad measurement and lets parents change their choice', () => {
+    const ar = read('app/(ar)/privacy/page.tsx');
+    const en = read('app/en/privacy/page.tsx');
+    expect(ar).toContain('ملفات تعريف الارتباط وقياس الإعلانات');
+    expect(ar).toContain('<CookieChoiceButton lang="ar" />');
+    expect(en).toContain('Cookies and ad measurement');
+    expect(en).toContain('<CookieChoiceButton lang="en" />');
+  });
+});

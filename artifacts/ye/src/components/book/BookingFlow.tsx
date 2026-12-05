@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { track } from '@/lib/tracking';
 import { bookDict } from '@/app/(ar)/book/dict';
 import { waLink, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
@@ -183,6 +184,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
             meetUrl: data?.appointment?.meetUrl ?? null,
             emailInvite: Boolean(email && data?.appointment),
           });
+          track('lead', { id: data?.id, program: selectedProgram.slug, format: selectedSlot.format });
           go(6);
         } else if (['slot_full', 'slot_not_found', 'venue_unconfirmed'].includes(data?.error)) {
           setError(d.slotFullError);

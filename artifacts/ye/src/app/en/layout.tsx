@@ -6,6 +6,7 @@ import '../globals.css';
 import '../v3.css';
 import type { Metadata, Viewport } from 'next';
 import { PublicChatMount } from '@/components/chat/PublicChatMount';
+import { Tracking } from '@/components/tracking/Tracking';
 
 const SITE_URL = siteUrl();
 
@@ -124,6 +125,7 @@ export default function EnglishRootLayout({ children }: { children: React.ReactN
       <body>
         {children}
         <PublicChatMount lang="en" />
+        <Tracking lang="en" />
       </body>
     </html>
   );

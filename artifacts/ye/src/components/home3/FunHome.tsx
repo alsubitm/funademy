@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { track } from '@/lib/tracking';
 import { EMAIL, PHONE_DISPLAY, WHATSAPP_NUMBER } from '@/lib/constants';
 import type { CopyKey, Program } from './data';
 import { prefix, rich, tr, type Lang } from './shared';
@@ -76,6 +77,7 @@ export function FunHome({ lang }: { lang: Lang }) {
       ? `Hello FunAdemy,\n\nI’m getting in touch as a: ${type}\nI’m interested in: ${intr}\n\n${body}\n\nThank you!`
       : `مرحبًا FunAdemy،\n\nأتواصل بصفتي: ${type}\nأهتم بمعرفة المزيد عن: ${intr}\n\n${body}\n\nشكرًا لكم!`;
     // WhatsApp reaches the team directly and works on phones without an email app.
+    track('contact');
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`${subject}\n\n${text}`)}`, '_blank', 'noopener');
     setDrafted(true);
   };
