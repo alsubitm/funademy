@@ -28,8 +28,8 @@ const programs = [
       'يقدّم برنامج البنّاؤون الصغار للأطفال من ٤ إلى ٦ سنوات العالم من حولهم عبر القصص والبناء العملي بمكعبات LEGO®. كل حصة (٤٥ دقيقة) تجمع بين قصة ونموذج بموضوع مختلف — جسور وحيوانات ومركبات — لتنمية المهارات الحركية الدقيقة والتفكير المكاني ومفردات العلوم المبكرة.',
     buildsEn: ['Story bridges & towers', 'Animal models with moving parts', 'Simple vehicles & pulleys'],
     buildsAr: ['جسور وأبراج القصص', 'نماذج حيوانات بأجزاء متحركة', 'مركبات بسيطة وبكرات'],
-    termsEn: ['45-minute live sessions', 'Class cap: 12 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٤٥ دقيقة', 'الحد الأقصى ١٢ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['45-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٤٥ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 1,
   },
   // ——— البرمجة والروبوتات · Coding & Robotics ———
@@ -46,13 +46,13 @@ const programs = [
     taglineEn: 'All the coding foundations for little ones — hands-on or on screen.',
     taglineAr: 'جميع أساسيات البرمجة للصغار — ملموسة أو على الشاشة',
     descEn:
-      'Smartivo builds early computational thinking for ages 4–6 in live 45-minute in-person classes in Riyadh. Kids solve pattern puzzles, sequence challenges, and interactive logic games with a live teacher and a small group.',
+      'Smartivo builds early computational thinking for ages 4–6 in live 45-minute online classes. Kids solve pattern puzzles, sequence challenges, and interactive logic games with a live teacher and a small group.',
     descAr:
-      'يبني سمارتيفو التفكير الحاسوبي المبكر للأعمار ٤–٦ في حصص مباشرة مدتها ٤٥ دقيقة، حضورياً في الرياض. يحلّ الأطفال ألغاز الأنماط وتحديات التسلسل وألعاب المنطق التفاعلية مع معلّم مباشر ومجموعة صغيرة.',
+      'يبني سمارتيفو التفكير الحاسوبي المبكر للأعمار ٤–٦ في حصص مباشرة مدتها ٤٥ دقيقة، أونلاين مباشرة من أي مدينة في المملكة. يحلّ الأطفال ألغاز الأنماط وتحديات التسلسل وألعاب المنطق التفاعلية مع معلّم مباشر ومجموعة صغيرة.',
     buildsEn: ['Pattern & sequence puzzles', 'Interactive logic games', 'Early digital literacy'],
     buildsAr: ['ألغاز الأنماط والتسلسل', 'ألعاب منطق تفاعلية', 'ثقافة رقمية مبكرة'],
-    termsEn: ['45-minute live sessions', 'Class cap: 12 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٤٥ دقيقة', 'الحد الأقصى ١٢ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['45-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٤٥ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 2,
   },
   // ——— الهندسة الميكانيكية · Mechanical Engineering ———
@@ -74,8 +74,8 @@ const programs = [
       'البرنامج الرائد لدى e² Young Engineers. يبني الأطفال من ٦ إلى ١٠ سنوات نموذج LEGO® متحركاً جديداً في كل حصة (٧٥ دقيقة) — رافعات ودوّارات ومقاليع — مع تعلّم المبدأ الفيزيائي خلفه: نسب التروس والعزم ومركز الثقل وغيرها.',
     buildsEn: ['Motorized crane & carousel', 'Catapults & racing cars', '40+ models across the year'],
     buildsAr: ['رافعة ودوّارة بمحرك', 'مقاليع وسيارات سباق', 'أكثر من ٤٠ نموذجاً خلال السنة'],
-    termsEn: ['75-minute live sessions', 'Class cap: 16 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ١٦ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['75-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 3,
   },
   {
@@ -91,13 +91,13 @@ const programs = [
     taglineEn: 'Robotics fundamentals: building and programming on screen.',
     taglineAr: 'أساسيات الروبوتات: تركيب وبرمجة على الشاشة',
     descEn:
-      'AlgoPlay takes ages 6–10 from play to programming. In 75-minute in-person sessions, kids command virtual robots, chain loops and conditions, and debug their own solutions — the bridge between building and coding.',
+      'AlgoPlay takes ages 6–10 from play to programming. In 75-minute online sessions, kids command virtual robots, chain loops and conditions, and debug their own solutions — the bridge between building and coding.',
     descAr:
-      'ينقل ألجوبلاي الأطفال من ٦ إلى ١٠ سنوات من اللعب إلى البرمجة. في حصص حضورية (٧٥ دقيقة) يوجّه الأطفال روبوتات افتراضية ويربطون الحلقات والشروط ويصحّحون حلولهم بأنفسهم — الجسر بين البناء والبرمجة.',
+      'ينقل ألجوبلاي الأطفال من ٦ إلى ١٠ سنوات من اللعب إلى البرمجة. في حصص أونلاين مباشرة (٧٥ دقيقة) يوجّه الأطفال روبوتات افتراضية ويربطون الحلقات والشروط ويصحّحون حلولهم بأنفسهم — الجسر بين البناء والبرمجة.',
     buildsEn: ['Virtual robot missions', 'Loop & condition challenges', 'Debugging workshops'],
     buildsAr: ['مهمات روبوت افتراضية', 'تحديات الحلقات والشروط', 'ورش تصحيح الأخطاء'],
-    termsEn: ['75-minute live sessions', 'Class cap: 16 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ١٦ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['75-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 4,
   },
   {
@@ -118,8 +118,8 @@ const programs = [
       'لخرّيجي تحدي المكعبات والبنّائين الطموحين من ٧ إلى ١٠ سنوات. يتناول غاليليو تكنيك آلات معقّدة — تروس تفاضلية وناقلات حركة وآليات مشي — مع نظرية هندسية أعمق في كل حصة (٧٥ دقيقة).',
     buildsEn: ['Differential gear systems', 'Walking machines', 'Transmission mechanisms'],
     buildsAr: ['أنظمة تروس تفاضلية', 'آلات مشي', 'آليات نقل الحركة'],
-    termsEn: ['75-minute live sessions', 'Class cap: 16 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ١٦ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['75-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٧٥ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 5,
   },
   {
@@ -135,13 +135,13 @@ const programs = [
     taglineEn: 'Advanced robotics — deeper projects and smarter logic.',
     taglineAr: 'الروبوتات المتقدمة — مشاريع أعمق ومنطق أذكى',
     descEn:
-      'RoboToys takes ages 9–12 into advanced robotics in 90-minute in-person sessions — richer projects, smarter logic, sensors and real problem solving that prepares them for written code.',
+      'RoboToys takes ages 9–12 into advanced robotics in 90-minute online sessions — richer projects, smarter logic, sensors and real problem solving that prepares them for written code.',
     descAr:
-      'ينقل روبوتويز الأعمار ٩–١٢ إلى الروبوتات المتقدمة في حصص حضورية (٩٠ دقيقة) — مشاريع أغنى ومنطق أذكى وحسّاسات وحلّ مشكلات حقيقي يمهّد للكود المكتوب.',
+      'ينقل روبوتويز الأعمار ٩–١٢ إلى الروبوتات المتقدمة في حصص أونلاين مباشرة (٩٠ دقيقة) — مشاريع أغنى ومنطق أذكى وحسّاسات وحلّ مشكلات حقيقي يمهّد للكود المكتوب.',
     buildsEn: ['Sensor-driven robots', 'Multi-step missions', 'Smart logic projects'],
     buildsAr: ['روبوتات بحسّاسات', 'مهمات متعددة الخطوات', 'مشاريع منطق ذكية'],
-    termsEn: ['90-minute live sessions', 'Class cap: 16 kids', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٩٠ دقيقة', 'الحد الأقصى ١٦ طفلاً', 'حضوري في الرياض'],
+    termsEn: ['90-minute live sessions', 'Class cap: 8 kids', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٩٠ دقيقة', 'الحد الأقصى ٨ أطفال', 'أونلاين مباشر لكل المملكة'],
     position: 6,
   },
   {
@@ -157,13 +157,13 @@ const programs = [
     taglineEn: 'Software & robotics engineering for teens — the road to real development.',
     taglineAr: 'هندسة البرمجة والروبوتات للمراهقين — الطريق إلى التطوير الحقيقي',
     descEn:
-      'AlgoC graduates teens aged 13–18 from blocks to real written code. In-person 90-minute sessions — max 8 students — cover variables, functions, and problem decomposition, ending each term with a coding project they present to the class.',
+      'AlgoC graduates teens aged 13–18 from blocks to real written code. Live online 90-minute sessions — max 8 students — cover variables, functions, and problem decomposition, ending each term with a coding project they present to the class.',
     descAr:
-      'ينقل ألجو سي المراهقين من ١٣ إلى ١٨ سنة من المكعبات البرمجية إلى الكود الحقيقي. حصص حضورية (٩٠ دقيقة) — ٨ طلاب كحد أقصى — تغطي المتغيرات والدوال وتفكيك المشكلات، وينتهي كل فصل بمشروع برمجي يعرضه الطالب أمام زملائه.',
+      'ينقل ألجو سي المراهقين من ١٣ إلى ١٨ سنة من المكعبات البرمجية إلى الكود الحقيقي. حصص أونلاين مباشرة (٩٠ دقيقة) — ٨ طلاب كحد أقصى — تغطي المتغيرات والدوال وتفكيك المشكلات، وينتهي كل فصل بمشروع برمجي يعرضه الطالب أمام زملائه.',
     buildsEn: ['Real written code', 'Term coding projects', 'Problem decomposition skills'],
     buildsAr: ['كود برمجي حقيقي', 'مشاريع برمجية فصلية', 'مهارات تفكيك المشكلات'],
-    termsEn: ['90-minute live sessions', 'Class cap: 8 students', 'In-person in Riyadh'],
-    termsAr: ['حصص مباشرة ٩٠ دقيقة', '٨ طلاب كحد أقصى', 'حضوري في الرياض'],
+    termsEn: ['90-minute live sessions', 'Class cap: 8 students', 'Live online across Saudi Arabia'],
+    termsAr: ['حصص مباشرة ٩٠ دقيقة', '٨ طلاب كحد أقصى', 'أونلاين مباشر لكل المملكة'],
     position: 7,
   },
 ];
@@ -256,16 +256,16 @@ const faqs = [
     questionEn: 'How are classes delivered?',
     questionAr: 'كيف تُقدَّم الحصص؟',
     answerEn:
-      'All programs are in-person classes in Riyadh — a real teacher and a small group in every session.',
+      'All programs are live online classes — a real tutor and a small group in every session, from anywhere in Saudi Arabia.',
     answerAr:
-      'جميع البرامج حصص حضورية في الرياض — معلّم حقيقي ومجموعة صغيرة في كل حصة.',
+      'جميع البرامج حصص أونلاين مباشرة في الرياض — معلّم حقيقي ومجموعة صغيرة في كل حصة.',
     position: 3,
   },
   {
     questionEn: 'Where are classes held?',
     questionAr: 'أين تُقام الحصص؟',
-    answerEn: 'Classes are held in person in Riyadh. Contact us for current locations and schedules.',
-    answerAr: 'تُقام الحصص حضورياً في الرياض. تواصل معنا لمعرفة المواقع والمواعيد الحالية.',
+    answerEn: 'Classes are held live online from anywhere in Saudi Arabia. Contact us for current locations and schedules.',
+    answerAr: 'تُقام الحصص أونلاين مباشرة من أي مدينة في المملكة. تواصل معنا لمعرفة المواقع والمواعيد الحالية.',
     position: 4,
   },
   {
