@@ -1,4 +1,5 @@
 import { LegalShell } from '@/components/legal/LegalShell';
+import { CookieChoiceButton } from '@/components/tracking/Tracking';
 import { EMAIL, PHONE_DISPLAY, WHATSAPP_NUMBER } from '@/lib/constants';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
@@ -39,7 +40,7 @@ export default function PrivacyPageEn() {
       kick="PRIVACY POLICY"
       title="Privacy Policy"
       intro="Your family's privacy matters to us. This policy explains what we collect, why, and how we protect it."
-      updated="Last updated: August 2026"
+      updated="Last updated: December 2026"
     >
       <h2>What we collect</h2>
       <ul>
@@ -63,6 +64,15 @@ export default function PrivacyPageEn() {
       <p>Optional messages require parental consent and moderation before publication. The child's name is not displayed; the author is shown as FunAdemy. Do not include personal details in the message. Request removal using the contact details below. Older submissions without recorded publication consent are not shown publicly.</p>
       <h2>AI assistant</h2>
       <p>Assistant messages are sent to an OpenAI model through Replit AI to generate answers, not processed exclusively within this website. Do not send sensitive personal information or unnecessary child details. Chat records have expiry dates; physical deletion may be delayed until cleanup runs. Contact us about retention and deletion. Processing locations and provider terms require academy review; we do not promise Saudi-only processing.</p>
+      <h2>Cookies and ad measurement</h2>
+      <p>
+        Only after you agree, we use measurement tools from Meta (Instagram and Facebook), Snapchat, TikTok and Google to
+        learn which of our ads brought families to us. They record page visits and events such as booking a free trial,
+        completing an enrollment (with the amount paid) or tapping WhatsApp. We do not send them your name, phone number or
+        your child&apos;s details. If you choose &ldquo;No thanks&rdquo;, none of them load. We keep only the details of the ad
+        campaign you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
+      </p>
+      <CookieChoiceButton lang="en" />
       <h2>Children's data protection</h2>
       <p>
         The resource library is designed so children never enter personal contact details. Kids sign in

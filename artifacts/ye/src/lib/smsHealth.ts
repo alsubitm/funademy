@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { OTP_DAILY_CAP_ALERT_KEY, otpDailyCap } from '@/lib/otp';
 import { authenticaConfigured, getAuthenticaBalance } from '@/lib/smsAuthentica';
 
 /**
@@ -28,6 +29,10 @@ export type SmsHealth = {
   low: boolean;
   failed24h: number;
   sent24h: number;
+  /** Global OTP SMS budget per rolling 24h (OTP_DAILY_CAP). */
+  otpDailyCap: number;
+  /** When the budget last ran out, if within the last 24h (else null). */
+  otpCapHitAt: string | null;
 };
 
 /**
@@ -64,9 +69,10 @@ export async function getSmsHealth(): Promise<SmsHealth> {
   const { balanceSar, balanceError, cachedAt } = await getCachedBalance();
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [failed24h, sent24h] = await Promise.all([
+  const [failed24h, sent24h, capAlert] = await Promise.all([
     prisma.otpCode.count({ where: { delivered: false, createdAt: { gte: dayAgo } } }),
     prisma.otpCode.count({ where: { delivered: true, createdAt: { gte: dayAgo } } }),
+    prisma.adminAlert.findUnique({ where: { key: OTP_DAILY_CAP_ALERT_KEY } }),
   ]);
 
   return {
@@ -78,5 +84,7 @@ export async function getSmsHealth(): Promise<SmsHealth> {
     low: balanceSar !== null && balanceSar < LOW_BALANCE_THRESHOLD_SAR,
     failed24h,
     sent24h,
+    otpDailyCap: otpDailyCap(),
+    otpCapHitAt: capAlert && capAlert.sentAt >= dayAgo ? capAlert.sentAt.toISOString() : null,
   };
 }

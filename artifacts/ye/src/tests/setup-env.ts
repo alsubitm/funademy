@@ -20,6 +20,15 @@ process.env.REPLIT_ENVIRONMENT = 'development';
 // phone numbers once AUTHENTICA_API_KEY was added to the workspace.)
 // NELC_LRS_* stay untouched: sending is gated by outboxActive()/NELC_LIVE,
 // and the opt-in live spec reads the real staging creds deliberately.
+// OTP SMS spend caps (src/lib/otp.ts) live in shared rate windows that persist
+// across runs in ye_test, and route handlers called without X-Forwarded-For
+// share the 'unknown' IP bucket. Raise them for the suite; otp-abuse-caps
+// stubs the real defaults/small values and resets its own windows.
+process.env.OTP_DAILY_CAP = '1000000';
+process.env.OTP_IP_HOURLY_CAP = '1000000';
+process.env.OTP_IP_DAILY_CAP = '1000000';
+delete process.env.TRUSTED_PROXY_HOPS;
+delete process.env.TRUSTED_PROXY_IPS;
 delete process.env.AUTHENTICA_API_KEY;
 delete process.env.MOYASAR_SECRET_KEY;
 delete process.env.TAMARA_API_TOKEN;

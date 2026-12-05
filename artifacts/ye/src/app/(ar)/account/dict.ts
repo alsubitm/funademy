@@ -1,3 +1,8 @@
+import { PHONE_DISPLAY } from '@/lib/constants';
+
+// Keeps the +966 number left-to-right inside Arabic text.
+const WA_NUMBER = `\u2066${PHONE_DISPLAY}\u2069`;
+
 export const accountDict = {
   ar: {
     kick: 'FAMILY ACCOUNT',
@@ -34,6 +39,7 @@ export const accountDict = {
     errors: {
       invalid_phone: 'رقم الجوال غير صحيح — أدخل رقماً سعودياً يبدأ بـ 05',
       rate_limited: 'طلبات كثيرة — حاول بعد ساعة',
+      otp_limit: `محاولات كثيرة — تواصل معنا على واتساب ${WA_NUMBER} وسنساعدك في الدخول`,
       sms_not_configured: 'إرسال الرسائل غير مفعّل حالياً — تواصل مع الأكاديمية',
       sms_send_failed: 'تعذّر إرسال الرمز — حاول مرة أخرى بعد قليل',
       invalid: 'الرمز غير صحيح',
@@ -84,6 +90,7 @@ export const accountDict = {
     errors: {
       invalid_phone: 'Invalid phone — enter a Saudi number starting with 05',
       rate_limited: 'Too many requests — try again in an hour',
+      otp_limit: `Too many attempts — contact us on WhatsApp ${WA_NUMBER} and we will help you sign in`,
       sms_not_configured: 'SMS sending is not enabled yet — please contact the academy',
       sms_send_failed: 'Could not send the code — please try again shortly',
       invalid: 'Incorrect code',

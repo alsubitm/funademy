@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '@/lib/tracking';
 import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
@@ -85,7 +86,11 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
         if (doneRes.ok) {
           const dp = await doneRes.json();
           if (dp.enrollmentUnconfirmed) setError('payment_review');
-          if (dp.paid) setDone(dp);
+          if (dp.paid) {
+            setDone(dp);
+            // Verified, family-scoped payment: report the enrollment to the ad platforms once.
+            track('purchase', { id: paidId, value: dp.totalSar });
+          }
         }
       }
 
@@ -173,6 +178,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   async function checkout() {
     setBusy(true);
     setError(null);
+    track('begin_checkout', { value: cart.totalSar });
     try {
       const res = await fetch('/svc/enroll/checkout', {
         method: 'POST',

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { getBrickCount } from '@/lib/bricks';
 import { BRICK_DAILY_LIMIT, riyadhDay } from '@/lib/constants';
 import { getFamilyId } from '@/lib/family-auth';
+import { clientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,12 +24,9 @@ export async function GET() {
 // Brand palette only (blue / gold / cyan / sand) — never rainbow colors.
 const BRICK_COLORS = ['#1C54CB', '#FFCA17', '#22DAFF', '#E5AE4A'];
 
+// Same non-spoofable caller identity as every other limiter (see clientIp).
 function ipHashOf(req: NextRequest): string {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown';
-  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+  return createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 32);
 }
 
 export async function POST(req: NextRequest) {
