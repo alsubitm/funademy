@@ -1,10 +1,15 @@
 /**
  * Next.js instrumentation — runs once when the server process starts.
  *
- * Starts a periodic in-process sweep of stale `initiated` payments so that
- * seats held by abandoned checkouts are released even during quiet periods
- * with no site traffic. (Checkout also sweeps opportunistically, and
- * POST /svc/pay/sweep remains available for external cron pingers.)
+ * Starts a periodic in-process maintenance timer (stale-payment sweep that
+ * releases seats held by abandoned checkouts, retention, NELC outbox, trial
+ * reminders). On autoscale the timer only fires while an instance is awake,
+ * so GET /svc/status — pinged by an external uptime monitor — drives the
+ * same work (see lib/maintenance.ts). Checkout also sweeps opportunistically,
+ * and POST /svc/pay/sweep remains available for external cron pingers.
+ *
+ * BUNDLING: no static imports of Node built-ins or next/headers here or in
+ * anything this file imports; load server modules with dynamic import().
  */
 
 const SWEEP_INTERVAL_MS = 10 * 60_000; // every 10 minutes
@@ -64,66 +69,12 @@ export async function register() {
     }
   }
 
-  let sweeping = false;
-  const runSweep = async () => {
-    // A large backlog may span timer ticks. Let its committed batches finish
-    // rather than starting another copy of all maintenance in this process.
-    if (sweeping) return;
-    sweeping = true;
-    try {
-      await runMaintenance();
-    } finally {
-      sweeping = false;
-    }
-  };
-
-  const runMaintenance = async () => {
-    try {
-      const { purgeExpiredChat } = await import('@/lib/chat-retention');
-      await purgeExpiredChat();
-    } catch (e) {
-      console.error('[chat-retention] periodic cleanup failed:', e);
-    }
-    try {
-      const { sweepAbuseRetention } = await import('@/lib/abuse-retention');
-      await sweepAbuseRetention();
-    } catch (e) {
-      console.error('[abuse-retention] periodic cleanup failed:', e);
-    }
-    try {
-      const { sweepStalePayments } = await import('@/lib/pay-core');
-      const { settled, expired, errors } = await sweepStalePayments();
-      if (settled || expired || errors) {
-        console.log(`[payments] periodic sweep: settled=${settled} expired=${expired} errors=${errors}`);
-      }
-    } catch (e) {
-      console.error('[payments] periodic sweep failed:', e);
-    }
-    // NELC production outbox: retry pending real-learner statements. No-op
-    // outside the published deployment or without production LRS secrets;
-    // logs its own result only when it actually attempted rows.
-    try {
-      const { flushOutboxServer } = await import('@/lib/xapiOutbox');
-      await flushOutboxServer();
-    } catch (e) {
-      console.error('[nelc-outbox] periodic flush failed:', e);
-    }
-    // Keep the Google connector out of the instrumentation bundle (its SDK
-    // depends on node:child_process, which Next's instrumentation compiler
-    // cannot bundle). The protected localhost route owns the actual worker.
-    try {
-      const port = process.env.PORT;
-      const secret = process.env.SESSION_SECRET;
-      if (port && secret) {
-        const res = await fetch(`http://127.0.0.1:${port}/svc/trial-followups/sweep`, {
-          method: 'POST',
-          headers: { 'x-internal-sweep': secret },
-        });
-        if (!res.ok) console.error(`[trial-followup] periodic delivery returned ${res.status}`);
-      }
-    } catch (e) {
-      console.error('[trial-followup] periodic delivery failed:', e);
-    }
+  // The jobs themselves live in lib/maintenance.ts, shared with GET
+  // /svc/status (pinged by the external uptime monitor). A DB-backed limiter
+  // there keeps all triggers on all instances to one pass per window.
+  const { runMaintenanceOnce } = await import('@/lib/maintenance');
+  const runSweep = () => {
+    void runMaintenanceOnce();
   };
 
   const timer = setInterval(runSweep, SWEEP_INTERVAL_MS);
@@ -133,5 +84,5 @@ export async function register() {
   const kickoff = setTimeout(runSweep, INITIAL_DELAY_MS);
   kickoff.unref?.();
 
-  console.log('[payments] periodic stale-payment sweep scheduled (every 10 min)');
+  console.log('[maintenance] periodic maintenance scheduled (every 10 min, at most once per 9 min across instances)');
 }
