@@ -1,7 +1,6 @@
-import { prisma } from '@/lib/db';
+import { adminAlertPhone, ADMIN_ALERT_DAILY_MS, claimAdminAlert } from '@/lib/admin-alerts';
 import { authenticaConfigured, sendLowBalanceAlertViaAuthentica } from '@/lib/smsAuthentica';
 import { getCachedBalance, LOW_BALANCE_THRESHOLD_SAR } from '@/lib/smsHealth';
-import { WHATSAPP_NUMBER } from '@/lib/constants';
 
 /**
  * Out-of-band low-SMS-balance alert to the admin.
@@ -16,9 +15,9 @@ import { WHATSAPP_NUMBER } from '@/lib/constants';
  *   can NEVER break family login.
  * - No fake sends: runs only when Authentica is configured (a low balance
  *   can only be observed through the provider anyway).
- * - At most ONE alert per cooldown window (24h), enforced atomically in
- *   the DB (INSERT ... ON CONFLICT ... WHERE), so concurrent OTP requests
- *   and multiple server instances cannot double-send. The claim is taken
+ * - At most ONE alert per cooldown window (24h), claimed atomically in
+ *   ye_admin_alerts (claimAdminAlert), so concurrent OTP requests and
+ *   multiple server instances cannot double-send. The claim is taken
  *   BEFORE the send — a failed send waits out the cooldown instead of
  *   retrying on every request (provider calls cost money).
  *
@@ -27,30 +26,7 @@ import { WHATSAPP_NUMBER } from '@/lib/constants';
  */
 
 export const ALERT_KEY = 'sms_low_balance';
-export const ALERT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-
-function adminPhone(): string {
-  const env = process.env.ADMIN_ALERT_PHONE?.trim();
-  if (env) return env.startsWith('+') ? env : `+${env}`;
-  return `+${WHATSAPP_NUMBER}`;
-}
-
-/**
- * Atomically claim the right to send: inserts the row, or refreshes
- * sentAt only when the previous alert is older than the cooldown.
- * Returns true iff this caller won the claim.
- */
-async function claimAlert(now: Date): Promise<boolean> {
-  const cutoff = new Date(now.getTime() - ALERT_COOLDOWN_MS);
-  const rows = await prisma.$queryRaw<{ key: string }[]>`
-    INSERT INTO ye_admin_alerts (key, sent_at)
-    VALUES (${ALERT_KEY}, ${now})
-    ON CONFLICT (key) DO UPDATE SET sent_at = ${now}
-    WHERE ye_admin_alerts.sent_at < ${cutoff}
-    RETURNING key
-  `;
-  return rows.length > 0;
-}
+export const ALERT_COOLDOWN_MS = ADMIN_ALERT_DAILY_MS;
 
 /**
  * Check the (cached) balance and send at most one admin alert per 24h
@@ -64,9 +40,9 @@ export async function maybeSendLowBalanceAlert(): Promise<
     const { balanceSar } = await getCachedBalance();
     if (balanceSar === null || balanceSar >= LOW_BALANCE_THRESHOLD_SAR) return 'skipped';
 
-    if (!(await claimAlert(new Date()))) return 'skipped';
+    if (!(await claimAdminAlert(ALERT_KEY, ALERT_COOLDOWN_MS))) return 'skipped';
 
-    const res = await sendLowBalanceAlertViaAuthentica(adminPhone(), balanceSar);
+    const res = await sendLowBalanceAlertViaAuthentica(adminAlertPhone(), balanceSar);
     if (!res.ok) {
       console.error('[sms] low-balance admin alert send failed');
       return 'send_failed';

@@ -81,6 +81,25 @@ export async function sendDbOutageAlertViaAuthentica(
   return sendNumericPayload(phone, '1001', templateId);
 }
 
+/** Payload of the daily-cap admin alert SMS (DB outage uses 1001). */
+export const OTP_CAP_ALERT_CODE = '1002';
+
+/**
+ * Daily OTP SMS cap reached (possible SMS pumping) — at most once a day, to
+ * the admin only. Configure AUTHENTICA_OTP_CAP_ALERT_TEMPLATE_ID with text
+ * such as "تنبيه فناديمي: توقف إرسال رموز الدخول اليوم لبلوغ الحد اليومي.
+ * رمز التنبيه {otp}". The low-balance template is skipped on purpose: it
+ * would read as a balance figure. Fixed numeric code, no user data.
+ */
+export async function sendOtpCapAlertViaAuthentica(
+  phone: string,
+): Promise<AuthenticaSendResult> {
+  const templateRaw =
+    process.env.AUTHENTICA_OTP_CAP_ALERT_TEMPLATE_ID ?? process.env.AUTHENTICA_TEMPLATE_ID;
+  const templateId = templateRaw && /^\d+$/.test(templateRaw) ? Number(templateRaw) : undefined;
+  return sendNumericPayload(phone, OTP_CAP_ALERT_CODE, templateId);
+}
+
 async function sendNumericPayload(
   phone: string,
   code: string,

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 export function KpisTab() {
   const [kpis, setKpis] = useState<any | null>(null);
   const [sms, setSms] = useState<any | null>(null);
+  const [ipCheck, setIpCheck] = useState<{ clientIp: string } | null>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   // Current month in Asia/Riyadh (UTC+3): shift then read the UTC date fields.
@@ -12,15 +13,17 @@ export function KpisTab() {
 
   useEffect(() => {
     (async () => {
-      const [k, r, s] = await Promise.all([
+      const [k, r, s, ip] = await Promise.all([
         fetch('/svc/admin/kpis'),
         fetch(`/svc/admin/report?month=${month}`),
         fetch('/svc/admin/sms'),
+        fetch('/svc/admin/client-ip'),
       ]);
       if (k.status === 401) { window.location.reload(); return; }
       if (k.ok) setKpis(await k.json());
       if (r.ok) setRows((await r.json()).rows || []);
       if (s.ok) setSms(await s.json());
+      if (ip.ok) setIpCheck(await ip.json());
       setLoading(false);
     })();
   }, [month]);
@@ -111,6 +114,13 @@ export function KpisTab() {
             تعذّر الاتصال بمزود الرسائل للتحقق من الرصيد — أعد المحاولة لاحقاً أو تحقق من حالة Authentica.
           </div>
         )}
+        {sms?.otpCapHitAt && (
+          <div className="mt-4 bg-[#C6362B] text-white rounded-xl px-4 py-3 font-bold text-sm">
+            ⚠️ توقف إرسال رموز الدخول مؤقتاً: بلغنا الحد اليومي ({sms.otpDailyCap} رسالة خلال ٢٤ ساعة) عند{' '}
+            <span dir="ltr" className="font-mono">{new Date(sms.otpCapHitAt).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' })}</span>.
+            {' '}قد تكون محاولة إساءة استخدام (إرسال رسائل لأرقام كثيرة). العائلات تُوجَّه لمراسلتنا على واتساب. يمكن رفع الحد بالمتغير OTP_DAILY_CAP.
+          </div>
+        )}
         {sms?.balanceError === 'not_configured' && (
           <div className="mt-4 bg-[#FFF1D6] text-[#7A5200] rounded-xl px-4 py-3 font-bold text-sm">
             مزود الرسائل غير مفعّل في هذه البيئة (لا يوجد مفتاح Authentica).
@@ -121,6 +131,13 @@ export function KpisTab() {
             <span>رسائل ناجحة آخر ٢٤ ساعة: <span className="font-mono text-[#101A38]">{sms.sent24h}</span></span>
             <span>محاولات فاشلة آخر ٢٤ ساعة: <span className={`font-mono ${sms.failed24h > 0 ? 'text-[#C6362B]' : 'text-[#101A38]'}`}>{sms.failed24h}</span></span>
             {sms.cachedAt && <span dir="ltr" className="font-mono opacity-70">آخر تحديث: {new Date(sms.cachedAt).toLocaleTimeString('en-GB')}</span>}
+          </div>
+        )}
+        {ipCheck && (
+          <div className="mt-2 text-xs font-bold text-[#5F6B92]">
+            حدود الإرسال لكل عنوان IP — الخادم يرى عنوانك:{' '}
+            <span dir="ltr" className="font-mono text-[#101A38]">{ipCheck.clientIp}</span>
+            {' '}(يجب أن يطابق عنوانك العام، لا عنوان Google أو Replit)
           </div>
         )}
       </div>

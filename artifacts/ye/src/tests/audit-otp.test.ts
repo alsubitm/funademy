@@ -3,7 +3,11 @@ import { prisma } from '@/lib/db';
 import { requestOtp, verifyOtp } from '@/lib/otp';
 
 // Never deliver messages: setup-env removes the SMS provider key.
-const phones = Array.from({ length: 4 }, (_, i) => `audit-otp-${Date.now()}-${i}`);
+// requestOtp only issues codes to Saudi mobiles, so use random +9665 numbers.
+const phones = Array.from(
+  { length: 4 },
+  () => `+9665${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+);
 async function issue(phone: string) {
   const result = await requestOtp(phone);
   if (!result.ok || !result.devCode) throw new Error('Expected isolated OTP test delivery');
