@@ -258,6 +258,8 @@ describe('instrumentation bundling guard', () => {
     expect(staticImports('instrumentation.ts')).toEqual([]);
     expect(staticImports('lib/maintenance.ts')).toEqual(['@/lib/internal-sweep']);
     expect(staticImports('lib/internal-sweep.ts')).toEqual([]);
+    // The limiter it loads must stay free of Node built-ins (node:net broke the build once).
+    expect(source('lib/rate-window.ts')).not.toMatch(/from ['"](node:)?(net|fs|child_process|crypto)['"]/);
   });
 
   it('the timer delegates to the shared pass, which never loads the Google connector', () => {
@@ -267,7 +269,7 @@ describe('instrumentation bundling guard', () => {
       '@/lib/abuse-retention',
       '@/lib/chat-retention',
       '@/lib/pay-core',
-      '@/lib/rate-limit',
+      '@/lib/rate-window',
       '@/lib/xapiOutbox',
     ]);
   });

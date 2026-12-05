@@ -102,7 +102,9 @@ export async function runMaintenanceOnce(): Promise<MaintenanceOutcome> {
   const pass = { startedAt: now };
   globalThis.__yeMaintenancePass = pass;
   try {
-    const { allowRate } = await import('@/lib/rate-limit');
+    // rate-window, not rate-limit: clientIp() there needs node:net, which the
+    // instrumentation bundle cannot include.
+    const { allowRate } = await import('@/lib/rate-window');
     // allowRate also answers false when the database is unreachable.
     if (!(await allowRate(maintenanceRateKey(), 1, MAINTENANCE_WINDOW_MS))) {
       return { ran: false, reason: 'throttled' };
