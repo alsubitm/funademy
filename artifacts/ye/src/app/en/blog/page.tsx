@@ -12,8 +12,8 @@ export function generateMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
-    title: 'Blog | STEM & Engineering Tips for Riyadh Parents',
-    description: "Articles and tips for parents on STEM education and LEGO® engineering for kids in Riyadh. Activities and ideas to build your child's skills with FunAdemy.",
+    title: 'Blog | STEM & Engineering Tips for Parents',
+    description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia. Activities and ideas to build your child's skills with FunAdemy.",
     alternates: {
       canonical: `${base}/en/blog`,
       languages: {
@@ -25,14 +25,14 @@ export function generateMetadata(): Metadata {
     openGraph: {
       type: 'website',
       locale: 'en_SA',
-      title: 'FunAdemy Blog | STEM & Engineering Tips for Kids in Riyadh',
-      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids in Riyadh.",
+      title: 'FunAdemy Blog | STEM & Engineering Tips for Kids',
+      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia.",
       images: [{ url: ogImage, width: 1200, height: 630, alt: 'FunAdemy Blog' }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'FunAdemy Blog | STEM & Engineering Tips for Kids in Riyadh',
-      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids in Riyadh.",
+      title: 'FunAdemy Blog | STEM & Engineering Tips for Kids',
+      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia.",
       images: [ogImage],
     },
   }, 'en');

@@ -7,7 +7,7 @@ export function generateMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
-    title: { absolute: 'FunAdemy | حصص هندسة وبرمجة مباشرة أونلاين للأطفال في الرياض' },
+    title: { absolute: 'FunAdemy | حصص هندسة وبرمجة مباشرة أونلاين للأطفال في كل المملكة' },
     description:
       'FunAdemy تجهّز دورة أونلاين مباشرة مع مدرّب لشهر يناير 2027: مغامرات في الهندسة والبرمجة والروبوتات لأطفال الرياض ضمن مجموعات صغيرة. للمجموعات والأسعار الحالية زر صفحة التسجيل.',
     openGraph: {
