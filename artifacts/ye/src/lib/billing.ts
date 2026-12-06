@@ -117,14 +117,17 @@ export function renewalPhase(paidThrough: Date | null, status: EnrollmentStatusL
  *  - paying early (paidThrough still ahead): continues from paidThrough;
  *  - paying during the grace days: also continues from paidThrough, so the
  *    grace days count as part of the new month (no free or lost days);
- *  - paying while paused (or after grace): starts on the payment day; the
- *    paused days without classes are not charged.
+ *  - paying while paused (or after grace): owner decision (6 Dec 2026) —
+ *    the new month COUNTS the 7 grace days the child attended but not the
+ *    paused days without classes: it starts GRACE_DAYS before the payment
+ *    day (never before paidThrough).
  */
 export function renewalPeriodStart(paidThrough: Date | null, status: EnrollmentStatusLike, now: Date = new Date()): Date {
   if (!paidThrough) return new Date(now);
   if (paidThrough > now) return new Date(paidThrough);
   if (status === 'active' && now < graceEndsAt(paidThrough)) return new Date(paidThrough);
-  return new Date(now);
+  const graceCounted = addDays(now, -GRACE_DAYS);
+  return graceCounted > paidThrough ? graceCounted : new Date(paidThrough);
 }
 
 /** Whole days since paidThrough (0 on the due day, negative before it). */
