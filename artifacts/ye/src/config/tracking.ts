@@ -16,11 +16,16 @@ const RAW = {
   /** TikTok Ads Manager → Tools → Events → Web events → Pixel ID (e.g. C1A2B3…). */
   tiktokPixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? '',
   /** Google Analytics → Admin → Data streams → Web → Measurement ID (G-…). */
-  ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? 'G-7CX42JC7NH', // owner, 6 Dec 2026 (also inside GTM-5NQDNCM2)
+  ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? 'G-7CX42JC7NH', // owner, 6 Dec 2026
   /** Google Ads → Goals → Conversions → tag setup: conversion ID (AW-…). */
   googleAdsId: process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? '',
   /** Google Tag Manager → container ID (GTM-…). Owner's container, Dec 2026. */
-  gtmId: process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-5NQDNCM2',
+  // Off since 6 Dec 2026: the container (GTM-5NQDNCM2) held only the GA4 tag,
+  // which recorded page views but ignored the site's events (trial booked,
+  // payment, WhatsApp), so Google Ads could never see a conversion. GA4 now
+  // loads directly (lib/tracking-scripts.ts googleTagScripts). Owner chose
+  // this. Set NEXT_PUBLIC_GTM_ID to bring a container back if ever needed.
+  gtmId: process.env.NEXT_PUBLIC_GTM_ID ?? '',
   /** Google Ads conversion label for "free trial booked". */
   googleAdsLeadLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL ?? '',
   /** Google Ads conversion label for "enrollment paid". */
