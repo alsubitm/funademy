@@ -487,6 +487,19 @@ model SiteSetting {
   @@map("ye_site_settings")
 }
 
+// Page wording the owner edits in the owner panel (Dec 2026). One row per
+// changed text; anything not stored uses the wording in the code.
+model SiteText {
+  page      String // e.g. home
+  key       String // e.g. heroTitle1, online.point1
+  lang      String // ar | en
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([page, key, lang])
+  @@map("ye_site_texts")
+}
+
 // Every change made in the owner panel: what, before → after, who, when.
 model OwnerAuditLog {
   id     Int      @id @default(autoincrement())

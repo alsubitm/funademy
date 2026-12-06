@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KiteMark } from '@/components/brand/FunAdemyMark';
+import { TextsView } from './TextsView';
+import { ReviewsView } from './ReviewsView';
 
-type Tab = 'dashboard' | 'settings' | 'log';
+type Tab = 'dashboard' | 'settings' | 'texts' | 'reviews' | 'log';
 type Period = { salesSar: number; payments: number; refundsSar: number; trialBookings: number; trialsAttended: number; newFamilies: number };
 type Dashboard = {
   generatedAt: string;
@@ -42,6 +44,8 @@ export function OwnerPanel() {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'dashboard', label: 'الأرقام' },
     { id: 'settings', label: 'إعدادات الموقع' },
+    { id: 'texts', label: 'النصوص' },
+    { id: 'reviews', label: 'آراء الأهالي' },
     { id: 'log', label: 'سجل التغييرات' },
   ];
   return (
@@ -67,6 +71,8 @@ export function OwnerPanel() {
       <main className="max-w-5xl mx-auto px-4 py-6">
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'settings' && <SettingsView />}
+        {tab === 'texts' && <TextsView />}
+        {tab === 'reviews' && <ReviewsView />}
         {tab === 'log' && <LogView />}
       </main>
     </div>
@@ -278,16 +284,19 @@ function LogView() {
   useEffect(() => { getJson<{ entries: LogEntry[] }>('/svc/owner/audit').then((r) => setRows(r?.entries ?? [])); }, []);
   if (!rows) return <p className="text-[#5F6B92]">جارٍ التحميل…</p>;
   if (!rows.length) return <p className="text-[#5F6B92]">لا توجد تغييرات بعد.</p>;
-  const label: Record<string, string> = { 'owner.login': 'دخول', 'setting.update': 'تعديل', 'setting.reset': 'إرجاع الأصلي' };
+  const label: Record<string, string> = {
+    'owner.login': 'دخول', 'setting.update': 'تعديل', 'setting.reset': 'إرجاع الأصلي',
+    'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
+  };
   return (
     <ul className="space-y-2" data-testid="list-owner-log">
       {rows.map((r) => (
         <li key={r.id} className="bg-white rounded-xl border border-[#E4DCFA] p-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <b className="text-[#101A38]">{label[r.action] ?? r.action}{r.action.startsWith('setting') ? `: ${r.label ?? r.target}` : ''}</b>
+            <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
             <span className="text-xs text-[#5F6B92]">{fmtWhen(r.at)}</span>
           </div>
-          {r.action.startsWith('setting') && (
+          {/^(setting|text|review)/.test(r.action) && (
             <div className="text-xs text-[#5F6B92] mt-1 flex flex-wrap gap-x-4">
               <span>قبل: <bdi>{show(r.before)}</bdi></span>
               <span className="text-[#101A38] font-bold">بعد: <bdi>{show(r.after)}</bdi></span>

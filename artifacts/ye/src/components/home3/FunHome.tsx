@@ -16,16 +16,19 @@ import './fa3.css';
 import { useContact } from '@/components/SiteSettingsProvider';
 import { applyOffer, offerNumbers } from '@/lib/offer-copy';
 import { useSiteSettings } from '@/components/SiteSettingsProvider';
+import { HomeReviews } from './HomeReviews';
+import type { PublicReview } from '@/lib/owner-reviews';
 
 /**
  * FunAdemy V3 homepage — faithful React port of the attached
  * FunAdemy-V3-Arabic reference (DOM composition, copy, styles, interactions).
  */
-export function FunHome({ lang }: { lang: Lang }) {
+export function FunHome({ lang, texts = {}, reviews = [] }: { lang: Lang; texts?: Record<string, string>; reviews?: PublicReview[] }) {
   const { whatsapp: WHATSAPP_NUMBER, phoneDisplay: PHONE_DISPLAY, email: EMAIL } = useContact();
   // Prices / discount / start date in the texts follow the owner panel.
   const offer = offerNumbers(useSiteSettings() as unknown as Record<string, unknown>);
-  const t = (k: CopyKey) => applyOffer(tr(lang, k), lang, offer);
+  // Wording changed in the owner panel (texts) replaces the code's default.
+  const t = (k: CopyKey) => applyOffer(texts[k] ?? tr(lang, k), lang, offer);
   const rootRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -171,7 +174,7 @@ export function FunHome({ lang }: { lang: Lang }) {
           </div>
         </div>
 
-        <OnlineCourse lang={lang} />
+        <OnlineCourse lang={lang} texts={texts} />
 
         <section className="our-way section-wrap" id="our-way">
           <div className="way-intro reveal"><p className="eyebrow">{t('wayEyebrow')}</p><h2><span>{t('wayTitle1')}</span><br /><span className="blue-text">{t('wayTitle2')}</span></h2><p>{t('wayDescription')}</p><div className="pencil-note"><span aria-hidden="true">↳</span><span>{t('wayNote')}</span></div>
@@ -214,6 +217,8 @@ export function FunHome({ lang }: { lang: Lang }) {
             <a className="button button-blue" href="#contact" data-testid="link-school-enquiry" onClick={() => { setEnqType('school'); setInterest('partnership'); }}><span>{t('schoolCta')}</span><span aria-hidden="true">↗</span></a>
           </div>
         </section>
+
+        <HomeReviews lang={lang} reviews={reviews} />
 
         <section id="faq" className="faq section-wrap">
           <div className="faq-heading"><p className="eyebrow">{t('faqEyebrow')}</p><h2>{t('faqTitle')}</h2></div>

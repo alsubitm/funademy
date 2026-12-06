@@ -395,6 +395,17 @@ CREATE TABLE "ye_site_settings" (
 );
 
 -- CreateTable
+CREATE TABLE "ye_site_texts" (
+    "page" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "lang" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ye_site_texts_pkey" PRIMARY KEY ("page","key","lang")
+);
+
+-- CreateTable
 CREATE TABLE "ye_owner_audit_log" (
     "id" SERIAL NOT NULL,
     "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

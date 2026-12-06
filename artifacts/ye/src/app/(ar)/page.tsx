@@ -42,26 +42,33 @@ import { FunHome } from '@/components/home3/FunHome';
 import { copy } from '@/components/home3/data';
 import { applyOffer, offerNumbers, type OfferNumbers } from '@/lib/offer-copy';
 import { getSiteSettings } from '@/lib/site-settings';
+import { getPageTexts } from '@/lib/site-texts';
+import { publishedReviews } from '@/lib/owner-reviews';
 
 /** FAQ structured data; prices and dates follow the owner panel. */
-function faqLdFor(offer: OfferNumbers) {
+function faqLdFor(offer: OfferNumbers, texts: Record<string, string>) {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: ([1, 2, 3, 4] as const).map((n) => ({
       '@type': 'Question',
-      name: copy.ar[`faqQ${n}`],
-      acceptedAnswer: { '@type': 'Answer', text: applyOffer(copy.ar[`faqA${n}`], 'ar', offer) },
+      name: texts[`faqQ${n}`] ?? copy.ar[`faqQ${n}`],
+      acceptedAnswer: { '@type': 'Answer', text: applyOffer(texts[`faqA${n}`] ?? copy.ar[`faqA${n}`], 'ar', offer) },
     })),
   };
 }
 
 export default async function HomePage() {
-  const faqLd = faqLdFor(offerNumbers(await getSiteSettings()));
+  // Wording changed in the owner panel replaces the code's default.
+  const texts = await getPageTexts('home', 'ar');
+  const settings = await getSiteSettings();
+  const faqLd = faqLdFor(offerNumbers(settings), texts);
+  // Parents' reviews appear only when the owner switches them on.
+  const reviews = settings['home.showReviews'] ? await publishedReviews('ar') : [];
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <FunHome lang="ar" />
+      <FunHome lang="ar" texts={texts} reviews={reviews} />
       <WhatsAppFloat lang="ar" />
     </>
   );

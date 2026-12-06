@@ -182,3 +182,67 @@ describe('dashboard', () => {
     expect(p.month.toISOString()).toBe('2027-01-31T21:00:00.000Z');
   });
 });
+
+describe('home page wording and reviews', () => {
+  it('lists every plain home text, never ones with markup', async () => {
+    const { homeTextCatalog, isEditableTextKey } = await import('@/lib/site-texts-catalog');
+    const cat = homeTextCatalog();
+    expect(cat.length).toBeGreaterThan(100);
+    expect(cat.find((i) => i.key === 'heroTitle1')).toBeTruthy();
+    expect(cat.find((i) => i.key === 'online.point1')?.ar).toContain('ريال');
+    expect(cat.some((i) => /[<>]/.test(i.ar + i.en))).toBe(false);
+    expect(isEditableTextKey('home', 'faqA3')).toBe(true);
+    expect(isEditableTextKey('home', 'nope')).toBe(false);
+  });
+
+  it('saves wording (all-or-nothing), serves it to the page, logs it and resets it', async () => {
+    const { GET: textsGet, PATCH: textsPatch } = await import('@/app/(ar)/svc/owner/texts/route');
+    const { getPageTexts, clearSiteTextsCache } = await import('@/lib/site-texts');
+    const send = (changes: unknown) => textsPatch(new Request('http://localhost/svc/owner/texts', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ changes }),
+    }));
+    await prisma.siteText.deleteMany({});
+    clearSiteTextsCache();
+    jar.clear();
+    expect((await textsGet()).status).toBe(401);
+    asOwner();
+
+    expect((await send([{ key: 'heroTitle1', lang: 'ar', value: 'عنوان جديد' }, { key: 'heroTitle1', lang: 'ar', value: '<b>x</b>' }])).status).toBe(400);
+    expect(await getPageTexts('home', 'ar')).toEqual({}); // nothing saved
+    expect((await send([{ key: 'not-a-key', lang: 'ar', value: 'x' }])).status).toBe(400);
+
+    const ok = await send([{ key: 'heroTitle1', lang: 'ar', value: 'عنوان جديد' }, { key: 'online.point1', lang: 'en', value: 'Monthly fee 1,380 SAR' }]);
+    expect(await ok.json()).toMatchObject({ ok: true, changed: 2 });
+    expect(await getPageTexts('home', 'ar')).toEqual({ heroTitle1: 'عنوان جديد' });
+    expect((await getPageTexts('home', 'en'))['online.point1']).toBe('Monthly fee 1,380 SAR');
+
+    const list = await (await textsGet()).json();
+    expect(list.items.find((i: { key: string }) => i.key === 'heroTitle1')).toMatchObject({ arValue: 'عنوان جديد' });
+    const log = await (await auditGet()).json();
+    expect(log.entries.some((e: { action: string; label: string }) => e.action === 'text.update' && /الصفحة الرئيسية/.test(e.label))).toBe(true);
+
+    expect(await (await send([{ key: 'heroTitle1', lang: 'ar', value: null }])).json()).toMatchObject({ changed: 1 });
+    expect(await getPageTexts('home', 'ar')).toEqual({});
+    await prisma.siteText.deleteMany({});
+  });
+
+  it('manages reviews; the home page shows them only when switched on', async () => {
+    const { POST, PATCH, DELETE, GET } = await import('@/app/(ar)/svc/owner/reviews/route');
+    const { publishedReviews } = await import('@/lib/owner-reviews');
+    const req = (method: string, body: unknown) => new Request('http://localhost/svc/owner/reviews', {
+      method, headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify(body),
+    });
+    asOwner();
+    expect((await POST(req('POST', { nameAr: 'أم سارة', quoteAr: '<script>' }))).status).toBe(400);
+    const created = await POST(req('POST', { nameAr: 'أم سارة (اختبار)', quoteAr: 'تجربة رائعة', area: 'جدة', stars: 5 }));
+    const { id } = await created.json();
+    expect((await publishedReviews('ar')).some((r) => r.id === id)).toBe(false); // new reviews start hidden
+    expect((await PATCH(req('PATCH', { id, published: true }))).status).toBe(200);
+    expect((await publishedReviews('ar')).find((r) => r.id === id)).toMatchObject({ quote: 'تجربة رائعة', area: 'جدة' });
+    expect((await (await GET()).json()).reviews.some((r: { id: number }) => r.id === id)).toBe(true);
+    expect((await DELETE(req('DELETE', { id }))).status).toBe(200);
+    expect(await prisma.testimonial.findUnique({ where: { id } })).toBeNull();
+    // The home switch is off unless the owner turns it on.
+    expect(defaultSettings()['home.showReviews']).toBe(false);
+  });
+});
