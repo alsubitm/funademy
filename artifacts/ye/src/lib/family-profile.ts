@@ -154,7 +154,9 @@ export async function familyProfile(familyId: number, now: Date = new Date()) {
           moveTargets: sortedGroups
             .filter((g) => g.programId === e.courseRun.programId && g.id !== e.courseRunId)
             .map((g) => ({ id: g.id, label: runLabel(g, 'ar', { withTitle: true }), seatsLeft: g.seatsLeft })),
-          whatsappUrl: phase && phase !== 'paid' && phase !== 'none' && e.paidThrough && renewable
+          // Renewal reminder for due soon / grace / paused-unpaid (not a pause by staff while paid).
+          whatsappUrl: phase && phase !== 'paid' && phase !== 'none' && e.paidThrough
+            && !(e.status === 'paused' && e.paidThrough > now) && renewable
             ? renewalWhatsAppUrl(family.phone, {
                 parentName: family.parentName, childName: s.firstName, groupLabel, amountSar,
                 paidThrough: e.paidThrough, phase, seatReleased: released.has(e.id), portalUrl,

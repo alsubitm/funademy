@@ -62,6 +62,8 @@ export async function renewalFollowUps(now: Date = new Date()): Promise<FollowUp
     if (phase === 'paid' || phase === 'none') return [];
     // Active and paid to the group's end: nothing left to renew.
     if (e.status === 'active' && !canRenewBefore(e.courseRun.endDate, paidThrough, now)) return [];
+    // Paused by staff while still paid (e.g. a family's request): not a renewal follow-up.
+    if (e.status === 'paused' && paidThrough > now) return [];
     const groupLabel = runLabel(e.courseRun, 'ar');
     const amountSar = effectiveMonthlySar(e.monthlyPriceSar, e.discountPct);
     const seatReleased = released.has(e.id);

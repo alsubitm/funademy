@@ -118,6 +118,8 @@ describe('«التجديدات» overdue list API', () => {
     const ePaused = await enroll(paused.id, run.id, new Date(Date.now() - 9 * DAY), 'paused');
     const ePaid = await enroll(paid.id, run.id, new Date(Date.now() + 20 * DAY));
     const eEnded = await enroll(old.id, ended.id, new Date(Date.now() - 9 * DAY));
+    const staffPausedKid = await prisma.student.create({ data: { familyId: family.id, firstName: 'ريان', birthYear: 2016 } });
+    const eStaffPaused = await enroll(staffPausedKid.id, run.id, new Date(Date.now() + 20 * DAY), 'paused');
 
     asAdmin(false);
     expect((await renewalsGET(req('/svc/admin/renewals'))).status).toBe(401);
@@ -130,6 +132,7 @@ describe('«التجديدات» overdue list API', () => {
     expect(Object.keys(byId).map(Number).sort()).toEqual([eDue.id, eGrace.id, ePaused.id].sort());
     expect(byId[ePaid.id]).toBeUndefined();
     expect(byId[eEnded.id]).toBeUndefined();
+    expect(byId[eStaffPaused.id]).toBeUndefined(); // paused by staff while paid: not a renewal follow-up
     expect(byId[eDue.id]).toMatchObject({ phase: 'due_soon', daysOverdue: -3, amountSar: PRICE, groupLabel: 'Bricks Test · الثلاثاء 17:00' });
     expect(byId[eGrace.id]).toMatchObject({ phase: 'grace', daysOverdue: 2 });
     expect(byId[ePaused.id]).toMatchObject({ phase: 'paused', seatReleased: false });
