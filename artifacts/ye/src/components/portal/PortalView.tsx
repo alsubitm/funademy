@@ -6,7 +6,11 @@ import { arabicDigits } from '@/lib/constants';
 import { portalDict } from '@/app/(ar)/portal/dict';
 import { MakeupButton } from './MakeupButton';
 import { PortalNav } from './PortalNav';
-import { canRenewBefore, effectiveMonthlySar, subscriptionState } from '@/lib/billing';
+import {
+  canPayRenewalNow, canRenewBefore, effectiveMonthlySar, graceEndsAt, payWindowOpensAt, renewalPhase, seatReleaseAt,
+  subscriptionState,
+} from '@/lib/billing';
+import { formatTrialDate } from '@/lib/trial-when';
 import { RenewButton } from '@/components/portal/RenewButton';
 import { portalSessions, joinUrlFor } from '@/lib/portal-sessions';
 import { formatRiyadh } from '@/lib/appointments';
@@ -250,6 +254,12 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             )}
           </p>
         )}
+        {/* A paused child has no classes or class link until the family renews. */}
+        {enrollments.some((e) => e.status === 'paused' && !(e.paidThrough && e.paidThrough > now)) && (
+          <p className="ptl-paused-note" role="status" data-testid="text-portal-paused">
+            {d.pausedNext} <a href="#ptl-renew">{d.pausedRenewLink}</a>
+          </p>
+        )}
       </div>
 
       {/* Learning: an explicit profile choice — course students and learning profiles are separate records. */}
@@ -480,37 +490,66 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
   );
 }
 
+/**
+ * Renewal banner (owner decisions, 6 Dec 2026): from 7 days before the month
+ * ends, during the 7 grace days, and while paused. It says when classes pause
+ * (or why they did), the amount, and offers the renew button.
+ */
 async function RenewalAlert({ lang, familyId, d }: { lang: Lang; familyId: number; d: (typeof portalDict)['ar'] }) {
   const subs = await prisma.enrollment.findMany({
-    where: { student: { familyId }, status: { in: ['active', 'pending'] } },
+    where: { student: { familyId }, status: { in: ['active', 'paused'] } },
     include: { student: true, courseRun: { include: { program: true } } },
     orderBy: { createdAt: 'asc' },
   });
 
+  const now = new Date();
   const flagged = subs
-    .map((e) => ({ e, st: subscriptionState(e.paidThrough) }))
-    .filter(({ st }) => st === 'due' || st === 'due_soon');
+    .map((e) => ({ e, phase: renewalPhase(e.paidThrough, e.status, now) }))
+    .filter(({ e, phase }) =>
+      (phase === 'due_soon' || phase === 'grace' || phase === 'paused')
+      && canRenewBefore(e.courseRun.endDate, e.paidThrough, now)
+      // Paused by staff while still paid (e.g. a family's request) is not a renewal matter.
+      && !(phase === 'paused' && e.paidThrough && e.paidThrough > now));
   if (flagged.length === 0) return null;
 
-  const hasDue = flagged.some(({ st }) => st === 'due');
+  const paused = flagged.some(({ phase }) => phase === 'paused');
+  const grace = flagged.some(({ phase }) => phase === 'grace');
   const available = await paymentAvailability();
+  const day = (date: Date) => formatTrialDate(date, lang);
 
   return (
-    <div className={`ptl-alert ${hasDue ? 'due' : 'due_soon'}`} role="alert">
+    <div className={`ptl-alert ${paused ? 'paused' : grace ? 'due' : 'due_soon'}`} role="alert" id="ptl-renew" data-testid="portal-renewal-alert">
       <div className="hd">
         <span className="ico" aria-hidden="true" />
-        <span className="ttl">{hasDue ? d.alertDueTitle : d.alertDueSoonTitle}</span>
+        <span className="ttl">{paused ? d.alertPausedTitle : grace ? d.alertGraceTitle : d.alertDueSoonTitle}</span>
       </div>
-      <div className="sub">{d.alertRenewNow}</div>
-      {flagged.map(({ e, st }) => {
+      {!paused && <div className="sub">{d.alertRenewNow}</div>}
+      {flagged.map(({ e, phase }) => {
         const amount = Math.round(effectiveMonthlySar(e.monthlyPriceSar, e.discountPct));
+        const pt = e.paidThrough;
         return (
-          <div key={e.id} className="row">
+          <div key={e.id} className="row" data-testid={`portal-renewal-${e.id}`} data-phase={phase}>
             <span className="who">
-              {st === 'due' ? d.alertDue : d.alertDueSoon} {e.student.firstName} — <RunName run={e.courseRun} lang={lang} digits={digitsFor(lang)} withTitle />
-              {e.paidThrough ? ` (${d.alertOn} ${fmtDate(lang, e.paidThrough)})` : ''}
+              {e.student.firstName} — <RunName run={e.courseRun} lang={lang} digits={digitsFor(lang)} withTitle />
+              <span className="why">
+                {phase === 'paused' ? (
+                  <>
+                    {d.alertPausedWhy}{' '}
+                    {pt && now < seatReleaseAt(pt) ? `${d.alertSeatKept} ${day(seatReleaseAt(pt))}.` : d.alertSeatGone}
+                  </>
+                ) : phase === 'grace' && pt ? (
+                  <>{d.alertEnded} {day(pt)}. {d.alertGraceUntil} {day(graceEndsAt(pt))}{lang === 'ar' ? '،' : ','} {d.alertGraceThen}</>
+                ) : pt ? (
+                  <>{d.alertEnds} {day(pt)}.</>
+                ) : null}
+              </span>
+              <span className="amt">{d.alertAmount}: {fmt(lang, amount)} {d.sar}</span>
             </span>
-            <RenewButton lang={lang} enrollmentId={e.id} amountSar={amount} live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available} />
+            <RenewButton
+              lang={lang} enrollmentId={e.id} amountSar={amount}
+              label={phase === 'paused' ? d.renewReactivate : undefined}
+              live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available}
+            />
           </div>
         );
       })}
@@ -522,7 +561,7 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
   const base = lang === 'ar' ? '' : '/en';
   const [subs, payments, kits] = await Promise.all([
     prisma.enrollment.findMany({
-      where: { student: { familyId }, status: { in: ['active', 'pending'] } },
+      where: { student: { familyId }, status: { in: ['active', 'pending', 'paused'] } },
       include: { student: true, courseRun: { include: { program: true } } },
       orderBy: { createdAt: 'asc' },
     }),
@@ -543,9 +582,10 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
     : { to_ship: 'Being prepared for shipping', shipped: 'Shipped with SMSA', delivered: 'Delivered', returned: 'Returned' };
 
   const stateLabel: Record<string, string> = {
-    paid: d.subPaid, due_soon: d.subDueSoon, due: d.subDue, none: d.subNone,
+    paid: d.subPaid, due_soon: d.subDueSoon, due: d.subDue, none: d.subNone, paused: d.subPaused,
   };
   const available = await paymentAvailability();
+  const now = new Date();
 
   return (
     <div className="ptl-card" id="ptl-payments" tabIndex={-1}>
@@ -580,10 +620,17 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
         <>
           <div className="ptl-prog-name">{d.subFor}</div>
           {subs.map((e) => {
-            const st = subscriptionState(e.paidThrough);
+            const phase = renewalPhase(e.paidThrough, e.status, now);
+            const st = phase === 'grace' ? 'due' : phase === 'paused' ? 'paused' : subscriptionState(e.paidThrough, now);
             const amount = Math.round(effectiveMonthlySar(e.monthlyPriceSar, e.discountPct));
+            const byStaff = e.status === 'paused' && e.paidThrough !== null && e.paidThrough > now;
+            // Pay button only from 7 days before paidThrough, during grace and while
+            // paused (owner decision, 6 Dec 2026) — the renew route enforces the same.
+            const payable = (e.status === 'active' || e.status === 'paused') && !byStaff
+              && canRenewBefore(e.courseRun.endDate, e.paidThrough, now)
+              && canPayRenewalNow(e.paidThrough, e.status, now);
             return (
-              <div key={e.id} className="ptl-enr">
+              <div key={e.id} className="ptl-enr" data-testid={`portal-sub-${e.id}`}>
                 <div className={`bar sub-${st}`} style={{ background: e.courseRun.program.color }} />
                 <div className="info">
                   <div className="nm">{e.student.firstName} — <RunName run={e.courseRun} lang={lang} digits={digitsFor(lang)} withTitle /></div>
@@ -591,12 +638,22 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
                     {fmt(lang, amount)} {d.perMonth}
                     {e.paidThrough ? ` · ${d.paidThrough} ${fmtDate(lang, e.paidThrough)}` : ''}
                   </div>
+                  {byStaff && <div className="mt">{d.pausedByStaff}</div>}
                 </div>
                 <div className="ptl-sub-side">
                   <span className={`ptl-tag sub-${st}`}>{stateLabel[st]}</span>
-                  {e.status === 'active' && canRenewBefore(e.courseRun.endDate, e.paidThrough) && (
-                    <RenewButton lang={lang} enrollmentId={e.id} amountSar={amount} live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available} />
-                  )}
+                  {payable ? (
+                    <RenewButton
+                      lang={lang} enrollmentId={e.id} amountSar={amount}
+                      label={e.status === 'paused' ? d.renewReactivate : undefined}
+                      live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available}
+                    />
+                  ) : e.status === 'active' && e.paidThrough && canRenewBefore(e.courseRun.endDate, e.paidThrough, now) ? (
+                    <span className="ptl-paid-until" data-testid={`portal-paid-until-${e.id}`}>
+                      {d.paidThrough} {fmtDate(lang, e.paidThrough)}
+                      <small>{d.payFrom} {fmtDate(lang, payWindowOpensAt(e.paidThrough))}</small>
+                    </span>
+                  ) : null}
                 </div>
               </div>
             );

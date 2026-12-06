@@ -180,11 +180,20 @@
 .ptl-alert .sub { font-size: 13px; color: var(--mut); margin: 4px 0 6px; font-weight: 600; }
 .ptl-alert .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px dashed rgba(0, 0, 0, 0.12); }
 .ptl-alert .row .who { flex: 1; min-width: 180px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.ptl-alert .row .why { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--mut); line-height: 1.6; }
+.ptl-alert .row .amt { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.ptl-alert.paused { border-color: rgba(179, 38, 30, 0.45); background: rgba(179, 38, 30, 0.06); }
+.ptl-alert.paused .ttl { color: #a12622; }
+.ptl-paused-note { margin: 10px 0 0; font-size: 13.5px; font-weight: 700; color: #a12622; background: rgba(179, 38, 30, 0.06); border: 1px dashed rgba(179, 38, 30, 0.4); border-radius: 14px; padding: 10px 14px; }
+.ptl-paused-note a { color: #a12622; text-decoration: underline; font-weight: 800; }
+.ptl-paid-until { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12.5px; font-weight: 800; color: #0e7a94; text-align: end; }
+.ptl-paid-until small { font-size: 11px; font-weight: 600; color: var(--mut); }
 
 /* payments & subscription */
 .ptl-tag.sub-paid { background: rgba(34, 218, 255, 0.15); color: #0e7a94; }
 .ptl-tag.sub-due_soon { background: rgba(255, 202, 23, 0.2); color: #8a6d00; }
 .ptl-tag.sub-due, .ptl-tag.sub-none { background: rgba(211, 144, 27, 0.15); color: #9a6a0e; }
+.ptl-tag.sub-paused { background: rgba(179, 38, 30, 0.1); color: #a12622; }
 .ptl-sub-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 
 .ptl-pay { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; flex-wrap: wrap; }
