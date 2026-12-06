@@ -66,7 +66,8 @@
 .ptl-enr .info { flex: 1; min-width: 160px; }
 .ptl-enr .nm { font-family: var(--font-display); font-weight: 800; color: var(--ink); }
 .ptl-enr .mt { font-size: 12.5px; color: var(--mut); }
-.ptl-enr .price { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--blue-deep); white-space: nowrap; }
+/* Not `.price`: the homepage's global `.price` section style paints a dark box. */
+.ptl-enr .ptl-price { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--blue-deep); white-space: nowrap; margin-top: 4px; }
 .ptl-tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
 .ptl-tag.active { background: rgba(28, 84, 203, 0.1); color: var(--blue); }
 .ptl-tag.pending { background: rgba(255, 202, 23, 0.18); color: #8a6d00; }
@@ -80,6 +81,31 @@
 .ptl-sess .p { flex: 1; color: var(--ink); font-weight: 600; }
 
 .ptl-sess .loc { display: block; font-size: 12px; color: var(--mut); font-weight: 500; margin-top: 2px; }
+
+/* Upcoming classes: date + text share the row; a Join button wraps below
+   instead of squeezing the text into one word per line on a phone. */
+.ptl-up { flex-wrap: wrap; }
+.ptl-up .p { flex: 1 1 200px; min-width: 0; }
+@media (max-width: 560px) {
+  .ptl-up { gap: 6px 12px; padding: 12px 0; }
+  .ptl-up .d { min-width: 0; flex: 0 0 100%; }
+  .ptl-up .p { flex: 1 1 100%; }
+  .ptl-up .ptl-live { flex: 1 1 100%; text-align: center; padding: 10px 14px; font-size: 14px; }
+}
+
+/* One big Join button on the next-class card. */
+.ptl-join { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px 28px; border-radius: 999px; background: var(--blue); color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 17px; text-decoration: none; box-shadow: 0 6px 18px rgba(28, 84, 203, 0.35); }
+.ptl-join:hover { filter: brightness(1.08); }
+.ptl-link-soon { margin: 0; font-size: 13.5px; font-weight: 700; color: #7a5306; background: rgba(255, 202, 23, 0.16); border: 1px dashed rgba(211, 144, 27, 0.55); border-radius: 14px; padding: 10px 14px; }
+.ptl-link-soon.sm { font-size: 12.5px; padding: 6px 10px; }
+@media (max-width: 560px) {
+  .ptl-next .bd .info { flex-basis: 100%; }
+  .ptl-join, .ptl-link-soon { flex: 1 1 100%; text-align: center; }
+}
+.class-place-online { font-weight: 700; color: var(--blue-deep); white-space: nowrap; }
+@media (max-width: 560px) { [dir=rtl] .ptl-up .d { text-align: right; } }
+/* Arabic never takes letter-spacing or the monospaced font. */
+.ptl-pg .kick:lang(ar) { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
 
 /* makeup requests */
 .ptl-makeup-btn {

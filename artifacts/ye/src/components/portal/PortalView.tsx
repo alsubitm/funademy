@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { ClassroomLocation } from '@/components/ClassroomLocation';
+import { ClassPlace } from '@/components/ClassPlace';
+import { ProgramName, RunName } from '@/components/RunName';
 import { isTransientDatabaseError, prisma } from '@/lib/db';
-import { arabicDigits, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
+import { arabicDigits } from '@/lib/constants';
 import { portalDict } from '@/app/(ar)/portal/dict';
 import { MakeupButton } from './MakeupButton';
 import { PortalNav } from './PortalNav';
@@ -10,8 +11,12 @@ import { RenewButton } from '@/components/portal/RenewButton';
 import { portalSessions, joinUrlFor } from '@/lib/portal-sessions';
 import { formatRiyadh } from '@/lib/appointments';
 import { moyasarLive, tamaraLive, paymentAvailability } from '@/lib/payments';
+import { LINK_SOON } from '@/lib/class-place';
+import { runTitle, runWhen } from '@/lib/run-label';
 
 type Lang = 'ar' | 'en';
+/** The portal writes times with the page's digits (١٧:٠٠ in Arabic). */
+const digitsFor = (lang: Lang) => (lang === 'ar' ? 'arab' : 'latn') as 'arab' | 'latn';
 
 const BADGE_ICONS: Record<string, string> = {
   star: '★', gear: '⚙', rocket: '▲', crown: '♛', bolt: 'ϟ', kite: '◆',
@@ -60,7 +65,7 @@ export async function PortalView(props: { lang: Lang; familyId: number; selected
 
 async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: { lang: Lang; familyId: number; selectedChild?: number; payNotice?: 'paid' | 'pending' | 'fail' }) {
   const d = portalDict[lang];
-  const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
+  const digits = digitsFor(lang);
   const base = lang === 'ar' ? '' : '/en';
 
   const students = await prisma.student.findMany({
@@ -131,7 +136,6 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
   ]);
 
   const skillState = new Map(studentSkills.map((s) => [s.skillId, s.status]));
-  const progName = (p: { nameAr: string; nameEn: string }) => p.nameEn;
   const statusLabel: Record<string, string> = {
     active: d.statusActive, pending: d.statusPending, paused: d.statusPaused, cancelled: d.statusCancelled,
   };
@@ -170,6 +174,21 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
         take: 6,
       })
     : [];
+  // A trial's place comes from the slot it was booked on. Trials without a
+  // booking (or an online slot) are online — every trial is on Google Meet
+  // since the 3 Dec 2026 online-only decision.
+  const trialBookingIds = appointments.flatMap((a) => (a.kind === 'trial' && a.bookingId ? [a.bookingId] : []));
+  const trialSlots = new Map(
+    (trialBookingIds.length
+      ? await prisma.booking.findMany({
+          where: { id: { in: trialBookingIds } },
+          select: { id: true, slot: { select: { format: true, location: true } } },
+        })
+      : []
+    ).map((b) => [b.id, b.slot]),
+  );
+  const trialPlace = (a: { bookingId: number | null }) =>
+    (a.bookingId ? trialSlots.get(a.bookingId) : undefined) ?? { format: 'online' as const, location: null };
   const skillLabel: Record<string, string> = { mastered: d.mastered, in_progress: d.inProgress, locked: d.locked };
 
   return (
@@ -193,16 +212,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
         }}
       />
 
-      {/* Learning: an explicit profile choice — course students and learning profiles are separate records. */}
-      <div className="ptl-card ptl-learn" data-testid="card-portal-learning">
-        <div>
-          <div className="ptl-learn-t">{d.learnTitle}</div>
-          <p>{d.learnBody}</p>
-        </div>
-        <Link className="ptl-learn-go" href={`${base}/learn`} data-testid="link-portal-learning-chooser">{d.learnCta}</Link>
-      </div>
-
-      {/* next session hero */}
+      {/* next session hero — first, so the Join button is on the first phone screen */}
       <div className="ptl-card ptl-next" id="ptl-upcoming-next">
         <div className="hd">
           <span className="ico" aria-hidden="true" />
@@ -214,20 +224,23 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
           <div className="bd">
             <div className="info">
               <div className="nm">
-                {progName(next.courseRun.program)}
+                <ProgramName program={next.courseRun.program} />
                 {next.isMakeup && <span className="ptl-mk approved" style={{ marginInlineStart: 8 }}>{d.mkTag}</span>}
               </div>
               <div className="mt">
-                {child.firstName} · {weekdays[next.courseRun.weekday]} {fmt(lang, next.courseRun.time)} · {fmtDate(lang, next.date)}
-                {' · '}
-                <ClassroomLocation location={next.courseRun.location} lang={lang} />
+                {child.firstName} · {runWhen(next.courseRun, lang, digits)} · {fmtDate(lang, next.date)}
+              </div>
+              <div className="mt">
+                <ClassPlace format={next.courseRun.format} location={next.courseRun.location} lang={lang} />
               </div>
             </div>
-            {nextJoinUrl && (
-              <a className="ptl-live lg" href={nextJoinUrl} target="_blank" rel="noopener noreferrer">
+            {nextJoinUrl ? (
+              <a className="ptl-join" href={nextJoinUrl} target="_blank" rel="noopener noreferrer" data-testid="link-portal-join">
                 {d.joinLive}
               </a>
-            )}
+            ) : next.courseRun.format === 'online' ? (
+              <p className="ptl-link-soon" role="status" data-testid="text-portal-link-soon">{LINK_SOON[lang]}</p>
+            ) : null}
           </div>
         ) : (
           <p className="ptl-next-empty">
@@ -237,6 +250,15 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             )}
           </p>
         )}
+      </div>
+
+      {/* Learning: an explicit profile choice — course students and learning profiles are separate records. */}
+      <div className="ptl-card ptl-learn" data-testid="card-portal-learning">
+        <div>
+          <div className="ptl-learn-t">{d.learnTitle}</div>
+          <p>{d.learnBody}</p>
+        </div>
+        <Link className="ptl-learn-go" href={`${base}/learn`} data-testid="link-portal-learning-chooser">{d.learnCta}</Link>
       </div>
 
       {/* enrollments */}
@@ -254,15 +276,15 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             <div key={e.id} className="ptl-enr">
               <div className="bar" style={{ background: e.courseRun.program.color }} />
               <div className="info">
-                <div className="nm">{progName(e.courseRun.program)}</div>
+                <div className="nm"><RunName run={e.courseRun} lang={lang} digits={digits} /></div>
                 <div className="mt">
-                  {(lang === 'ar' ? e.courseRun.titleAr : e.courseRun.titleEn) ?? ''} · {weekdays[e.courseRun.weekday]} {e.courseRun.time}
-                  {' · '}<ClassroomLocation location={e.courseRun.location} lang={lang} />
+                  {runTitle(e.courseRun, lang) && <>{runTitle(e.courseRun, lang)} · </>}
+                  <ClassPlace format={e.courseRun.format} location={e.courseRun.location} lang={lang} />
                 </div>
               </div>
               <div style={{ textAlign: 'end' }}>
                 <span className={`ptl-tag ${e.status}`}>{statusLabel[e.status]}</span>
-                <div className="price">
+                <div className="ptl-price">
                   {fmt(lang, Math.round(e.monthlyPriceSar * (100 - e.discountPct)) / 100)} {d.perMonth}
                 </div>
                 {e.discountPct > 0 && <span className="ptl-tag gold">{d.siblingOff}</span>}
@@ -284,13 +306,17 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
                   {a.childFirstName ? ` — ${a.childFirstName}` : ''}
                 </div>
                 <div className="mt">{formatRiyadh(a.startsAt, lang)}</div>
-                {a.kind === 'trial' && <div className="mt"><ClassroomLocation lang={lang} /></div>}
+                {a.kind === 'trial' && (
+                  <div className="mt"><ClassPlace format={trialPlace(a).format} location={trialPlace(a).location} lang={lang} /></div>
+                )}
               </div>
-              {a.meetUrl && (
+              {a.meetUrl ? (
                 <a className="btn b" style={{ padding: '8px 18px', fontSize: 13 }} href={a.meetUrl} target="_blank" rel="noopener noreferrer">
                   {d.apptJoin}
                 </a>
-              )}
+              ) : a.kind === 'trial' && trialPlace(a).format === 'online' ? (
+                <p className="ptl-link-soon sm" role="status">{LINK_SOON[lang]}</p>
+              ) : null}
             </div>
           ))}
         </div>
@@ -304,15 +330,16 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
           <div className="ptl-empty">{d.noUpcoming}</div>
         ) : (
           allUpcoming.map((s) => {
-            const joinUrl = joinUrlFor(s);
+            // One clear Join per class: the list only offers it on the day itself.
+            const joinUrl = riyadhDay(s.date) === todayRiyadh ? joinUrlFor(s) : null;
             return (
-              <div key={s.id} className="ptl-sess">
+              <div key={s.id} className="ptl-sess ptl-up" data-testid={`row-portal-upcoming-${s.id}`}>
                 <span className="d">{fmtDate(lang, s.date)}</span>
                 <span className="p">
-                  {progName(s.courseRun.program)} — {weekdays[s.courseRun.weekday]} {fmt(lang, s.courseRun.time)}
+                  <RunName run={s.courseRun} lang={lang} digits={digits} />
                   {s.isMakeup && <span className="ptl-mk approved" style={{ marginInlineStart: 8 }}>{d.mkTag}</span>}
                   <span className="loc">
-                    <ClassroomLocation location={s.courseRun.location} lang={lang} />
+                    <ClassPlace format={s.courseRun.format} location={s.courseRun.location} lang={lang} />
                   </span>
                 </span>
                 {joinUrl && (
@@ -336,7 +363,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             return (
               <div key={s.id} className="ptl-sess">
                 <span className="d">{fmtDate(lang, s.date)}</span>
-                <span className="p">{progName(s.courseRun.program)}</span>
+                <span className="p"><ProgramName program={s.courseRun.program} /></span>
                 <a className="ptl-rec" href={recordingUrl} target="_blank" rel="noopener noreferrer">
                   {d.watchRecording}
                 </a>
@@ -358,7 +385,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             return (
               <div key={a.id} className="ptl-sess">
                 <span className="d">{fmtDate(lang, a.session.date)}</span>
-                <span className="p">{progName(a.session.courseRun.program)}</span>
+                <span className="p"><RunName run={a.session.courseRun} lang={lang} digits={digits} /></span>
                 <span className={`ptl-att ${a.status}`}>{attLabel[a.status] ?? a.status}</span>
                 {missed && (mk ? (
                   <span className={`ptl-mk ${mk.status}`}>{mkLabel[mk.status]}</span>
@@ -383,11 +410,11 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             <div key={m.id} className="ptl-sess ptl-mk-row">
               <span className="d">{fmtDate(lang, m.session.date)}</span>
               <span className="p">
-                {progName(m.session.courseRun.program)}
+                <RunName run={m.session.courseRun} lang={lang} digits={digits} />
                 {m.makeupSession && (
                   <span className="loc">
-                    {d.mkSlot}: {fmtDate(lang, m.makeupSession.date)} — {weekdays[m.makeupSession.courseRun.weekday]} {fmt(lang, m.makeupSession.courseRun.time)}
-                    {' · '}<ClassroomLocation location={m.makeupSession.courseRun.location} lang={lang} />
+                    {d.mkSlot}: {fmtDate(lang, m.makeupSession.date)} — <RunName run={m.makeupSession.courseRun} lang={lang} digits={digits} />
+                    {' · '}<ClassPlace format={m.makeupSession.courseRun.format} location={m.makeupSession.courseRun.location} lang={lang} />
                   </span>
                 )}
                 {m.adminNote && <span className="loc">{m.adminNote}</span>}
@@ -410,7 +437,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
             const prog = enrollments.find((e) => e.courseRun.programId === pid)!.courseRun.program;
             return (
               <div key={pid}>
-                <div className="ptl-prog-name">{progName(prog)}</div>
+                <div className="ptl-prog-name"><ProgramName program={prog} /></div>
                 <div className="ptl-skills">
                   {list.map((sk) => {
                     const st = skillState.get(sk.id) ?? 'locked';
@@ -466,7 +493,6 @@ async function RenewalAlert({ lang, familyId, d }: { lang: Lang; familyId: numbe
   if (flagged.length === 0) return null;
 
   const hasDue = flagged.some(({ st }) => st === 'due');
-  const progName = (p: { nameAr: string; nameEn: string }) => p.nameEn;
   const available = await paymentAvailability();
 
   return (
@@ -481,7 +507,7 @@ async function RenewalAlert({ lang, familyId, d }: { lang: Lang; familyId: numbe
         return (
           <div key={e.id} className="row">
             <span className="who">
-              {st === 'due' ? d.alertDue : d.alertDueSoon} {e.student.firstName} — {progName(e.courseRun.program)}
+              {st === 'due' ? d.alertDue : d.alertDueSoon} {e.student.firstName} — <RunName run={e.courseRun} lang={lang} digits={digitsFor(lang)} withTitle />
               {e.paidThrough ? ` (${d.alertOn} ${fmtDate(lang, e.paidThrough)})` : ''}
             </span>
             <RenewButton lang={lang} enrollmentId={e.id} amountSar={amount} live={{ moyasar: moyasarLive(), tamara: tamaraLive() }} available={available} />
@@ -519,7 +545,6 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
   const stateLabel: Record<string, string> = {
     paid: d.subPaid, due_soon: d.subDueSoon, due: d.subDue, none: d.subNone,
   };
-  const progName = (p: { nameAr: string; nameEn: string }) => p.nameEn;
   const available = await paymentAvailability();
 
   return (
@@ -561,7 +586,7 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
               <div key={e.id} className="ptl-enr">
                 <div className={`bar sub-${st}`} style={{ background: e.courseRun.program.color }} />
                 <div className="info">
-                  <div className="nm">{e.student.firstName} — {progName(e.courseRun.program)}</div>
+                  <div className="nm">{e.student.firstName} — <RunName run={e.courseRun} lang={lang} digits={digitsFor(lang)} withTitle /></div>
                   <div className="mt">
                     {fmt(lang, amount)} {d.perMonth}
                     {e.paidThrough ? ` · ${d.paidThrough} ${fmtDate(lang, e.paidThrough)}` : ''}
@@ -587,7 +612,7 @@ async function PaymentsSection({ lang, familyId, d, payNotice }: { lang: Lang; f
             <div key={k.id} className="ptl-pay" data-testid="portal-kit">
               <span className="d">{fmtDate(lang, k.shippedAt ?? k.createdAt)}</span>
               <span className="p">
-                {k.studentName} — {lang === 'ar' ? k.programAr : k.programEn}
+                {k.studentName} — <bdi>{k.programEn}</bdi>
                 <span className="ptl-tag" style={{ marginInlineStart: 8 }}>{kitStatus[k.status] ?? k.status}</span>
               </span>
               <span className="amt" dir="ltr">{k.trackingNumber ?? ''}</span>

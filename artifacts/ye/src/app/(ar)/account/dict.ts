@@ -5,7 +5,7 @@ const WA_NUMBER = `\u2066${PHONE_DISPLAY}\u2069`;
 
 export const accountDict = {
   ar: {
-    kick: 'FAMILY ACCOUNT',
+    kick: 'لأولياء الأمور',
     title: 'حساب العائلة',
     sub: 'سجّل دخولك برقم جوالك لإدارة أطفالك وتسجيلاتهم',
     phoneLabel: 'رقم الجوال (سعودي)',
