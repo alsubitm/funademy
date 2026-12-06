@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { track } from '@/lib/tracking';
-import { EMAIL, PHONE_DISPLAY, WHATSAPP_NUMBER } from '@/lib/constants';
 import type { CopyKey, Program } from './data';
 import { prefix, rich, tr, type Lang } from './shared';
 import { IdeaMachine } from './IdeaMachine';
@@ -14,13 +13,19 @@ import { SocialLinks } from '@/components/SocialLinks';
 import { curriculumCredit } from '@/config/curriculum';
 import { OnlineCourse } from './OnlineCourse';
 import './fa3.css';
+import { useContact } from '@/components/SiteSettingsProvider';
+import { applyOffer, offerNumbers } from '@/lib/offer-copy';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
 /**
  * FunAdemy V3 homepage — faithful React port of the attached
  * FunAdemy-V3-Arabic reference (DOM composition, copy, styles, interactions).
  */
 export function FunHome({ lang }: { lang: Lang }) {
-  const t = (k: CopyKey) => tr(lang, k);
+  const { whatsapp: WHATSAPP_NUMBER, phoneDisplay: PHONE_DISPLAY, email: EMAIL } = useContact();
+  // Prices / discount / start date in the texts follow the owner panel.
+  const offer = offerNumbers(useSiteSettings() as unknown as Record<string, unknown>);
+  const t = (k: CopyKey) => applyOffer(tr(lang, k), lang, offer);
   const rootRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [paused, setPaused] = useState(false);

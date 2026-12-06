@@ -209,10 +209,11 @@ describe('campaign memory', () => {
 
 describe('wiring', () => {
   it('every public page loads the notice + pixels, staff pages never do', () => {
-    expect(read('app/(ar)/layout.tsx')).toContain('<Tracking lang="ar" />');
-    expect(read('app/en/layout.tsx')).toContain('<Tracking lang="en" />');
+    // IDs come from the owner panel's settings (lib/tracking-settings.ts).
+    expect(read('app/(ar)/layout.tsx')).toContain('<Tracking lang="ar" ids={trackingIdsFromSettings(settings)} />');
+    expect(read('app/en/layout.tsx')).toContain('<Tracking lang="en" ids={trackingIdsFromSettings(settings)} />');
     const comp = read('components/tracking/Tracking.tsx');
-    expect(comp).toContain("const PRIVATE_SEGMENTS = ['/admin', '/instructor'];");
+    expect(comp).toContain("const PRIVATE_SEGMENTS = ['/admin', '/instructor', '/owner'];");
     // Without acceptance only Tag Manager (denied consent mode) loads — never the ad pixels.
     expect(comp).toContain("if (consent !== 'granted') return gtm;");
     expect(comp).toContain('if (isPrivate) return null;');

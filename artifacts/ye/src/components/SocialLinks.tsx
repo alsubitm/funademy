@@ -1,5 +1,8 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import styles from './SocialLinks.module.css';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
 type Account = { name: string; url: string; key: string; icon: ReactNode };
 
@@ -58,11 +61,17 @@ const accounts: Account[] = [
 
 export function SocialLinks({ lang }: { lang: 'ar' | 'en' }) {
   const newTab = lang === 'ar' ? 'يفتح في علامة تبويب جديدة' : 'opens in a new tab';
+  // Links come from the owner panel (contact.<platform>); an empty link hides that account.
+  const settings = useSiteSettings() as unknown as Record<string, unknown>;
+  const shown = accounts
+    .map((a) => ({ ...a, url: typeof settings[`contact.${a.key}`] === 'string' ? (settings[`contact.${a.key}`] as string) : a.url }))
+    .filter((a) => a.url);
+  if (shown.length === 0) return null;
   return (
     <nav id="social-accounts" className={styles.social} aria-label={lang === 'ar' ? 'حسابات التواصل الاجتماعي' : 'Social media accounts'}>
       <span className={styles.heading}>{lang === 'ar' ? 'تابعونا' : 'Follow us'}</span>
       <ul className={styles.links}>
-        {accounts.map(({ name, url, key, icon }) => (
+        {shown.map(({ name, url, key, icon }) => (
           <li key={key}>
             <a href={url} target="_blank" rel="noopener noreferrer" className={styles.link}
               data-platform={key} aria-label={`${name} — ${newTab}`}>

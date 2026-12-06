@@ -385,6 +385,29 @@ CREATE TABLE "ye_staff_users" (
 );
 
 -- CreateTable
+CREATE TABLE "ye_site_settings" (
+    "key" TEXT NOT NULL,
+    "value" JSONB NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedBy" TEXT NOT NULL DEFAULT 'owner',
+
+    CONSTRAINT "ye_site_settings_pkey" PRIMARY KEY ("key")
+);
+
+-- CreateTable
+CREATE TABLE "ye_owner_audit_log" (
+    "id" SERIAL NOT NULL,
+    "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "actor" TEXT NOT NULL,
+    "action" TEXT NOT NULL,
+    "target" TEXT NOT NULL,
+    "before" JSONB,
+    "after" JSONB,
+
+    CONSTRAINT "ye_owner_audit_log_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "ye_admin_alerts" (
     "key" TEXT NOT NULL,
     "sent_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1038,6 +1061,9 @@ CREATE INDEX "ye_otp_codes_phone_createdAt_idx" ON "ye_otp_codes"("phone", "crea
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ye_staff_users_email_key" ON "ye_staff_users"("email");
+
+-- CreateIndex
+CREATE INDEX "ye_owner_audit_log_at_idx" ON "ye_owner_audit_log"("at");
 
 -- CreateIndex
 CREATE INDEX "ye_course_runs_programId_active_idx" ON "ye_course_runs"("programId", "active");

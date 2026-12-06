@@ -5,6 +5,7 @@ import { CONSULT_DURATION_MIN, consultAvailability, nextOccurrence } from '@/lib
 import { CATALOG } from '@/lib/catalog';
 import { classroomLocation, classroomMapUrl, isCityOnlyLocation } from '@/lib/classroom-location';
 import { trialSeatsLeftAt } from '@/lib/trial-capacity';
+import { getSiteSettings } from '@/lib/site-settings';
 
 type TrialInput = {
   programId: number; slotId: number; parentName: string; phone: string; email: string | null;
@@ -19,6 +20,8 @@ type TrialInput = {
 export async function createTrialBooking(input: TrialInput) {
   // All callers must supply a server-authenticated family, never a body field.
   if (!input.familyId) throw new Error('unauthorized');
+  // Owner panel switch: trial bookings paused (site form, chat assistant, everything).
+  if (!(await getSiteSettings())['switch.trialBookingOpen']) throw new Error('booking_closed');
   const family = await prisma.family.findUnique({ where: { id: input.familyId } });
   if (!family) throw new Error('unauthorized');
   input = { ...input, phone: family.phone, parentName: family.parentName };

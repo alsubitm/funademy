@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Wordmark } from '@/components/brand/FunAdemyMark';
 import { FlipMark } from '@/components/brand/FlipMark';
 import { dict } from '@/lib/i18n';
-import { PHONE_DISPLAY, WHATSAPP_NUMBER } from '@/lib/constants';
+import { PhoneLink, TopBannerText, WhatsAppLink } from '@/components/ContactBits';
 import { LangSwitcher } from '@/components/LangSwitcher';
 
 export function SiteHeader({ lang }: { lang: 'ar' | 'en' }) {
@@ -16,10 +16,10 @@ export function SiteHeader({ lang }: { lang: 'ar' | 'en' }) {
       </a>
       <div className="top" role="navigation" aria-label={lang === 'ar' ? 'معلومات التواصل' : 'Contact info'}>
         <div className="wrap">
-          <span>{d.topBanner}</span>
+          <TopBannerText lang={lang} />
           <span dir="ltr">
-             <span aria-hidden="true" className="phone-mark">TEL</span> <a href={`tel:+${WHATSAPP_NUMBER}`}>{PHONE_DISPLAY}</a> ·{' '}
-            <a href={`https://wa.me/${WHATSAPP_NUMBER}`}>{d.whatsapp}</a>
+             <span aria-hidden="true" className="phone-mark">TEL</span> <PhoneLink /> ·{' '}
+            <WhatsAppLink>{d.whatsapp}</WhatsAppLink>
           </span>
         </div>
       </div>

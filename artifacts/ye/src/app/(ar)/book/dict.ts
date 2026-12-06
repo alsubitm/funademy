@@ -65,6 +65,7 @@ export const bookDict = {
     valError: 'يرجى التأكد من صحة جميع الحقول.',
     slotFullError: 'عذراً، الموعد اللي اخترته امتلأ للتو. اختر موعداً آخر 🙏',
     alreadyBooked: 'طفلك محجوز له في هذا الموعد مسبقاً ✅',
+    bookingClosed: 'حجز الحصص التجريبية متوقف مؤقتاً. راسلنا على واتساب وسنرتّب لك موعداً.',
     limitError: 'وصلت الحد اليومي للحجوزات. حاول لاحقاً أو كلّمنا على واتساب.',
     genericError: 'صار خطأ بسيط. حاول مرة ثانية.',
     // Summary + confirmation
@@ -140,6 +141,7 @@ export const bookDict = {
     valError: 'Please check all fields and try again.',
     slotFullError: 'Sorry, that time just filled up. Please choose another one 🙏',
     alreadyBooked: 'Your child is already booked for this time ✅',
+    bookingClosed: 'Free trial booking is paused for now. Message us on WhatsApp and we will arrange a time.',
     limitError: 'Daily booking limit reached. Please try later or message us on WhatsApp.',
     genericError: 'Something went wrong. Please try again.',
     summaryTitle: 'Booking summary',

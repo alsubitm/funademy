@@ -23,18 +23,24 @@ export function generateMetadata(): Metadata {
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { FunHome } from '@/components/home3/FunHome';
 import { copy } from '@/components/home3/data';
+import { applyOffer, offerNumbers, type OfferNumbers } from '@/lib/offer-copy';
+import { getSiteSettings } from '@/lib/site-settings';
 
-const faqLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: ([1, 2, 3, 4] as const).map((n) => ({
-    '@type': 'Question',
-    name: copy.en[`faqQ${n}`],
-    acceptedAnswer: { '@type': 'Answer', text: copy.en[`faqA${n}`] },
-  })),
-};
+/** FAQ structured data; prices and dates follow the owner panel. */
+function faqLdFor(offer: OfferNumbers) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: ([1, 2, 3, 4] as const).map((n) => ({
+      '@type': 'Question',
+      name: copy.en[`faqQ${n}`],
+      acceptedAnswer: { '@type': 'Answer', text: applyOffer(copy.en[`faqA${n}`], 'en', offer) },
+    })),
+  };
+}
 
-export default function EnglishHomePage() {
+export default async function EnglishHomePage() {
+  const faqLd = faqLdFor(offerNumbers(await getSiteSettings()));
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />

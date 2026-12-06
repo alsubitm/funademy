@@ -1,5 +1,9 @@
+'use client';
+
 import Link from 'next/link';
 import { prefix, type Lang } from './shared';
+import { applyOffer, offerNumbers } from '@/lib/offer-copy';
+import { useSiteSettings } from '@/components/SiteSettingsProvider';
 
 const COPY = {
   en: {
@@ -25,7 +29,11 @@ const COPY = {
 } as const;
 
 export function OnlineCourse({ lang }: { lang: Lang }) {
-  const c = COPY[lang];
+  // Prices / discount / start date follow the owner panel.
+  const offer = offerNumbers(useSiteSettings() as unknown as Record<string, unknown>);
+  const fix = (text: string) => applyOffer(text, lang, offer);
+  const base = COPY[lang];
+  const c = { ...base, eyebrow: fix(base.eyebrow), points: base.points.map(fix), status: fix(base.status) };
   return (
     <section className="sec online-course section-wrap" id="online" aria-labelledby="online-title">
       <div className="sand-divider" aria-hidden="true" />

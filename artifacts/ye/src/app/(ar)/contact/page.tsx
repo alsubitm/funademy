@@ -4,7 +4,8 @@ import { SandStripe } from '@/components/SandStripe';
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { TrackedWaLink } from '@/components/contact/TrackedWaLink';
 import { contactDict } from './dict';
-import { PHONE_DISPLAY, EMAIL, LICENSE_NO, WHATSAPP_NUMBER } from '@/lib/constants';
+import { LICENSE_NO } from '@/lib/constants';
+import { EmailLink, PhoneLink } from '@/components/ContactBits';
 import './page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
@@ -72,14 +73,14 @@ export default function ContactPage() {
             <div className="icon">📞</div>
             <h3>{d.phoneLabel}</h3>
             <p>يمكنك أيضاً الاتصال بنا مباشرة على رقم الهاتف الموحد.</p>
-            <a href={`tel:+${WHATSAPP_NUMBER}`} className="link" dir="ltr">{PHONE_DISPLAY}</a>
+            <PhoneLink className="link" />
           </div>
 
           <div className="c-card">
             <div className="icon">✉️</div>
             <h3>{d.emailLabel}</h3>
             <p>للمراسلات الرسمية والشراكات، يمكنك مراسلتنا عبر البريد الإلكتروني.</p>
-            <a href={`mailto:${EMAIL}`} className="link">{EMAIL}</a>
+            <EmailLink className="link" />
           </div>
         </div>
 

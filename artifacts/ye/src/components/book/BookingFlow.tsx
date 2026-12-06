@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { track } from '@/lib/tracking';
 import { bookDict } from '@/app/(ar)/book/dict';
-import { waLink, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
+import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
 import { AccountFlow } from '@/components/account/AccountFlow';
 import { classroomLocation, isCityOnlyLocation } from '@/lib/classroom-location';
 import { ONLINE_PLACE } from '@/lib/class-place';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import '@/app/(ar)/account/page.css';
+import { useContact } from '@/components/SiteSettingsProvider';
 
 type Lang = 'ar' | 'en';
 type Format = 'online' | 'in_person';
@@ -58,6 +59,7 @@ const toFamily = (me: { phone?: string; parentName?: string; students?: Family['
  * details, family, booked, error, validationAttempted. Keep it in sync.
  */
 export function BookingFlow({ programs, slots, lang, preselectProgramSlug, preselectAge }: BookingFlowProps) {
+  const { waLink } = useContact();
   const d = bookDict[lang];
   const [step, setStep] = useState<Step>(1);
   const [programId, setProgramId] = useState<number | null>(() => {
@@ -198,6 +200,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
           go(5);
         } else if (data?.error === 'already_booked') {
           setError(d.alreadyBooked);
+        } else if (data?.error === 'booking_closed') {
+          setError(d.bookingClosed);
         } else if (data?.error === 'program_not_eligible') {
           setError(ageError);
           go(4);

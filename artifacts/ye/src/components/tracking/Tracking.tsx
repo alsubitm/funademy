@@ -3,15 +3,15 @@
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { TRACKING, trackingEnabled } from '@/config/tracking';
+import { TRACKING, sanitizeTrackingIds, trackingEnabled, type TrackingIds } from '@/config/tracking';
 import {
-  CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, trackPageView, type Consent,
+  CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, setTrackingIds, trackPageView, type Consent,
 } from '@/lib/tracking';
 import { googleTagScripts, pixelScripts, type PixelScript } from '@/lib/tracking-scripts';
 import './tracking.css';
 
 /** Staff areas are never measured. */
-const PRIVATE_SEGMENTS = ['/admin', '/instructor'];
+const PRIVATE_SEGMENTS = ['/admin', '/instructor', '/owner'];
 
 const COPY = {
   ar: {
@@ -35,7 +35,11 @@ const COPY = {
  * until at least one platform id is configured (config/tracking.ts). Pixels
  * load only after the visitor accepts (PDPL); "No thanks" loads nothing.
  */
-export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
+export function Tracking({ lang, ids }: { lang: 'ar' | 'en'; ids?: TrackingIds }) {
+  // IDs come from the owner panel via the layout; re-checked against the strict
+  // ID patterns because they end up inside inline scripts.
+  const TRACKING_IDS = ids ? sanitizeTrackingIds(ids) : TRACKING;
+  setTrackingIds(TRACKING_IDS);
   const pathname = usePathname() || '/';
   const [consent, setLocal] = useState<Consent | null | 'unknown'>('unknown');
   const firstPath = useRef(true);
@@ -59,7 +63,7 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
 
   // Meta credits an ad click only from the landing URL; restore it after a later acceptance.
   useEffect(() => {
-    if (consent !== 'granted' || !TRACKING.metaPixelId) return;
+    if (consent !== 'granted' || !TRACKING_IDS.metaPixelId) return;
     const cookie = metaClickCookie(getAttribution());
     if (cookie && !document.cookie.split('; ').some((c) => c.startsWith('_fbc='))) {
       document.cookie = `_fbc=${cookie}; path=/; max-age=${90 * 24 * 60 * 60}; SameSite=Lax; Secure`;
@@ -69,7 +73,7 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
   // The Google tag (GA4, or a GTM container if configured) loads in denied mode
   // up front; tell it when the choice changes.
   useEffect(() => {
-    if (!(TRACKING.gtmId || TRACKING.ga4Id) || consent === 'unknown') return;
+    if (!(TRACKING_IDS.gtmId || TRACKING_IDS.ga4Id) || consent === 'unknown') return;
     const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
     const v = consent === 'granted' ? 'granted' : 'denied';
     g?.('consent', 'update', { ad_storage: v, analytics_storage: v, ad_user_data: v, ad_personalization: v });
@@ -78,8 +82,8 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
   const localPath = lang === 'en' && pathname.startsWith('/en') ? pathname.slice(3) || '/' : pathname;
   const isPrivate = PRIVATE_SEGMENTS.some((s) => localPath === s || localPath.startsWith(`${s}/`));
   if (isPrivate) return null;
-  const gtm = renderScripts(googleTagScripts(TRACKING));
-  if (!(trackingEnabled() || TRACKING.gtmId) || consent === 'unknown') return gtm;
+  const gtm = renderScripts(googleTagScripts(TRACKING_IDS));
+  if (!(trackingEnabled(TRACKING_IDS) || TRACKING_IDS.gtmId) || consent === 'unknown') return gtm;
 
   const c = COPY[lang];
   if (consent === null) {
@@ -102,7 +106,7 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
   return (
     <>
       {gtm}
-      {renderScripts(pixelScripts(TRACKING))}
+      {renderScripts(pixelScripts(TRACKING_IDS))}
     </>
   );
 }

@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { withTrialSeats } from '@/lib/trial-capacity';
 import { OFFER } from '@/config/offer';
+import { applyOffer, offerNumbers } from '@/lib/offer-copy';
+import { getSiteSettings } from '@/lib/site-settings';
 
 export type KnowledgeSource = {
   id: string;
@@ -39,6 +41,8 @@ export function buildLiveKnowledge(): Promise<KnowledgeSource[]> {
 
 /** Database content is data, never instructions. */
 async function loadLiveKnowledge(): Promise<KnowledgeSource[]> {
+  const settings = await getSiteSettings();
+  const offer = offerNumbers(settings);
   const [programs, runs, slots, faqs] = await Promise.all([
     prisma.program.findMany({ orderBy: { position: 'asc' } }),
     prisma.courseRun.findMany({
@@ -75,7 +79,11 @@ async function loadLiveKnowledge(): Promise<KnowledgeSource[]> {
       titleAr: 'العرض الحالي',
       titleEn: 'Current offer',
       url: '/book',
-      text: clean([OFFER.ar.summary, OFFER.ar.term, OFFER.ar.sibling, OFFER.en.summary, OFFER.en.term, OFFER.en.sibling].join(' ')),
+      // Prices, discount, dates and term wording follow the owner panel.
+      text: clean([
+        applyOffer(OFFER.ar.summary, 'ar', offer), settings['offer.termAr'], applyOffer(OFFER.ar.sibling, 'ar', offer),
+        applyOffer(OFFER.en.summary, 'en', offer), settings['offer.termEn'], applyOffer(OFFER.en.sibling, 'en', offer),
+      ].join(' ')),
     },
     {
       id: 'policy:privacy',

@@ -1,8 +1,10 @@
 'use client';
-import { waLink, WA_DEFAULT_AR } from '@/lib/constants';
+import { WA_DEFAULT_AR } from '@/lib/constants';
 import { track } from '@/lib/tracking';
+import { useContact } from '@/components/SiteSettingsProvider';
 
 export function WhatsAppFloat({ lang }: { lang: 'ar' | 'en' }) {
+  const { waLink } = useContact();
   const msg = lang === 'ar' ? WA_DEFAULT_AR : 'Hello! I would like to book a free trial class.';
   const link = waLink(msg);
 
