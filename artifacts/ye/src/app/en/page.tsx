@@ -6,7 +6,7 @@ import { buildPageMetadata } from '@/lib/page-metadata';
 export function generateMetadata(): Metadata {
   const base = siteUrl();
   return buildPageMetadata({
-    title: { absolute: 'FunAdemy | Live online engineering classes for children in Riyadh' },
+    title: { absolute: 'FunAdemy | Live online engineering classes for kids in Saudi Arabia' },
     description:
       'FunAdemy is preparing a live, tutor-led online course for January 2027: small-group engineering, coding and robotics adventures for Riyadh families. See the enrolment page for current groups and prices.',
     alternates: {

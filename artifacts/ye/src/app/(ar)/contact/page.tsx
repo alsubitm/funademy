@@ -13,7 +13,7 @@ const _contactBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'تواصل معنا',
   description:
-    'تواصل مع فريق FunAdemy عبر واتساب أو الهاتف أو البريد الإلكتروني. نجيب على استفساراتك حول برامج STEM للأطفال من ٤ إلى ١٨ سنة في الرياض.',
+    'تواصل مع فريق FunAdemy عبر واتساب أو الهاتف أو البريد الإلكتروني. نجيب على استفساراتك حول برامج STEM الأونلاين للأطفال من ٤ إلى ١٨ سنة في كل مدن المملكة.',
   openGraph: {
     type: 'website',
     locale: 'ar_SA',

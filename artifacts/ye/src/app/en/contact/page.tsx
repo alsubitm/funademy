@@ -13,7 +13,7 @@ const _contactBase = siteUrl();
 export const metadata = buildPageMetadata({
   title: 'Contact Us',
   description:
-    'Reach the FunAdemy — Young Engineers Riyadh — team via WhatsApp, phone or email. We answer your questions about STEM programs for kids aged 4–18 in Riyadh.',
+    'Reach the FunAdemy — Young Engineers Riyadh — team via WhatsApp, phone or email. We answer your questions about live online STEM programs for kids aged 4–18 across Saudi Arabia.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',
