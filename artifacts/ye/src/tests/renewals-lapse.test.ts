@@ -134,12 +134,18 @@ describe('pay window, grace and pause timing (pure helpers)', () => {
     expect(seatReleaseAt(pt)).toEqual(new Date('2027-02-17T00:00:00Z'));
   });
 
-  it('starts the paid month at paidThrough when early or in grace, and on the payment day when paused', () => {
+  it('starts the paid month at paidThrough when early or in grace; when paused it counts the 7 grace days only', () => {
     expect(renewalPeriodStart(pt, 'active', new Date('2027-01-30T00:00:00Z'))).toEqual(pt);
     expect(renewalPeriodStart(pt, 'active', new Date('2027-02-06T10:00:00Z'))).toEqual(pt);
     const late = new Date('2027-02-12T10:00:00Z');
-    expect(renewalPeriodStart(pt, 'active', late)).toEqual(late); // grace over, pause job not run yet
-    expect(renewalPeriodStart(pt, 'paused', late)).toEqual(late);
+    // Owner decision (6 Dec 2026): the new month includes the 7 grace days the
+    // child attended (starts 7 days before payment), not the paused days.
+    const graceCounted = new Date('2027-02-05T10:00:00Z');
+    expect(renewalPeriodStart(pt, 'active', late)).toEqual(graceCounted); // grace over, pause job not run yet
+    expect(renewalPeriodStart(pt, 'paused', late)).toEqual(graceCounted);
+    expect(addOneMonth(renewalPeriodStart(pt, 'paused', late))).toEqual(addOneMonth(graceCounted));
+    // Paying right as grace ends never starts before paidThrough.
+    expect(renewalPeriodStart(pt, 'paused', new Date('2027-02-10T00:00:00Z'))).toEqual(pt);
     // Paused by staff while still paid: the next month still follows on.
     expect(renewalPeriodStart(pt, 'paused', new Date('2027-01-30T00:00:00Z'))).toEqual(pt);
   });
@@ -201,7 +207,7 @@ describe('paying a paused enrollment reactivates it', () => {
     expect(after.status).toBe('active');
   });
 
-  it('before the seat is released: same group, same seat, month starts on the payment day', async () => {
+  it('before the seat is released: same group, same seat, the new month counts the 7 grace days', async () => {
     const run = await makeRun({ seatsLeft: 7 });
     const { familyId, enrollmentId } = await enroll(run.id, new Date(Date.now() - 9 * DAY), 'paused');
     asFamily(familyId);
@@ -211,8 +217,9 @@ describe('paying a paused enrollment reactivates it', () => {
     const after = await prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } });
     expect(after.status).toBe('active');
     expect(after.courseRunId).toBe(run.id);
-    expect(after.paidThrough!.getTime()).toBeGreaterThanOrEqual(addOneMonth(new Date(before)).getTime());
-    expect(after.paidThrough!.getTime()).toBeLessThanOrEqual(addOneMonth(new Date()).getTime());
+    // The new month counts the 7 grace days the child attended (owner rule, 6 Dec 2026).
+    expect(after.paidThrough!.getTime()).toBeGreaterThanOrEqual(addOneMonth(new Date(before - 7 * DAY)).getTime());
+    expect(after.paidThrough!.getTime()).toBeLessThanOrEqual(addOneMonth(new Date(Date.now() - 7 * DAY)).getTime());
     expect(await seats(run.id)).toBe(7);
   });
 
