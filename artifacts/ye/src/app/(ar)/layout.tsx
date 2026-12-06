@@ -101,7 +101,8 @@ export default function ArabicRootLayout({ children }: { children: React.ReactNo
         priceRange: '$$',
         currenciesAccepted: 'SAR',
         paymentAccepted: 'Cash, Credit Card',
-        areaServed: { '@type': 'City', name: 'Riyadh' },
+        // Classes are live online for every city (business address stays Riyadh).
+        areaServed: { '@type': 'Country', name: 'Saudi Arabia' },
       },
       {
         '@type': 'WebSite',
