@@ -29,6 +29,8 @@ export const metadata: Metadata = {
     description:
       'هندسة وبرمجة وروبوتات للأطفال مع e² Young Engineers: حصص أونلاين مباشرة لكل مدن المملكة، من ٣ يناير ٢٠٢٧. احجز حصة تجريبية مجانية.',
   }, 'ar'),
+  // Google AdSense site-ownership check only (no ad script is loaded).
+  other: { 'google-adsense-account': 'ca-pub-2170433211489805' },
 };
 
 export default function ArabicRootLayout({ children }: { children: React.ReactNode }) {
