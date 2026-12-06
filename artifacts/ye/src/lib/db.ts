@@ -1,12 +1,34 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { loadNationalIdCrypto, sealNationalIdArgs, unsealNationalIds } from '@/lib/national-id-vault';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+/**
+ * Every model query passes through the national-ID vault: children's national
+ * IDs are encrypted before they reach the database and decrypted in results
+ * (lib/national-id-vault.ts). The extension only rewrites values, never the
+ * shape of queries or results, so the client keeps the plain PrismaClient type.
+ * Raw SQL ($queryRaw / $executeRaw) is NOT covered — never read or write
+ * national_id columns with raw SQL outside lib/national-id-migrate.ts.
+ */
+function createClient(): PrismaClient {
+  const base = new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
+  return base.$extends({
+    name: 'national-id-vault',
+    query: {
+      $allModels: {
+        async $allOperations({ args, query }) {
+          await loadNationalIdCrypto();
+          return unsealNationalIds(await query(sealNationalIdArgs(args)));
+        },
+      },
+    },
+  }) as unknown as PrismaClient;
+}
+
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 

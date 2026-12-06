@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { parseNationalId } from '@/lib/learning';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   try {
     const student = await prisma.student.create({ data: { ...data, familyId, nationalId } });
     return NextResponse.json(
-      { id: student.id, firstName: student.firstName, birthYear: student.birthYear, nationalId: student.nationalId },
+      { id: student.id, firstName: student.firstName, birthYear: student.birthYear, nationalId: maskNationalId(student.nationalId) },
       { status: 201 },
     );
   } catch (e) {

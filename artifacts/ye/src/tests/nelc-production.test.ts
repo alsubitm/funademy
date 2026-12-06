@@ -58,6 +58,7 @@ import { JOURNEY_STEP_CONTRACTS, NELC_EXTENSION_IRIS } from '@/lib/xapiParity';
 import { POST as completePOST } from '@/app/(ar)/svc/learn/lessons/[id]/complete/route';
 import { POST as childrenPOST } from '@/app/(ar)/svc/learn/children/route';
 import { PATCH as childPATCH } from '@/app/(ar)/svc/learn/children/[id]/route';
+import { maskNationalId } from '@/lib/national-id-vault';
 import { GET as nelcGET, POST as nelcPOST } from '@/app/(ar)/svc/admin/nelc/route';
 
 const fetchMock = vi.fn();
@@ -375,7 +376,7 @@ describe('children routes — national ID', () => {
       jsonReq('/svc/learn/children', 'POST', { name: 'New', pin: '1234', nationalId: NID_NEW }),
     );
     expect(res.status).toBe(201);
-    expect((await res.json()).nationalId).toBe(NID_NEW);
+    expect((await res.json()).nationalId).toBe(maskNationalId(NID_NEW));
 
     const res2 = await childrenPOST(
       jsonReq('/svc/learn/children', 'POST', { name: 'NoId', pin: '1234', nationalId: '  ' }),
@@ -398,7 +399,7 @@ describe('children routes — national ID', () => {
       params(childCId),
     );
     expect(res.status).toBe(200);
-    expect((await res.json()).nationalId).toBe(NID_C);
+    expect((await res.json()).nationalId).toBe(maskNationalId(NID_C));
 
     const rows = await rowsForChild(childCId);
     expect(rows.map((r) => r.verb)).toEqual(['registered', 'progressed']);

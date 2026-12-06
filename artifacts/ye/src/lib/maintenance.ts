@@ -61,6 +61,15 @@ async function triggerTrialFollowups(): Promise<void> {
 
 /** Each job is independent: one failing never stops the others. */
 const JOBS: ReadonlyArray<{ name: string; run: () => Promise<unknown> }> = [
+  // Encrypts any national ID still stored as plain text (normally none after
+  // the first boot; catches up if that boot could not reach the database).
+  {
+    name: 'national-id-seal',
+    run: async () => {
+      const [{ prisma }, { sealAllLegacyNationalIds }] = await Promise.all([import('@/lib/db'), import('@/lib/national-id-migrate')]);
+      return sealAllLegacyNationalIds(prisma);
+    },
+  },
   {
     name: 'chat-retention',
     run: async () => (await import('@/lib/chat-retention')).purgeExpiredChat(),

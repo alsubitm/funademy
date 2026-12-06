@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isTransientDatabaseError, prisma, withDbRetry } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function GET() {
       id: s.id,
       firstName: s.firstName,
       birthYear: s.birthYear,
-      nationalId: s.nationalId,
+      nationalId: maskNationalId(s.nationalId),
     })),
   });
 }

@@ -1,5 +1,6 @@
 import type { LrnChild } from '@prisma/client';
 import { previousRiyadhDateKey, riyadhDateKey } from '@/lib/riyadh-time';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 export const XP_PER_LESSON = 50;
 
@@ -65,11 +66,11 @@ export function computeReward(
   return { streak, totalXp: child.xp + XP_PER_LESSON, newBadges };
 }
 
-/** Strip PIN before sending to client */
+/** Strip PIN and mask the national ID (1•••••••89) before sending to the client. */
 export function serializeChild(child: LrnChild) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { pin, ...rest } = child;
-  return rest;
+  return { ...rest, nationalId: maskNationalId(rest.nationalId) };
 }
 
 export interface GradeResult {

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { verifyAdminStepUp, stepUpError } from '@/lib/admin-step-up';
 import { requireAdmin } from '../guard';
 import { getAdminSession } from '@/lib/auth';
+import { maskNationalId } from '@/lib/national-id-vault';
 import {
   buildJourneyStatements,
   DEFAULT_COURSE_IRI,
@@ -100,14 +101,14 @@ export async function GET() {
       lastHttpStatus: obLastFailed?.lastHttpStatus ?? null,
       voided: obVoided,
       // Read-only review list of every voided row (reason + who + when).
-      voidedRows: obVoidedRows,
+      voidedRows: obVoidedRows.map((r) => ({ ...r, nationalId: maskNationalId(r.nationalId) })),
       // Queue head with its last delivery error — the row the admin decides
       // about. head.blocking=true when it has already failed at least once.
       head: obHead
         ? {
             statementId: obHead.statementId,
             verb: obHead.verb,
-            nationalId: obHead.nationalId,
+            nationalId: maskNationalId(obHead.nationalId),
             attempts: obHead.attempts,
             lastError: obHead.lastError,
             lastHttpStatus: obHead.lastHttpStatus,

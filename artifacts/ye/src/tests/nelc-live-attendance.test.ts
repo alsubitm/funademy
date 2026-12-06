@@ -48,6 +48,7 @@ import { NELC_EXTENSION_IRIS } from '@/lib/xapiParity';
 import { POST as attendancePOST } from '@/app/(ar)/svc/admin/attendance/route';
 import { POST as childrenPOST } from '@/app/(ar)/svc/account/children/route';
 import { PATCH as childPATCH } from '@/app/(ar)/svc/account/children/[id]/route';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
@@ -273,7 +274,7 @@ describe('account children routes — national ID', () => {
       jsonReq('/svc/account/children', 'POST', { firstName: 'New', birthYear: 2016, nationalId: NID_NEW }),
     );
     expect(ok.status).toBe(201);
-    expect((await ok.json()).nationalId).toBe(NID_NEW);
+    expect((await ok.json()).nationalId).toBe(maskNationalId(NID_NEW));
 
     const none = await childrenPOST(
       jsonReq('/svc/account/children', 'POST', { firstName: 'NoId', birthYear: 2016, nationalId: '  ' }),
@@ -300,7 +301,7 @@ describe('account children routes — national ID', () => {
       params(studentCId),
     );
     expect(res.status).toBe(200);
-    expect((await res.json()).nationalId).toBe(NID_C);
+    expect((await res.json()).nationalId).toBe(maskNationalId(NID_C));
 
     const rows = await rowsForStudent(studentCId);
     expect(rows.map((r) => r.verb)).toEqual(['registered', 'attended']);
