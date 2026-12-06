@@ -8,6 +8,7 @@ import { AttendanceEditor } from './AttendanceEditor';
 import { RunName } from '@/components/RunName';
 import { runLabel, runTitle, type RunLabelSource } from '@/lib/run-label';
 import { nextClass, relativeDay, startsIn } from './next-class';
+import { kitStatusLabel } from '@/lib/kit-labels';
 
 import type { NoteState } from './note-state';
 export type { NoteState } from './note-state';
@@ -121,7 +122,7 @@ export function NextClassCard({ data, lang, s, go, now = Date.now() }: {
       <div className="ip-next-name" data-testid="text-next-class-name"><RunName run={runSource(run)} lang={lang} /></div>
       <div className="ip-next-meta">
         {fmtDate(session.date, lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-        {' · '}{s.studentsShort}: {run.students.length}
+        {' · '}{s.studentsShort}: {run.students.filter((st) => st.status === 'active').length}
         {title ? ` · ${title}` : ''}
         {run.format === 'online' ? ` · ${s.online}` : run.location ? ` · ${run.location}` : ''}
       </div>
@@ -145,7 +146,7 @@ export function NextClassCard({ data, lang, s, go, now = Date.now() }: {
 export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: Lang; s: Strings; notes: Record<number, NoteState>; go: (t: string, runId?: number | null, sessionId?: number | null) => void }) {
   const flat = flatten(data.runs);
   const upcoming = flat.filter((f) => isUpcoming(f.session.date) && f.session.status !== 'cancelled');
-  const studentIds = new Set(data.runs.flatMap((r) => r.students.map((st) => st.id)));
+  const studentIds = new Set(data.runs.flatMap((r) => r.students.filter((st) => st.status === 'active').map((st) => st.id)));
   const withNote = upcoming.filter((f) => (notes[f.session.id]?.base ?? f.session.preparationNote).trim().length > 0).length;
   const stats = [
     [s.activeRuns, data.runs.filter((r) => r.active).length, 'active-runs'],
@@ -295,13 +296,15 @@ export function Roster({ data, lang, s, onAttendanceSaved, runCtx, onRun, sessio
               {r.students.length === 0 ? <Empty id={`students-${r.id}`} title={s.noStudents} /> : (
                 <div className="ip-table-wrap">
                   <table className="ip-table">
-                    <thead><tr><th>{s.name}</th><th>{s.born}</th><th>{s.enrolStatus}</th><th>{s.attendanceRecorded}</th></tr></thead>
+                    <thead><tr><th>{s.name}</th><th>{s.born}</th><th>{s.enrolStatus}</th><th>{s.paidUntil}</th><th>{s.kit}</th><th>{s.attendanceRecorded}</th></tr></thead>
                     <tbody>
                       {r.students.map((st) => (
-                        <tr key={st.id} data-testid={`row-student-${r.id}-${st.id}`}>
+                        <tr key={st.id} data-testid={`row-student-${r.id}-${st.id}`} data-status={st.status}>
                           <td style={{ fontWeight: 700 }}>{st.firstName}</td>
                           <td className="mono">{st.birthYear ?? '—'}</td>
-                          <td><span className="ip-pill mute">{statusLabel(s, st.status)}</span></td>
+                          <td><span className={`ip-pill ${st.status === 'paused' ? 'bad' : 'mute'}`} title={st.status === 'paused' ? s.pausedHint : undefined}>{statusLabel(s, st.status)}</span></td>
+                          <td className="mono" data-testid={`text-paid-until-${r.id}-${st.id}`}>{st.paidThrough ? fmtDate(st.paidThrough, lang) : '—'}</td>
+                          <td data-testid={`text-kit-${r.id}-${st.id}`}>{kitStatusLabel(st.kitStatus, lang)}</td>
                           <td>
                             {done.length === 0 ? <span style={{ color: 'var(--mute)', fontSize: 13 }}>{s.noAttendance}</span> : (
                               <div className="ip-dots">
