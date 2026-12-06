@@ -346,7 +346,8 @@ describe('admin enrollment actions', () => {
     expect((await res.json()).reactivated).toBe(true);
     const after = await prisma.enrollment.findUniqueOrThrow({ where: { id: ePaused.id } });
     expect(after.status).toBe('active');
-    expect(after.paidThrough!.getTime()).toBeGreaterThan(addOneMonth(new Date(Date.now() - 60_000)).getTime());
+    // The new month counts the 7 grace days (owner rule, 6 Dec 2026).
+    expect(after.paidThrough!.getTime()).toBeGreaterThan(addOneMonth(new Date(Date.now() - 7 * DAY - 60_000)).getTime());
     expect(await seats(run.id)).toBe(7);
 
     const eBusy = await enroll(family.students[1].id, run.id, new Date(Date.now() + 2 * DAY));

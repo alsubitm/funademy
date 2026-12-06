@@ -286,7 +286,7 @@ describe('renewal', () => {
     expect(payment!.items[0].periodEnd.getTime()).toBe(addOneMonth(prevPaidThrough).getTime());
   });
 
-  it('extends from NOW when paidThrough is in the past', async () => {
+  it('extends from NOW (counting the 7 grace days) when paidThrough is long past', async () => {
     // lapse the subscription
     const past = new Date(Date.now() - 30 * 24 * 3600 * 1000);
     await prisma.enrollment.update({ where: { id: enrollmentA1 }, data: { paidThrough: past } });
@@ -297,9 +297,11 @@ describe('renewal', () => {
     expect(res.status).toBe(200);
 
     const after = await prisma.enrollment.findUnique({ where: { id: enrollmentA1 } });
-    // new paidThrough ≈ addOneMonth(now), definitely later than addOneMonth(past)
+    // Owner rule (6 Dec 2026): the new month counts the 7 grace days, so
+    // paidThrough ≈ addOneMonth(now - 7 days), later than addOneMonth(past).
     expect(after!.paidThrough!.getTime()).toBeGreaterThan(addOneMonth(past).getTime());
-    expect(after!.paidThrough!.getTime()).toBeGreaterThanOrEqual(addOneMonth(new Date(before)).getTime() - 60_000);
+    expect(after!.paidThrough!.getTime()).toBeGreaterThanOrEqual(addOneMonth(new Date(before - 7 * 24 * 3600 * 1000)).getTime() - 60_000);
+    expect(after!.paidThrough!.getTime()).toBeLessThanOrEqual(addOneMonth(new Date(Date.now() - 7 * 24 * 3600 * 1000)).getTime() + 60_000);
   });
 
   it("refuses to renew another family's enrollment (404, unchanged)", async () => {
