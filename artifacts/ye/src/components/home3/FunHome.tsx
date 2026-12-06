@@ -226,7 +226,7 @@ export function FunHome({ lang }: { lang: Lang }) {
               <h2><span>{t('contactTitle1')}</span><br /><span>{t('contactTitle2')}</span><span aria-hidden="true">↗</span></h2>
               <p>{t('contactBody')}</p>
               <a className="contact-email" href={`mailto:${EMAIL}`} dir="ltr">{EMAIL}</a>
-              <div className="contact-links"><a href={`tel:+${WHATSAPP_NUMBER}`} dir="ltr">{PHONE_DISPLAY}</a><span>·</span><a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener">{t('whatsapp')}</a></div>
+              <div className="contact-links"><a href={`tel:+${WHATSAPP_NUMBER}`} dir="ltr">{PHONE_DISPLAY}</a><span>·</span><a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener" onClick={() => track('contact')}>{t('whatsapp')}</a></div>
             </div>
             <form className="enquiry-form" onSubmit={submit}>
               <h3>{t('formTitle')}</h3>
