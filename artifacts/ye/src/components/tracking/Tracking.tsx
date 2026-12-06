@@ -7,7 +7,7 @@ import { TRACKING, trackingEnabled } from '@/config/tracking';
 import {
   CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, trackPageView, type Consent,
 } from '@/lib/tracking';
-import { pixelScripts } from '@/lib/tracking-scripts';
+import { gtmScripts, pixelScripts, type PixelScript } from '@/lib/tracking-scripts';
 import './tracking.css';
 
 /** Staff areas are never measured. */
@@ -66,13 +66,25 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
     }
   }, [consent]);
 
+  // Tag Manager is loaded in denied mode up front; tell it when the choice changes.
+  useEffect(() => {
+    if (!TRACKING.gtmId || consent === 'unknown') return;
+    const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
+    const v = consent === 'granted' ? 'granted' : 'denied';
+    g?.('consent', 'update', { ad_storage: v, analytics_storage: v, ad_user_data: v, ad_personalization: v });
+  }, [consent]);
+
   const localPath = lang === 'en' && pathname.startsWith('/en') ? pathname.slice(3) || '/' : pathname;
   const isPrivate = PRIVATE_SEGMENTS.some((s) => localPath === s || localPath.startsWith(`${s}/`));
-  if (!trackingEnabled() || isPrivate || consent === 'unknown') return null;
+  if (isPrivate) return null;
+  const gtm = renderScripts(gtmScripts(TRACKING));
+  if (!(trackingEnabled() || TRACKING.gtmId) || consent === 'unknown') return gtm;
 
   const c = COPY[lang];
   if (consent === null) {
     return (
+      <>
+      {gtm}
       <div className="fa-consent" role="dialog" aria-label={c.label} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-testid="consent-banner">
         <p className="fa-consent__text">
           {c.text} <a href={lang === 'ar' ? '/privacy' : '/en/privacy'}>{c.privacy}</a>
@@ -82,15 +94,21 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
           <button type="button" className="fa-consent__yes" onClick={() => setConsent('granted')} data-testid="consent-yes">{c.yes}</button>
         </div>
       </div>
+      </>
     );
   }
-  if (consent !== 'granted') return null;
+  if (consent !== 'granted') return gtm;
   return (
     <>
-      {pixelScripts(TRACKING).map((s) =>
-        s.src ? <Script key={s.id} id={s.id} src={s.src} strategy="afterInteractive" /> : <Script key={s.id} id={s.id} strategy="afterInteractive">{s.code}</Script>,
-      )}
+      {gtm}
+      {renderScripts(pixelScripts(TRACKING))}
     </>
+  );
+}
+
+function renderScripts(list: PixelScript[]) {
+  return list.map((s) =>
+    s.src ? <Script key={s.id} id={s.id} src={s.src} strategy="afterInteractive" /> : <Script key={s.id} id={s.id} strategy="afterInteractive">{s.code}</Script>,
   );
 }
 

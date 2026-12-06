@@ -42,7 +42,12 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         `ttq.load('${ids.tiktokPixelId}');ttq.page();}(window,document,'ttq');`,
     });
   }
-  const googleIds = [ids.ga4Id, ids.googleAdsId].filter(Boolean);
+  // When Google Tag Manager is installed, the owner's GA4 property is loaded
+  // INSIDE the GTM container (checked 6 Dec 2026: GTM-5NQDNCM2 carries
+  // G-7CX42JC7NH). Configuring it here too would count every page twice, so
+  // GA4 is then only used for conversion events (lib/tracking.ts), which reach
+  // it through GTM's Google tag. Google Ads conversion ids still load here.
+  const googleIds = [ids.gtmId ? '' : ids.ga4Id, ids.googleAdsId].filter(Boolean);
   if (googleIds.length > 0) {
     out.push({ id: 'fa-gtag-src', src: `https://www.googletagmanager.com/gtag/js?id=${googleIds[0]}` });
     out.push({
@@ -56,4 +61,27 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
     });
   }
   return out;
+}
+
+/**
+ * Google Tag Manager loads on every public page (so Google can detect it) in
+ * Consent Mode v2: everything starts "denied" (no cookies, cookieless pings
+ * only) unless this device already accepted the notice. Accepting later sends
+ * a consent update (see components/tracking/Tracking.tsx).
+ */
+export function gtmScripts(ids: TrackingIds): PixelScript[] {
+  if (!ids.gtmId) return [];
+  return [
+    {
+      id: 'fa-gtm',
+      code:
+        'window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=window.gtag||gtag;' +
+        "var faOk=false;try{faOk=localStorage.getItem('fa_consent')==='granted';}catch(e){}" +
+        "var faC=faOk?'granted':'denied';" +
+        "gtag('consent','default',{ad_storage:faC,analytics_storage:faC,ad_user_data:faC,ad_personalization:faC,wait_for_update:500});" +
+        "gtag('js',new Date());" +
+        "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
+    },
+    { id: 'fa-gtm-src', src: `https://www.googletagmanager.com/gtm.js?id=${ids.gtmId}` },
+  ];
 }

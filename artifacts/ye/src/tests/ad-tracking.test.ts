@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { TRACKING, sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
-import { pixelScripts } from '@/lib/tracking-scripts';
+import { gtmScripts, pixelScripts } from '@/lib/tracking-scripts';
 import {
   ATTR_KEY, CONSENT_KEY, captureAttribution, getAttribution, getConsent, metaClickCookie, parseAttribution, setConsent, track, trackPageView,
 } from '@/lib/tracking';
@@ -23,6 +23,7 @@ const IDS = sanitizeTrackingIds({
   tiktokPixelId: 'C1A2B3C4D5E6F7G8H9',
   ga4Id: 'G-ABC123XYZ',
   googleAdsId: 'AW-1234567890',
+  gtmId: 'GTM-5NQDNCM2',
   googleAdsLeadLabel: 'leadLabel_1',
   googleAdsPurchaseLabel: 'buyLabel-2',
 });
@@ -63,7 +64,7 @@ describe('tracking ids', () => {
   it('accepts only exact id formats, so nothing can be injected into the base codes', () => {
     expect(IDS).toMatchObject({ metaPixelId: '123456789012345', ga4Id: 'G-ABC123XYZ', googleAdsId: 'AW-1234567890' });
     const bad = sanitizeTrackingIds({
-      metaPixelId: "123');alert(1);//", snapPixelId: 'not-a-uuid', tiktokPixelId: 'c1<script>', ga4Id: 'UA-1234', googleAdsId: 'AW-12x', googleAdsLeadLabel: "a'b",
+      metaPixelId: "123');alert(1);//", snapPixelId: 'not-a-uuid', tiktokPixelId: 'c1<script>', ga4Id: 'UA-1234', googleAdsId: 'AW-12x', gtmId: "GTM-1');x", googleAdsLeadLabel: "a'b",
     });
     expect(Object.values(bad).every((v) => v === '')).toBe(true);
     expect(trackingEnabled(bad)).toBe(false);
@@ -77,10 +78,33 @@ describe('tracking ids', () => {
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
-    expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
+    // With Tag Manager installed, GA4 lives inside the GTM container: never configured twice.
+    expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=AW-1234567890');
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
-    expect(gtag).toContain("gtag('config','G-ABC123XYZ')");
+    expect(gtag).not.toContain("gtag('config','G-ABC123XYZ')");
     expect(gtag).toContain("gtag('config','AW-1234567890')");
+    // Without Tag Manager, GA4 is configured directly.
+    const direct = pixelScripts({ ...IDS, gtmId: '' });
+    expect(direct.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
+    expect(direct.find((s) => s.id === 'fa-gtag')?.code).toContain("gtag('config','G-ABC123XYZ')");
+  });
+
+  it('uses the owner\'s Google Analytics id (also inside his Tag Manager container)', () => {
+    expect(TRACKING.ga4Id).toBe('G-7CX42JC7NH');
+    expect(TRACKING.gtmId).toBe('GTM-5NQDNCM2');
+    expect(pixelScripts(TRACKING).some((s) => (s.code ?? '').includes("gtag('config','G-7CX42JC7NH')"))).toBe(false);
+  });
+
+  it('builds Tag Manager separately, starting in denied consent unless this device accepted', () => {
+    expect(gtmScripts(sanitizeTrackingIds({}))).toEqual([]);
+    const scripts = gtmScripts(IDS);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-gtm', 'fa-gtm-src']);
+    expect(scripts[1].src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-5NQDNCM2');
+    const code = scripts[0].code ?? '';
+    expect(code).toContain("localStorage.getItem('fa_consent')==='granted'");
+    expect(code).toContain("var faC=faOk?'granted':'denied'");
+    expect(code).toContain("gtag('consent','default',{ad_storage:faC");
+    expect(code).toContain("event:'gtm.js'");
   });
 });
 
@@ -178,7 +202,9 @@ describe('wiring', () => {
     expect(read('app/en/layout.tsx')).toContain('<Tracking lang="en" />');
     const comp = read('components/tracking/Tracking.tsx');
     expect(comp).toContain("const PRIVATE_SEGMENTS = ['/admin', '/instructor'];");
-    expect(comp).toContain("if (consent !== 'granted') return null;");
+    // Without acceptance only Tag Manager (denied consent mode) loads — never the ad pixels.
+    expect(comp).toContain("if (consent !== 'granted') return gtm;");
+    expect(comp).toContain('if (isPrivate) return null;');
   });
 
   it('conversions fire at the right moments', () => {
