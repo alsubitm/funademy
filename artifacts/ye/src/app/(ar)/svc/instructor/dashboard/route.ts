@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { isAdminRequest } from '@/lib/auth';
 import { currentInstructor } from '@/lib/instructor-auth';
+import { joinUrlFor } from '@/lib/portal-sessions';
+import { compareRuns } from '@/lib/run-label';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {
@@ -15,12 +17,13 @@ export async function GET() {
       select: {
         id: true, titleAr: true, titleEn: true, location: true, capacity: true,
         active: true, startDate: true, endDate: true,
+        weekday: true, time: true, format: true, meetingUrl: true,
         program: { select: { nameEn: true } },
         enrollments: { where: { status: 'active' }, select: {
           status: true, student: { select: { id: true, firstName: true, birthYear: true } },
         } },
         sessions: { orderBy: { date: 'asc' }, select: {
-          id: true, date: true, status: true, note: true,
+          id: true, date: true, status: true, note: true, meetingUrl: true,
           attendance: { select: { studentId: true, status: true } },
           instructorNotes: {
             where: { instructorId: instructor?.id ?? -1 }, select: { text: true, updatedAt: true },
@@ -31,13 +34,18 @@ export async function GET() {
     return NextResponse.json({
       viewer: instructor ? { id: instructor.id, name: instructor.name, email: instructor.email, role: 'instructor' } :
         { id: null, name: 'Administrator', email: null, role: 'admin' },
-      runs: runs.map(run => ({
+      // Same order everywhere: active groups first, then weekday and time.
+      runs: [...runs].sort(compareRuns).map(run => ({
         id: run.id, title: run.titleAr || run.titleEn || run.program.nameEn,
         program: run.program.nameEn, location: run.location, capacity: run.capacity,
         active: run.active, startDate: run.startDate, endDate: run.endDate,
+        titleAr: run.titleAr, titleEn: run.titleEn, weekday: run.weekday, time: run.time, format: run.format,
+        // The group's Google Meet link (online groups only); sessions may override it.
+        meetingUrl: run.format === 'online' ? run.meetingUrl : null,
         students: run.enrollments.map(enrollment => ({ ...enrollment.student, status: enrollment.status })),
         sessions: run.sessions.map(session => ({
           id: session.id, date: session.date, status: session.status, note: session.note,
+          joinUrl: joinUrlFor({ meetingUrl: session.meetingUrl, courseRun: run }),
           attendance: session.attendance.filter(a => run.enrollments.some(e => e.student.id === a.studentId)),
           preparationNote: session.instructorNotes[0]?.text || '',
           preparationNoteVersion: session.instructorNotes[0]?.updatedAt ?? null,

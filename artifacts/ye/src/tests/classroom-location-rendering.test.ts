@@ -25,10 +25,10 @@ vi.mock('@/lib/db', () => ({
   isTransientDatabaseError: () => false,
   prisma: Object.fromEntries([
     'student', 'enrollment', 'attendance', 'studentSkill', 'makeupRequest',
-    'studentBadge', 'skill', 'family', 'appointment', 'payment', 'kitShipment',
+    'studentBadge', 'skill', 'family', 'appointment', 'payment', 'kitShipment', 'booking',
   ].map((name) => [name, { findMany: vi.fn(), findUnique: vi.fn() }])),
 }));
-vi.mock('@/lib/portal-sessions', () => ({ portalSessions: vi.fn(), joinUrlFor: () => null }));
+vi.mock('@/lib/portal-sessions', () => ({ portalSessions: vi.fn(), joinUrlFor: vi.fn(() => null) }));
 vi.mock('@/lib/appointments', () => ({ formatRiyadh: () => '10:00' }));
 vi.mock('@/lib/payments', () => ({
   moyasarLive: () => false, tamaraLive: () => false,
@@ -40,7 +40,7 @@ import { BookingFlow } from '@/components/book/BookingFlow';
 import { EnrollFlow } from '@/components/enroll/EnrollFlow';
 import { PortalView } from '@/components/portal/PortalView';
 import { prisma } from '@/lib/db';
-import { portalSessions } from '@/lib/portal-sessions';
+import { joinUrlFor, portalSessions } from '@/lib/portal-sessions';
 
 type Lang = 'ar' | 'en';
 const venue = 'Example Centre & Hall #2';
@@ -97,6 +97,7 @@ afterEach(() => {
   state.values = [];
   state.index = 0;
   vi.clearAllMocks();
+  vi.mocked(joinUrlFor).mockReturnValue(null);
 });
 
 describe.each(['ar', 'en'] as const)('classroom location rendering (%s)', (lang) => {
@@ -144,7 +145,8 @@ describe.each(['ar', 'en'] as const)('classroom location rendering (%s)', (lang)
     });
   }
 
-  it.each([null, venue])('renders locations in all portal surfaces (%s)', async (location) => {
+  /** Portal with one enrollment, a regular + approved make-up class and one trial. */
+  async function renderPortal(courseRun: ReturnType<typeof run>, trial: { bookingId?: number; meetUrl?: string | null; slot?: { format: string; location: string | null } } = {}) {
     for (const model of Object.values(prisma)) {
       if (model && typeof model === 'object' && 'findMany' in model && vi.isMockFunction(model.findMany)) {
         model.findMany.mockResolvedValue([]);
@@ -152,8 +154,7 @@ describe.each(['ar', 'en'] as const)('classroom location rendering (%s)', (lang)
     }
     vi.mocked(prisma.student.findMany).mockResolvedValue([student] as never);
     vi.mocked(prisma.family.findUnique).mockResolvedValue({ id: 1, phone: 'test-only' } as never);
-    const courseRun = run(location);
-    const session = { id: 1, date: new Date('2099-01-01'), status: 'scheduled', courseRun };
+    const session = { id: 1, date: new Date('2099-01-01'), status: 'scheduled', meetingUrl: null, courseRun };
     const makeupSession = { ...session, id: 2, date: new Date('2099-01-02') };
     vi.mocked(prisma.enrollment.findMany).mockResolvedValue([{
       id: 1, status: 'active', monthlyPriceSar: 100, discountPct: 0,
@@ -163,16 +164,49 @@ describe.each(['ar', 'en'] as const)('classroom location rendering (%s)', (lang)
       id: 1, sessionId: 1, status: 'approved', session, makeupSession,
     }] as never);
     vi.mocked(prisma.appointment.findMany).mockResolvedValue([{
-      id: 1, kind: 'trial', startsAt: new Date('2099-01-03'), meetUrl: null,
+      id: 1, kind: 'trial', startsAt: new Date('2099-01-03'), meetUrl: trial.meetUrl ?? null, bookingId: trial.bookingId ?? null,
     }] as never);
+    if (trial.bookingId && trial.slot) {
+      vi.mocked(prisma.booking.findMany).mockResolvedValue([{ id: trial.bookingId, slot: trial.slot }] as never);
+    }
     vi.mocked(portalSessions).mockResolvedValue({ upcoming: [session], recorded: [] } as never);
-    const html = renderToStaticMarkup(await resolveServerChildren(await PortalView({ lang, familyId: 1 })));
+    return renderToStaticMarkup(await resolveServerChildren(await PortalView({ lang, familyId: 1 })));
+  }
+
+  it.each([null, venue])('renders in-person locations in all portal surfaces (%s)', async (location) => {
+    const html = await renderPortal(run(location), { bookingId: 7, slot: { format: 'in_person', location } });
     // Hero + enrollment + regular upcoming + makeup upcoming + makeup details,
-    // plus the trial appointment's explicit city-only map.
-    checkLocation(html, lang, location, location === null ? 6 : 5);
-    if (location !== null) checkLocation(html, lang, null);
+    // plus the in-person trial booked on an in-person slot.
+    checkLocation(html, lang, location, 6);
     for (const marker of ['ptl-next', 'ptl-enr', 'id="upcoming"', 'ptl-mk-row']) {
       expect(html).toContain(marker);
     }
+  });
+
+  it('says «online via Google Meet» for online classes, make-ups and trials — never Riyadh in person', async () => {
+    vi.mocked(joinUrlFor).mockReturnValue(null);
+    const html = await renderPortal({ ...run(null), format: 'online' });
+    const online = { ar: 'أونلاين عبر Google Meet', en: 'Online via Google Meet' }[lang];
+    // Hero + enrollment + regular upcoming + makeup upcoming + makeup details + trial (no booking: online).
+    expect(html.split(online).length - 1).toBe(6);
+    expect(html).not.toMatch(/google\.com\/maps|حضوري|in person/i);
+    expect(html).not.toContain(cityLabel[lang]);
+    // No Meet link yet: a friendly line instead of a missing button.
+    expect(html).toContain('data-testid="text-portal-link-soon"');
+    expect(html).toContain({ ar: 'رابط الحصة يظهر هنا قبل موعد الحصة', en: 'The class link will appear here before the class' }[lang]);
+    expect(html).not.toContain('data-testid="link-portal-join"');
+    // Programme names stay in English (e² names), isolated for RTL.
+    expect(html).toContain('<bdi>Test program</bdi>');
+    expect(html).not.toContain(program.nameAr);
+  });
+
+  it('shows one big Join button on the next-class card once a Meet link exists', async () => {
+    vi.mocked(joinUrlFor).mockReturnValue('https://meet.google.com/abc-defg-hij');
+    const html = await renderPortal({ ...run(null), format: 'online' });
+    const joins = [...html.matchAll(/<a\b[^>]*data-testid="link-portal-join"[^>]*>([\s\S]*?)<\/a>/g)];
+    expect(joins).toHaveLength(1);
+    expect(joins[0][0]).toContain('href="https://meet.google.com/abc-defg-hij"');
+    expect(joins[0][1]).toBe({ ar: 'انضم للحصة', en: 'Join class' }[lang]);
+    expect(html).not.toContain('data-testid="text-portal-link-soon"');
   });
 });

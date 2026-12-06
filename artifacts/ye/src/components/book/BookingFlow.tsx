@@ -7,6 +7,7 @@ import { waLink, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
 import { AccountFlow } from '@/components/account/AccountFlow';
 import { classroomLocation, isCityOnlyLocation } from '@/lib/classroom-location';
+import { ONLINE_PLACE } from '@/lib/class-place';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import '@/app/(ar)/account/page.css';
 
@@ -115,7 +116,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
   // Derived
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
   const selectedProgram = programs.find((p) => p.id === programId);
-  const programName = selectedProgram ? (lang === 'ar' ? selectedProgram.nameAr : selectedProgram.nameEn) : '';
+  // English e² programme names on Arabic pages too (owner decision, 6 Dec 2026).
+  const programName = selectedProgram ? selectedProgram.nameEn : '';
   const programSlots = slots.filter((s) => s.programId === programId);
   const formats = FORMATS.filter((f) => programSlots.some((s) => s.format === f && isBookable(s)));
   const formatSlots = programSlots
@@ -256,7 +258,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     const child = details.childFirstName.trim();
     return (
       <dl className="bk-sum">
-        <div><dt>{d.sumProgram}</dt><dd>{programName}</dd></div>
+        <div><dt>{d.sumProgram}</dt><dd><bdi>{programName}</bdi></dd></div>
         {child && <div><dt>{d.sumChild}</dt><dd>{child}</dd></div>}
         <div><dt>{d.sumWhen}</dt><dd>{done?.when ?? slotWhen(selectedSlot)}</dd></div>
         <div><dt>{d.sumFormat}</dt><dd>{online ? `💻 ${d.onlineTitle}` : `🏫 ${d.inPersonTitle}`}</dd></div>
@@ -359,7 +361,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                   >
                     <div className="check">✓</div>
                     {p.kitCode && <div className="p-code">{p.kitCode}</div>}
-                    <h4>{lang === 'ar' ? p.nameAr : p.nameEn}</h4>
+                    <h4><bdi>{p.nameEn}</bdi></h4>
                     <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
                   </button>
                 );
@@ -428,7 +430,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                     <div className="slot-time">{slotWhen(s)}</div>
                     <div className="slot-meta">
                       <span className={`slot-fmt ${s.format === 'online' ? 'online' : 'in-person'}`}>{fmtLabel}</span>
-                      <span>{s.format === 'online' ? 'Google Meet' : `📍 ${classroomLocation(s.location, lang)}`}</span>
+                      <span>{s.format === 'online' ? ONLINE_PLACE[lang] : `📍 ${classroomLocation(s.location, lang)}`}</span>
                     </div>
                   </div>
                   <div className="slot-action">

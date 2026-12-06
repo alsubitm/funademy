@@ -1,8 +1,21 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { RunName } from '@/components/RunName';
+import { programName, runWhen } from '@/lib/run-label';
 
-const fmtDate = (d: string | Date) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtDate = (d: string | Date) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Riyadh' });
+
+/**
+ * Make-up picker option. Date, day and time come first so a narrow phone
+ * select still shows which class it is; the programme is the same for every
+ * option (make-ups stay within the programme), so it goes last.
+ */
+export function makeupSessionLabel(s: { date: string | Date; courseRun?: { weekday: number; time: string; titleAr?: string | null; program?: { nameEn: string } | null } | null }) {
+  const run = s.courseRun;
+  if (!run) return fmtDate(s.date);
+  return [`${fmtDate(s.date)} ${runWhen(run, 'ar')}`, programName(run.program), run.titleAr].filter(Boolean).join(' · ');
+}
 
 const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   pending: { label: 'قيد المراجعة', cls: 'bg-[rgba(255,202,23,0.2)] text-[#8a6d00]' },
@@ -69,19 +82,14 @@ export function MakeupTab() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <div className="w-8 h-8 border-4 border-[#DFE5F2] border-t-[#1C54CB] rounded-full animate-spin"></div>
-      <div className="text-[#5F6B92] font-bold font-mono tracking-widest text-sm uppercase">LOADING...</div>
+      <div className="text-[#5F6B92] font-bold text-sm">جارٍ التحميل…</div>
     </div>
   );
 
   const pending = requests.filter((r) => r.status === 'pending');
   const decided = requests.filter((r) => r.status !== 'pending');
 
-  const fmtSession = (s: any) => {
-    const run = s.courseRun || {};
-    const prog = run.program?.nameAr ? `${run.program.nameAr} · ` : '';
-    const title = run.titleAr ? `${run.titleAr} · ` : '';
-    return `${prog}${title}${fmtDate(s.date)} — ${run.time ?? ''}${run.location ? ` · ${run.location}` : ''}`;
-  };
+  const fmtSession = (s: any) => makeupSessionLabel(s);
 
   const Card = ({ r }: { r: any }) => (
     <div className="bg-white p-5 rounded-2xl border border-[#DFE5F2] space-y-3">
@@ -91,7 +99,7 @@ export function MakeupTab() {
             {r.student.firstName} <span className="text-xs text-[#5F6B92] font-body">— {r.student.family.parentName}</span>
           </div>
           <div className="text-sm text-[#5F6B92] mt-0.5">
-            {r.session.courseRun.program?.nameAr} · جلسة <span className="font-mono" dir="ltr">{fmtDate(r.session.date)}</span>
+            <RunName run={r.session.courseRun} lang="ar" /> · جلسة <span className="font-mono" dir="ltr">{fmtDate(r.session.date)}</span>
           </div>
           <div className="font-mono text-xs text-[#5F6B92] mt-0.5" dir="ltr">{r.student.family.phone}</div>
           {r.note && <div className="text-sm text-[#101A38] mt-2 bg-[#F7FAFF] rounded-xl px-3 py-2">💬 {r.note}</div>}
@@ -99,9 +107,9 @@ export function MakeupTab() {
           {r.makeupSession && (
             <div className="text-sm text-[#0e7a94] mt-2 bg-[rgba(34,218,255,0.08)] rounded-xl px-3 py-2">
               🔁 جلسة التعويض: <span className="font-mono" dir="ltr">{fmtDate(r.makeupSession.date)}</span>
-              {r.makeupSession.courseRun?.time ? <span className="font-mono" dir="ltr"> {r.makeupSession.courseRun.time}</span> : null}
+              {r.makeupSession.courseRun ? <> — <RunName run={{ ...r.makeupSession.courseRun, program: r.session.courseRun.program }} lang="ar" /></> : null}
               {r.makeupSession.courseRun?.titleAr ? ` · ${r.makeupSession.courseRun.titleAr}` : ''}
-              {r.makeupSession.courseRun?.location ? ` · ${r.makeupSession.courseRun.location}` : ''}
+              {r.makeupSession.courseRun?.format === 'online' ? ' · أونلاين' : r.makeupSession.courseRun?.location ? ` · ${r.makeupSession.courseRun.location}` : ''}
             </div>
           )}
         </div>
@@ -119,7 +127,8 @@ export function MakeupTab() {
               <select
                 value={chosenSession[r.id] ?? ''}
                 onChange={(e) => setChosenSession((prev) => ({ ...prev, [r.id]: e.target.value }))}
-                className="input-hq"
+                className="input-hq text-sm w-full"
+                data-testid={`select-makeup-session-${r.id}`}
               >
                 {(candidates[r.id] as any[]).map((s) => (
                   <option key={s.id} value={s.id}>{fmtSession(s)}</option>

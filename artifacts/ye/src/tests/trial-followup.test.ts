@@ -43,6 +43,8 @@ import { POST as cartPOST } from '@/app/(ar)/svc/enroll/cart/route';
 import { POST as checkoutPOST } from '@/app/(ar)/svc/enroll/checkout/route';
 import { processDueTrialCommunications } from '@/lib/trial-communications';
 import { finalizePayment } from '@/lib/pay-core';
+import { sendCalendarNotice } from '@/lib/google-calendar';
+import { formatTrialWhen } from '@/lib/trial-when';
 
 const RUN = `trial-followup-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 let programId: number;
@@ -162,6 +164,14 @@ describe('trial follow-up pipeline', () => {
         where: { bookingId_kind: { bookingId, kind: 'reminder' } },
       })).status,
     ).toBe('sent');
+    // The reminder shows the class time in Riyadh, in Arabic — not a raw UTC timestamp.
+    const reminder = vi.mocked(sendCalendarNotice).mock.calls
+      .map(([notice]) => notice as { summary: string; description: string })
+      .find((notice) => notice.summary.includes(CHILD_NAME));
+    expect(reminder).toBeDefined();
+    expect(reminder!.description).toContain(`${formatTrialWhen(booking.trialStartsAt!, 'ar')} (بتوقيت الرياض)`);
+    expect(reminder!.description).not.toContain(booking.trialStartsAt!.toISOString());
+    expect(reminder!.description).toContain('https://meet.google.com/trial-followup');
   });
 
   it('shows the next action and lets admin own + mark attendance', async () => {

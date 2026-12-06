@@ -6,6 +6,7 @@ import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
 import { arabicDigits, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
+import { ONLINE_PLACE } from '@/lib/class-place';
 
 type Lang = 'ar' | 'en';
 type Student = { id: number; firstName: string; birthYear: number };
@@ -219,8 +220,8 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
           const next = `${lang === 'ar' ? '' : '/en'}/enroll?program=${encodeURIComponent(r.program.slug)}&run=${r.id}`;
           return <article key={r.id} className="enr-run" style={{ marginBlock: 16, flexWrap: 'wrap' }}>
             <div className="r-main">
-              <h3>{r.program.nameEn}</h3>
-              <p>{r.format === 'online' ? (lang === 'ar' ? 'عبر الإنترنت' : 'Online') : (lang === 'ar' ? 'حضوري' : 'In person')} · {weekdays[r.weekday]} {r.time} ({lang === 'ar' ? 'بتوقيت الرياض' : 'Riyadh time'})</p>
+              <h3><bdi>{r.program.nameEn}</bdi></h3>
+              <p>{r.format === 'online' ? ONLINE_PLACE[lang] : (lang === 'ar' ? 'حضوري' : 'In person')} · {weekdays[r.weekday]} {r.time} ({lang === 'ar' ? 'بتوقيت الرياض' : 'Riyadh time'})</p>
               <p>{new Date(r.startDate).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { timeZone: 'Asia/Riyadh' })} – {new Date(r.endDate).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { timeZone: 'Asia/Riyadh' })}</p>
               {r.format === 'in_person' && <ClassroomLocation location={r.location} lang={lang} />}
               <p>{fmt(lang, r.monthlyPriceSar)} {d.perMonth}</p>
@@ -257,10 +258,10 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
             <div className="c-info">
               <div className="c-kid">{it.studentName}</div>
               <div className="c-prog">
-                {lang === 'ar' ? it.programNameAr : it.programNameEn}
+                <bdi>{it.programNameEn}</bdi>
                 {it.weekday != null ? ` — ${weekdays[it.weekday]} ${it.time ?? ''}` : ''}
                 <div>{runs.find(r => r.id === it.courseRunId)?.format === 'online'
-                  ? (lang === 'ar' ? 'عبر الإنترنت' : 'Online')
+                  ? ONLINE_PLACE[lang]
                   : runs.some(r => r.id === it.courseRunId) && <ClassroomLocation location={runs.find((r) => r.id === it.courseRunId)?.location} lang={lang} />}</div>
               </div>
             </div>
@@ -321,10 +322,10 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                   <div key={r.id} className="enr-run">
                     <div className="r-dot" style={{ background: r.program.color }} />
                     <div className="r-main">
-                      <div className="r-name">{r.program.nameEn}</div>
+                      <div className="r-name"><bdi>{r.program.nameEn}</bdi></div>
                       <div className="r-meta">
                         {(lang === 'ar' ? r.titleAr : r.titleEn) ?? ''} · {weekdays[r.weekday]} {r.time}
-                        {' · '}{r.format === 'online' ? (lang === 'ar' ? 'عبر الإنترنت' : 'Online') : <ClassroomLocation location={r.location} lang={lang} />}
+                        {' · '}{r.format === 'online' ? ONLINE_PLACE[lang] : <ClassroomLocation location={r.location} lang={lang} />}
                       </div>
                       <div className={`r-seats ${r.seatsLeft <= 3 ? 'low' : ''}`}>
                         {full ? d.full : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
@@ -364,7 +365,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                 <div className="c-info">
                   <div className="c-kid">{it.studentName}</div>
                   <div className="c-prog">
-                    {lang === 'ar' ? it.programNameAr : it.programNameEn} — {weekdays[it.weekday]} {it.time}
+                    <bdi>{it.programNameEn}</bdi> — {weekdays[it.weekday]} {it.time}
                   </div>
                 </div>
                 <div className="c-price">

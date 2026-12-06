@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { isAdminRequest } from '@/lib/auth';
 import { hashInstructorPassword, safeInstructorMutation } from '@/lib/instructor-auth';
+import { compareRuns, runLabel } from '@/lib/run-label';
 
 const error = (value: string, status: number) => NextResponse.json({ error: value }, { status });
 export const dynamic = 'force-dynamic';
@@ -14,12 +15,18 @@ export async function GET() {
         assignments: { select: { courseRunId: true } },
       } }),
       prisma.courseRun.findMany({ orderBy: { startDate: 'desc' }, select: {
-        id: true, titleAr: true, titleEn: true, program: { select: { nameEn: true } },
+        id: true, titleAr: true, titleEn: true, weekday: true, time: true, format: true,
+        active: true, startDate: true, program: { select: { nameEn: true } },
       } }),
     ]);
     return NextResponse.json({
       instructors: instructors.map(({ assignments, ...record }) => ({ ...record, courseRunIds: assignments.map(a => a.courseRunId) })),
-      runs: runs.map(r => ({ id: r.id, title: r.titleAr || r.titleEn || r.program.nameEn, program: r.program.nameEn })),
+      // Groups share titles («دفعة يناير ٢٠٢٧»), so each one is named by programme + day + time.
+      runs: [...runs].sort(compareRuns).map(r => ({
+        id: r.id, title: r.titleAr || r.titleEn || r.program.nameEn, program: r.program.nameEn,
+        label: runLabel(r, 'ar'), titleAr: r.titleAr, weekday: r.weekday, time: r.time,
+        format: r.format, active: r.active, startDate: r.startDate,
+      })),
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch { return error('service_unavailable', 503); }
 }

@@ -194,7 +194,7 @@ export function ProgressTab() {
       {student && (
         <>
           <div className="bg-white rounded-[24px] border border-[#DFE5F2] overflow-hidden">
-            <div className="p-5 border-b border-[#DFE5F2] font-display font-bold text-[#101A38]">مهارات {student.firstName} — {selectedRun?.program?.nameAr}</div>
+            <div className="p-5 border-b border-[#DFE5F2] font-display font-bold text-[#101A38]">مهارات {student.firstName} — <bdi>{selectedRun?.program?.nameEn ?? selectedRun?.program?.nameAr}</bdi></div>
             <div className="p-4 space-y-3">
               {skills.map((sk) => (
                 <div key={sk.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-2xl border border-[#DFE5F2]">
