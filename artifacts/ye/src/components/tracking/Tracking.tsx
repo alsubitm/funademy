@@ -7,7 +7,7 @@ import { TRACKING, trackingEnabled } from '@/config/tracking';
 import {
   CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, trackPageView, type Consent,
 } from '@/lib/tracking';
-import { gtmScripts, pixelScripts, type PixelScript } from '@/lib/tracking-scripts';
+import { googleTagScripts, pixelScripts, type PixelScript } from '@/lib/tracking-scripts';
 import './tracking.css';
 
 /** Staff areas are never measured. */
@@ -66,9 +66,10 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
     }
   }, [consent]);
 
-  // Tag Manager is loaded in denied mode up front; tell it when the choice changes.
+  // The Google tag (GA4, or a GTM container if configured) loads in denied mode
+  // up front; tell it when the choice changes.
   useEffect(() => {
-    if (!TRACKING.gtmId || consent === 'unknown') return;
+    if (!(TRACKING.gtmId || TRACKING.ga4Id) || consent === 'unknown') return;
     const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
     const v = consent === 'granted' ? 'granted' : 'denied';
     g?.('consent', 'update', { ad_storage: v, analytics_storage: v, ad_user_data: v, ad_personalization: v });
@@ -77,7 +78,7 @@ export function Tracking({ lang }: { lang: 'ar' | 'en' }) {
   const localPath = lang === 'en' && pathname.startsWith('/en') ? pathname.slice(3) || '/' : pathname;
   const isPrivate = PRIVATE_SEGMENTS.some((s) => localPath === s || localPath.startsWith(`${s}/`));
   if (isPrivate) return null;
-  const gtm = renderScripts(gtmScripts(TRACKING));
+  const gtm = renderScripts(googleTagScripts(TRACKING));
   if (!(trackingEnabled() || TRACKING.gtmId) || consent === 'unknown') return gtm;
 
   const c = COPY[lang];
