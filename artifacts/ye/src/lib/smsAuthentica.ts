@@ -100,6 +100,38 @@ export async function sendOtpCapAlertViaAuthentica(
   return sendNumericPayload(phone, OTP_CAP_ALERT_CODE, templateId);
 }
 
+/**
+ * Renewal reminder SMS (7 days before, 3 days before and on the due day).
+ *
+ * Authentica only carries a NUMERIC payload, so the Arabic wording lives in
+ * dashboard templates and the payload is the amount due in SAR. Reminders
+ * are OFF unless both the API key and AUTHENTICA_RENEWAL_TEMPLATE_ID are set:
+ * the default login-code template would make the amount read as a code.
+ *
+ *   AUTHENTICA_RENEWAL_TEMPLATE_ID      (7 and 3 days before), suggested text:
+ *     «فناديمي: يقترب موعد تجديد اشتراك طفلكم الشهري. المبلغ {otp} ريال. للدفع: funademy.io/portal»
+ *   AUTHENTICA_RENEWAL_DUE_TEMPLATE_ID  (due day; optional, falls back to the above):
+ *     «فناديمي: اليوم موعد تجديد اشتراك طفلكم. المبلغ {otp} ريال. جدّدوا خلال ٧ أيام حتى لا تتوقف الحصص: funademy.io/portal»
+ */
+const numericTemplate = (raw: string | undefined) => (raw && /^\d+$/.test(raw) ? Number(raw) : undefined);
+
+export function renewalSmsConfigured(): boolean {
+  return authenticaConfigured() && numericTemplate(process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID) !== undefined;
+}
+
+export async function sendRenewalReminderViaAuthentica(
+  phone: string,
+  amountSar: number,
+  stage: 'd7' | 'd3' | 'd0',
+): Promise<AuthenticaSendResult> {
+  const upcoming = numericTemplate(process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID);
+  if (upcoming === undefined) return { ok: false };
+  const templateId = stage === 'd0'
+    ? numericTemplate(process.env.AUTHENTICA_RENEWAL_DUE_TEMPLATE_ID) ?? upcoming
+    : upcoming;
+  return sendNumericPayload(phone, String(Math.max(0, Math.round(amountSar))), templateId);
+}
+
 async function sendNumericPayload(
   phone: string,
   code: string,

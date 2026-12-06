@@ -69,7 +69,7 @@ export default function PrivacyPageEn() {
         Only after you agree, we use measurement tools from Meta (Instagram and Facebook), Snapchat, TikTok and Google to
         learn which of our ads brought families to us. They record page visits and events such as booking a free trial,
         completing an enrollment (with the amount paid) or tapping WhatsApp. We do not send them your name, phone number or
-        your child&apos;s details. If you choose &ldquo;No thanks&rdquo;, none of them load. We keep only the details of the ad
+        your child&apos;s details. If you choose &ldquo;No thanks&rdquo;, the Meta, Snapchat and TikTok tools never load, and Google&apos;s tag (Google Tag Manager) runs only in its privacy mode: no cookies and no ad data, just anonymous signals. We keep only the details of the ad
         campaign you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
       </p>
       <CookieChoiceButton lang="en" />

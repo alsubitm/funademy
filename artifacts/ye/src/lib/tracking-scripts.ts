@@ -42,7 +42,12 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         `ttq.load('${ids.tiktokPixelId}');ttq.page();}(window,document,'ttq');`,
     });
   }
-  const googleIds = [ids.ga4Id, ids.googleAdsId].filter(Boolean);
+  // When Google Tag Manager is installed, the owner's GA4 property is loaded
+  // INSIDE the GTM container (checked 6 Dec 2026: GTM-5NQDNCM2 carries
+  // G-7CX42JC7NH). Configuring it here too would count every page twice, so
+  // GA4 is then only used for conversion events (lib/tracking.ts), which reach
+  // it through GTM's Google tag. Google Ads conversion ids still load here.
+  const googleIds = [ids.gtmId ? '' : ids.ga4Id, ids.googleAdsId].filter(Boolean);
   if (googleIds.length > 0) {
     out.push({ id: 'fa-gtag-src', src: `https://www.googletagmanager.com/gtag/js?id=${googleIds[0]}` });
     out.push({

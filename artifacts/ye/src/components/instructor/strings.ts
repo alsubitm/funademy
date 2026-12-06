@@ -41,7 +41,8 @@ const ar = {
   contactAdmin: 'لتعديل الاسم أو البريد أو الإسنادات أو لاستعادة الوصول عند نسيان كلمة المرور تواصل مع إدارة FunAdemy. لا تُرسل كلمة المرور في رسائل.',
   refresh: 'تحديث البيانات', refreshing: 'جارٍ التحديث…', refreshed: 'تم التحديث', refreshFailed: 'تعذّر التحديث — المعروض آخر نسخة محمّلة', draftsKept: 'مسوداتك غير المحفوظة محفوظة على هذه الصفحة',
   openClass: 'الطلاب والحضور', classContext: 'الفصل المحدد', classMissing: 'الفصل المطلوب غير مُسند إليك أو لم يعد متاحاً — نعرض كل الدفعات.',
-  leaveWarn: 'لديك تغييرات غير محفوظة. هل تريد المغادرة؟', menu: 'القائمة', today: 'اليوم', status: { scheduled: 'مجدولة', completed: 'مكتملة', cancelled: 'ملغاة', present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'بعذر', active: 'نشط', enrolled: 'مسجّل', waitlisted: 'قائمة انتظار', withdrawn: 'منسحب' } as Record<string, string>,
+  leaveWarn: 'لديك تغييرات غير محفوظة. هل تريد المغادرة؟', menu: 'القائمة', today: 'اليوم', status: { scheduled: 'مجدولة', completed: 'مكتملة', cancelled: 'ملغاة', present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'بعذر', active: 'نشط', paused: 'موقوف — لم يُجدَّد', pending: 'قيد التأكيد', enrolled: 'مسجّل', waitlisted: 'قائمة انتظار', withdrawn: 'منسحب' } as Record<string, string>,
+  paidUntil: 'مدفوع حتى', kit: 'الطقم', pausedHint: 'الطفل الموقوف لا يرى رابط الحصة حتى يجدّد ولي الأمر الاشتراك.',
 };
 
 const en: typeof ar = {
@@ -85,7 +86,8 @@ const en: typeof ar = {
   contactAdmin: 'To change your name, email or assignments, or recover access if you forget your password, contact FunAdemy administration. Never send your password in messages.',
   refresh: 'Refresh data', refreshing: 'Refreshing…', refreshed: 'Updated', refreshFailed: 'Refresh failed — showing the last loaded data', draftsKept: 'Your unsaved drafts are kept on this page',
   openClass: 'Students & attendance', classContext: 'Selected class', classMissing: 'That class is not assigned to you or is no longer available — showing all runs.',
-  leaveWarn: 'You have unsaved changes. Leave anyway?', menu: 'Menu', today: 'Today', status: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', present: 'Present', absent: 'Absent', late: 'Late', excused: 'Excused', active: 'Active', enrolled: 'Enrolled', waitlisted: 'Waitlisted', withdrawn: 'Withdrawn' },
+  leaveWarn: 'You have unsaved changes. Leave anyway?', menu: 'Menu', today: 'Today', status: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', present: 'Present', absent: 'Absent', late: 'Late', excused: 'Excused', active: 'Active', paused: 'Paused — not renewed', pending: 'Pending', enrolled: 'Enrolled', waitlisted: 'Waitlisted', withdrawn: 'Withdrawn' },
+  paidUntil: 'Paid until', kit: 'Kit', pausedHint: 'A paused child has no class link until the parent renews.',
 };
 
 export const STR = { ar, en };

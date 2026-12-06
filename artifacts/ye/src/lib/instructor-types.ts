@@ -7,7 +7,13 @@ export interface InstructorDashboardData {
     weekday: number; time: string; format: 'online' | 'in_person';
     /** Group-level Google Meet link (online groups only). */
     meetingUrl: string | null;
-    students: { id: number; firstName: string; birthYear: number; status: string }[];
+    /** Active and paused children; paused ones have no class access until they renew. */
+    students: {
+      id: number; firstName: string; birthYear: number; status: string;
+      paidThrough: string | null;
+      /** Kit shipment status (to_ship / shipped / delivered / returned), null without a kit. */
+      kitStatus: string | null;
+    }[];
     sessions: {
       id: number; date: string; status: string; note: string | null;
       /** Link to join this class: session override, else the group link; null for in-person. */

@@ -78,10 +78,21 @@ describe('tracking ids', () => {
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
-    expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
+    // With Tag Manager installed, GA4 lives inside the GTM container: never configured twice.
+    expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=AW-1234567890');
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
-    expect(gtag).toContain("gtag('config','G-ABC123XYZ')");
+    expect(gtag).not.toContain("gtag('config','G-ABC123XYZ')");
     expect(gtag).toContain("gtag('config','AW-1234567890')");
+    // Without Tag Manager, GA4 is configured directly.
+    const direct = pixelScripts({ ...IDS, gtmId: '' });
+    expect(direct.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
+    expect(direct.find((s) => s.id === 'fa-gtag')?.code).toContain("gtag('config','G-ABC123XYZ')");
+  });
+
+  it('uses the owner\'s Google Analytics id (also inside his Tag Manager container)', () => {
+    expect(TRACKING.ga4Id).toBe('G-7CX42JC7NH');
+    expect(TRACKING.gtmId).toBe('GTM-5NQDNCM2');
+    expect(pixelScripts(TRACKING).some((s) => (s.code ?? '').includes("gtag('config','G-7CX42JC7NH')"))).toBe(false);
   });
 
   it('builds Tag Manager separately, starting in denied consent unless this device accepted', () => {

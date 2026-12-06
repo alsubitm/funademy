@@ -27,14 +27,15 @@ export async function attendanceSession(tx: Prisma.TransactionClient, sessionId:
 export async function attendanceRoster(tx: Prisma.TransactionClient, sessionId: number, courseRunId: number) {
   const select = { id: true, firstName: true, birthYear: true } as const;
   const enrolled = await tx.enrollment.findMany({
-    where: { courseRunId, status: { in: ['active', 'paused'] } }, select: { student: { select } },
+    where: { courseRunId, status: { in: ['active', 'paused'] } }, select: { status: true, student: { select } },
   });
   const makeups = await tx.makeupRequest.findMany({
     where: { makeupSessionId: sessionId, status: 'approved' }, select: { student: { select } },
   });
   const marks = await tx.attendance.findMany({ where: { sessionId } });
-  const students = new Map(enrolled.map(e => [e.student.id, { ...e.student, makeup: false }]));
-  for (const m of makeups) if (!students.has(m.student.id)) students.set(m.student.id, { ...m.student, makeup: true });
+  // `paused`: not renewed (no class link in the portal) — shown to the instructor.
+  const students = new Map(enrolled.map(e => [e.student.id, { ...e.student, makeup: false, paused: e.status === 'paused' }]));
+  for (const m of makeups) if (!students.has(m.student.id)) students.set(m.student.id, { ...m.student, makeup: true, paused: false });
   return [...students.values()].map(student => {
     const mark = marks.find(m => m.studentId === student.id);
     return { ...student, status: mark?.status ?? null, version: mark?.markedAt.toISOString() ?? null };
