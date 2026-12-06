@@ -7,6 +7,7 @@ import { requireAdmin } from '../guard';
 import { renewalPhase } from '@/lib/billing';
 import { seatsReleased } from '@/lib/enrollment-seat';
 import { kitsByEnrollment } from '@/lib/kit-status';
+import { isMaskedNationalId, maskNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +52,8 @@ export async function GET(req: NextRequest) {
         birthYear: e.student.birthYear,
         parentName: e.student.family.parentName,
         phone: e.student.family.phone,
-        nationalId: e.student.nationalId,
+        // Masked (1•••••••89): screens never receive the full number.
+        nationalId: maskNationalId(e.student.nationalId),
       },
     })),
     sessions,
@@ -72,6 +74,12 @@ export async function PATCH(req: NextRequest) {
   const studentId = Number(b?.studentId);
   if (!Number.isInteger(studentId) || studentId <= 0) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
+  }
+  // The edit box starts with the masked ID (1•••••••89); saving it untouched changes nothing.
+  if (isMaskedNationalId(b?.nationalId)) {
+    const current = await prisma.student.findUnique({ where: { id: studentId }, select: { id: true, nationalId: true } });
+    if (!current) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ student: { id: current.id, nationalId: maskNationalId(current.nationalId) } });
   }
   const parsed = parseNationalId(b?.nationalId);
   if (parsed === 'invalid') return NextResponse.json({ error: 'invalid_national_id' }, { status: 400 });
@@ -114,7 +122,7 @@ export async function PATCH(req: NextRequest) {
       });
       if (queued > 0) void flushOutboxServer();
     }
-    return NextResponse.json({ student: outcome.student });
+    return NextResponse.json({ student: { ...outcome.student, nationalId: maskNationalId(outcome.student.nationalId) } });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
       return NextResponse.json({ error: 'national_id_taken' }, { status: 409 });

@@ -1,9 +1,8 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/db';
+import { hashPassword, verifyPassword } from '@/lib/password-hash';
 
-const derive = promisify(scrypt);
 export const INSTRUCTOR_COOKIE = 'ye_instructor';
 const TTL = 8 * 60 * 60;
 export const instructorCookieOptions = {
@@ -16,15 +15,10 @@ const signature = (value: string) => {
   return createHmac('sha256', secret).update(`instructor:${value}`).digest('hex');
 };
 export async function hashInstructorPassword(password: string) {
-  const salt = randomBytes(16).toString('hex');
-  const hash = await derive(password, salt, 64) as Buffer;
-  return `scrypt:${salt}:${hash.toString('hex')}`;
+  return hashPassword(password);
 }
 export async function verifyInstructorPassword(password: string, stored: string) {
-  const [scheme, salt, hash] = stored.split(':');
-  if (scheme !== 'scrypt' || !/^[a-f0-9]{32}$/.test(salt ?? '') || !/^[a-f0-9]{128}$/.test(hash ?? '')) return false;
-  const actual = await derive(password, salt, 64) as Buffer;
-  return timingSafeEqual(actual, Buffer.from(hash, 'hex'));
+  return verifyPassword(password, stored);
 }
 export function instructorToken(id: number, version: number) {
   const payload = `${id}.${version}.${Date.now() + TTL * 1000}`;

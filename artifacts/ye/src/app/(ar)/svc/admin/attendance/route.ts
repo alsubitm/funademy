@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { AttendanceError, saveAttendance } from '@/lib/attendance';
 import { requireAdmin } from '../guard';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
       id: e.student.id,
       firstName: e.student.firstName,
       birthYear: e.student.birthYear,
-      nationalId: e.student.nationalId,
+      nationalId: maskNationalId(e.student.nationalId),
       makeup: false,
       status: byStudent.get(e.student.id) ?? null,
     })),
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
         id: m.student.id,
         firstName: m.student.firstName,
         birthYear: m.student.birthYear,
-        nationalId: m.student.nationalId,
+        nationalId: maskNationalId(m.student.nationalId),
         makeup: true,
         status: byStudent.get(m.student.id) ?? null,
       })),
