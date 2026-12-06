@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 export const revalidate = 300;
 import { prisma, withDbRetry } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
@@ -13,10 +14,11 @@ import { bookDict } from './dict';
 import './page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 import { SwitchGate } from '@/components/ContactBits';
 
 const _bookBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'حجز حصة تجريبية',
   description:
     'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — أونلاين مباشر من أي مدينة في السعودية.',
@@ -43,6 +45,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'ar');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('book', 'ar', baseMetadata());
+}
+
 
 export default async function BookPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const sp = await searchParams;

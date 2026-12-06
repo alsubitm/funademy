@@ -4,9 +4,10 @@ import { prisma } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 import { ProgramsListing } from '@/components/ProgramsListing';
 
-export function generateMetadata(): Metadata {
+function baseMetadata(): Metadata {
   const base = siteUrl();
   return buildPageMetadata({
     title: 'برامجنا المعتمدة',
@@ -29,6 +30,10 @@ export function generateMetadata(): Metadata {
       images: [{ url: `${base}/og-default.jpg`, width: 1200, height: 630, alt: 'FunAdemy Programs' }],
     },
   }, 'ar');
+}
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('programs', 'ar', baseMetadata());
 }
 
 export default async function ProgramsPage() {

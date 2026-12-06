@@ -23,7 +23,7 @@ import type { PublicReview } from '@/lib/owner-reviews';
  * FunAdemy V3 homepage — faithful React port of the attached
  * FunAdemy-V3-Arabic reference (DOM composition, copy, styles, interactions).
  */
-export function FunHome({ lang, texts = {}, reviews = [] }: { lang: Lang; texts?: Record<string, string>; reviews?: PublicReview[] }) {
+export function FunHome({ lang, texts = {}, reviews = [], images = {} }: { lang: Lang; texts?: Record<string, string>; reviews?: PublicReview[]; images?: Partial<Record<'home.hero' | 'home.school' | 'home.mini', string>> }) {
   const { whatsapp: WHATSAPP_NUMBER, phoneDisplay: PHONE_DISPLAY, email: EMAIL } = useContact();
   // Prices / discount / start date in the texts follow the owner panel.
   const offer = offerNumbers(useSiteSettings() as unknown as Record<string, unknown>);
@@ -153,12 +153,12 @@ export function FunHome({ lang, texts = {}, reviews = [] }: { lang: Lang; texts?
             <div className="code-bubble" aria-hidden="true">{'{ curiosity: ∞ }'}</div>
             <svg className="hero-gear" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50.00,5.00 54.41,5.22 57.02,14.69 60.45,15.55 67.22,8.43 71.21,10.31 70.00,20.07 72.84,22.17 81.82,18.18 84.79,21.45 79.93,30.00 81.75,33.03 91.57,32.78 93.06,36.94 85.31,42.98 85.83,46.47 95.00,50.00 94.78,54.41 85.31,57.02 84.45,60.45 91.57,67.22 89.69,71.21 79.93,70.00 77.83,72.84 81.82,81.82 78.55,84.79 70.00,79.93 66.97,81.75 67.22,91.57 63.06,93.06 57.02,85.31 53.53,85.83 50.00,95.00 45.59,94.78 42.98,85.31 39.55,84.45 32.78,91.57 28.79,89.69 30.00,79.93 27.16,77.83 18.18,81.82 15.21,78.55 20.07,70.00 18.25,66.97 8.43,67.22 6.94,63.06 14.69,57.02 14.17,53.53 5.00,50.00 5.22,45.59 14.69,42.98 15.55,39.55 8.43,32.78 10.31,28.79 20.07,30.00 22.17,27.16 18.18,18.18 21.45,15.21 30.00,20.07 33.03,18.25 32.78,8.43 36.94,6.94 42.98,14.69 46.47,14.17" /><circle cx="50" cy="50" r="17" fill="#faf7ed" /></svg>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <div className="mini-invention"><img src="/v3/mini-invention.webp" width={200} height={140} alt="" /><span>{t('miniInvention')}</span></div>
+            <div className="mini-invention"><img src={images['home.mini'] ?? '/v3/mini-invention.webp'} width={200} height={140} alt="" /><span>{t('miniInvention')}</span></div>
             <svg className="hero-squiggle" viewBox="0 0 116 51" aria-hidden="true"><path d="M4 22q12-27 24 0t24 0t24 0t24 0m-4-10 7 17 9-16" /></svg>
             <div className="photo-backplate" aria-hidden="true" />
             <figure className="hero-photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/v3/casual-hero.webp" fetchPriority="high" width={1024} height={1024} alt={t('heroAlt')} />
+              <img src={images['home.hero'] ?? '/v3/casual-hero.webp'} fetchPriority="high" width={1024} height={1024} alt={t('heroAlt')} />
               <figcaption><span className="photo-index">01 /</span> <span>{t('photoCaption')}</span><span aria-hidden="true">↗</span></figcaption>
             </figure>
             <div className="curiosity-seal" aria-hidden="true"><span>{t('sealTop')}</span><b>✦</b><span>{t('sealBottom')}</span></div>
@@ -211,7 +211,7 @@ export function FunHome({ lang, texts = {}, reviews = [] }: { lang: Lang; texts?
 
         <section className="schools section-wrap" id="schools">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <div className="school-photo reveal"><img src="/v3/casual-school.webp" alt={t('schoolAlt')} loading="lazy" width={1024} height={1024} /><div className="school-label"><span aria-hidden="true">✦</span><span>{t('schoolLabel')}</span></div></div>
+          <div className="school-photo reveal"><img src={images['home.school'] ?? '/v3/casual-school.webp'} alt={t('schoolAlt')} loading="lazy" width={1024} height={1024} /><div className="school-label"><span aria-hidden="true">✦</span><span>{t('schoolLabel')}</span></div></div>
           <div className="school-copy reveal"><p className="eyebrow">{t('schoolsEyebrow')}</p><h2><span>{t('schoolTitle1')}</span><br /><span className="highlight">{t('schoolTitle2')}</span></h2><p>{t('schoolBody')}</p>
             <ul className="school-points">{(['schoolPoint1', 'schoolPoint2', 'schoolPoint3'] as const).map((k) => <li key={k}><span aria-hidden="true">↗</span><span>{t(k)}</span></li>)}</ul>
             <a className="button button-blue" href="#contact" data-testid="link-school-enquiry" onClick={() => { setEnqType('school'); setInterest('partnership'); }}><span>{t('schoolCta')}</span><span aria-hidden="true">↗</span></a>

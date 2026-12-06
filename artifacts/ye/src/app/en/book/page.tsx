@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 export const revalidate = 300;
 import { prisma, withDbRetry } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
@@ -13,10 +14,11 @@ import { bookDict } from '@/app/(ar)/book/dict';
 import '@/app/(ar)/book/page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 import { SwitchGate } from '@/components/ContactBits';
 
 const _bookBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'Book a Trial',
   description:
     'Register your child for a free trial class with FunAdemy and experience building moving LEGO® models. STEM programs for kids aged 4–18 — live online from anywhere in Saudi Arabia.',
@@ -43,6 +45,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'en');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('book', 'en', baseMetadata());
+}
+
 
 export default async function BookPageEn({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const sp = await searchParams;

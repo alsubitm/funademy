@@ -39,10 +39,10 @@ async function routeMetadata(
   const source = readFileSync(file, 'utf8');
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const statements = ast.statements.filter((node) => {
-    if (ts.isFunctionDeclaration(node)) return node.name?.text === 'generateMetadata';
+    if (ts.isFunctionDeclaration(node)) return node.name?.text === 'generateMetadata' || node.name?.text === 'baseMetadata';
     return ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) =>
       ts.isIdentifier(declaration.name) &&
-      /^(metadata|SITE_URL|OG_IMAGE|_siteUrl|_.*Base)$/.test(declaration.name.text));
+      /^(metadata|baseMetadata|SITE_URL|OG_IMAGE|_siteUrl|_.*Base)$/.test(declaration.name.text));
   });
   const code = ts.transpileModule(statements.map((node) => node.getText(ast)).join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -54,13 +54,15 @@ async function routeMetadata(
   const findUnique = async () => record;
   new Function(
     'exports', 'siteUrl', 'ogImageUrl', 'buildPageMetadata', 'buildSocialMetadata',
-    'prisma', 'safeQuery', 'withDbRetry', 'getProgramDetail', code,
+    'prisma', 'safeQuery', 'withDbRetry', 'getProgramDetail', 'withSeo', code,
   )(
     exports, siteUrl, ogImageUrl, buildPageMetadata, buildSocialMetadata,
     { program: { findUnique }, blogPost: { findUnique } },
     async (query: () => Promise<unknown>) => query(),
     async (query: () => Promise<unknown>) => query(),
     findUnique,
+    // Owner-panel Google overrides: none in this test, so the page's own metadata.
+    async (_id: string, _lang: string, meta: Metadata) => meta,
   );
   return exports.generateMetadata
     ? exports.generateMetadata({ params: Promise.resolve({ slug: 'sample' }) })

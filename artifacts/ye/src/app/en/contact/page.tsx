@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -9,9 +10,10 @@ import { EmailLink, PhoneLink } from '@/components/ContactBits';
 import '@/app/(ar)/contact/page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 
 const _contactBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'Contact Us',
   description:
     'Reach the FunAdemy — Young Engineers Riyadh — team via WhatsApp, phone or email. We answer your questions about live online STEM programs for kids aged 4–18 across Saudi Arabia.',
@@ -38,6 +40,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'en');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('contact', 'en', baseMetadata());
+}
+
 
 export default function ContactPageEn() {
   const d = contactDict.en;

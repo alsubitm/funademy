@@ -3,6 +3,8 @@ import { getOwnerSession } from '@/lib/owner-auth';
 import { prisma } from '@/lib/db';
 import { SETTING_DEFS, isSettingKey } from '@/lib/site-settings';
 import { HOME_TEXT_SECTIONS, sectionOf } from '@/lib/site-texts-catalog';
+import { SEO_PAGES } from '@/lib/site-seo-pages';
+import { IMAGE_SLOTS, isImageSlot } from '@/lib/site-images';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +28,19 @@ export async function GET() {
     const m = /^program\.(.+)\.(\w+)$/.exec(target);
     return m ? `برنامج ${m[1]} — ${PROGRAM_FIELDS[m[2]] ?? m[2]}` : null;
   };
+  const seoLabel = (target: string) => {
+    const m = /^seo\.(\w+)\.(title|description)\.(ar|en)$/.exec(target);
+    if (!m) return null;
+    const page = SEO_PAGES.find((x) => x.id === m[1])?.label ?? m[1];
+    return `جوجل — ${page}: ${m[2] === 'title' ? 'العنوان' : 'الوصف'} (${m[3] === 'ar' ? 'عربي' : 'English'})`;
+  };
+  const imageLabel = (target: string) => {
+    const m = /^image\.(.+)$/.exec(target);
+    return m && isImageSlot(m[1]) ? IMAGE_SLOTS[m[1]].label : null;
+  };
   const entries = rows.map((r) => ({
     ...r,
-    label: isSettingKey(r.target) ? SETTING_DEFS[r.target].label : textLabel(r.target) ?? programLabel(r.target),
+    label: isSettingKey(r.target) ? SETTING_DEFS[r.target].label : textLabel(r.target) ?? programLabel(r.target) ?? seoLabel(r.target) ?? imageLabel(r.target),
   }));
   return NextResponse.json({ entries }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

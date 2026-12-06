@@ -5,10 +5,11 @@ import { Metadata } from 'next';
 import { siteUrl } from '@/lib/site-url';
 import { getBlogIndex } from '@/lib/blog-index';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 import { safeQuery } from '@/lib/safe-query';
 import { BlogList } from '@/components/blog/BlogList';
 
-export function generateMetadata(): Metadata {
+function baseMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
@@ -36,6 +37,10 @@ export function generateMetadata(): Metadata {
       images: [ogImage],
     },
   }, 'ar');
+}
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('blog', 'ar', baseMetadata());
 }
 
 export default async function BlogPage() {

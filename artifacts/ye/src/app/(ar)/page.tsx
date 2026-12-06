@@ -2,8 +2,9 @@ export const revalidate = 300;
 import type { Metadata } from 'next';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 
-export function generateMetadata(): Metadata {
+function baseMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
@@ -36,6 +37,10 @@ export function generateMetadata(): Metadata {
     },
   }, 'ar');
 }
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('home', 'ar', baseMetadata());
+}
 
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { FunHome } from '@/components/home3/FunHome';
@@ -44,6 +49,7 @@ import { applyOffer, offerNumbers, type OfferNumbers } from '@/lib/offer-copy';
 import { getSiteSettings } from '@/lib/site-settings';
 import { getPageTexts } from '@/lib/site-texts';
 import { publishedReviews } from '@/lib/owner-reviews';
+import { siteImageUrls } from '@/lib/site-images';
 
 /** FAQ structured data; prices and dates follow the owner panel. */
 function faqLdFor(offer: OfferNumbers, texts: Record<string, string>) {
@@ -65,10 +71,12 @@ export default async function HomePage() {
   const faqLd = faqLdFor(offerNumbers(settings), texts);
   // Parents' reviews appear only when the owner switches them on.
   const reviews = settings['home.showReviews'] ? await publishedReviews('ar') : [];
+  // Pictures replaced in the owner panel (defaults otherwise).
+  const images = await siteImageUrls();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
-      <FunHome lang="ar" texts={texts} reviews={reviews} />
+      <FunHome lang="ar" texts={texts} reviews={reviews} images={images} />
       <WhatsAppFloat lang="ar" />
     </>
   );

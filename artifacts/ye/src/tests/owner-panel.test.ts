@@ -276,3 +276,55 @@ describe('programme pages', () => {
     }
   });
 });
+
+describe('pictures and Google titles', () => {
+  // 1x1 PNG
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  it('accepts only real pictures (by their bytes), owner-only, and serves them safely', async () => {
+    const { detectImageMime, parseImageUpload, siteImageUrls, clearSiteImagesCache } = await import('@/lib/site-images');
+    const { POST, DELETE } = await import('@/app/(ar)/svc/owner/images/route');
+    const { GET: media } = await import('@/app/media/[slot]/route');
+    expect(detectImageMime(Buffer.from('<svg onload=alert(1)>'))).toBeNull();
+    expect(parseImageUpload('data:image/png;base64,' + Buffer.from('<html>').toString('base64'))).toMatchObject({ ok: false, error: 'not_an_image' });
+    const req = (method: string, body: unknown) => new Request('http://localhost/svc/owner/images', {
+      method, headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify(body),
+    });
+    jar.clear();
+    expect((await POST(req('POST', { slot: 'home.hero', dataUrl: PNG }))).status).toBe(401);
+    asOwner();
+    expect((await POST(req('POST', { slot: 'nope', dataUrl: PNG }))).status).toBe(400);
+    expect((await POST(req('POST', { slot: 'home.hero', dataUrl: PNG }))).status).toBe(200);
+    clearSiteImagesCache();
+    expect((await siteImageUrls())['home.hero']).toMatch(/^\/media\/home\.hero\?v=\d+$/);
+    const res = await media(new Request('http://localhost/media/home.hero'), { params: Promise.resolve({ slot: 'home.hero' }) });
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await media(new Request('http://localhost/media/x'), { params: Promise.resolve({ slot: 'x' }) })).status).toBe(404);
+    expect((await DELETE(req('DELETE', { slot: 'home.hero' }))).status).toBe(200);
+    expect((await siteImageUrls())['home.hero']).toBe('/v3/casual-hero.webp');
+  });
+
+  it('applies the owner\'s Google title and description on top of a page', async () => {
+    const { PATCH } = await import('@/app/(ar)/svc/owner/seo/route');
+    const { withSeo } = await import('@/lib/site-seo');
+    const { clearSiteTextsCache } = await import('@/lib/site-texts');
+    const send = (changes: unknown) => PATCH(new Request('http://localhost/svc/owner/seo', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ changes }),
+    }));
+    asOwner();
+    expect((await send([{ key: 'contact.title', lang: 'ar', value: 'x'.repeat(80) }])).status).toBe(400);
+    expect((await send([{ key: 'contact.title', lang: 'ar', value: 'تواصل مع فناديمي | دروس روبوت أونلاين' }]))).toBeTruthy();
+    clearSiteTextsCache();
+    const base = { title: 'تواصل معنا', description: 'قديم', openGraph: { title: 'قديم', images: [{ url: 'https://funademy.io/og-default.jpg' }] } };
+    const m = await withSeo('contact', 'ar', base);
+    expect(m.title).toEqual({ absolute: 'تواصل مع فناديمي | دروس روبوت أونلاين' });
+    expect(m.description).toBe('قديم'); // not set → the page's own
+    expect((m.openGraph as { title: string }).title).toBe('تواصل مع فناديمي | دروس روبوت أونلاين');
+    expect(await withSeo('contact', 'en', base)).toEqual(base); // English untouched
+    expect((await send([{ key: 'contact.title', lang: 'ar', value: '' }])).status).toBe(200); // empty = back to the page's own
+    clearSiteTextsCache();
+    expect((await withSeo('contact', 'ar', base)).title).toBe('تواصل معنا');
+    await prisma.siteText.deleteMany({ where: { page: 'seo' } });
+  });
+});

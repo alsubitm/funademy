@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -7,10 +8,11 @@ import '@/app/(ar)/account/page.css';
 import '@/app/(ar)/enroll/page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 import { SwitchGate } from '@/components/ContactBits';
 
 const _enrollBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'Monthly Enrollment',
   description:
     'Enroll your children in FunAdemy monthly STEM programs — LEGO® engineering, coding and robotics. Automatic 10% sibling discount. Live online for ages 4–18 across Saudi Arabia.',
@@ -37,6 +39,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'en');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('enroll', 'en', baseMetadata());
+}
+
 
 export default async function EnrollPageEn({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const sp = await searchParams;
