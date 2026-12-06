@@ -5,6 +5,7 @@ import { WEEKDAYS_AR } from '@/lib/constants';
 import { adminListQuery, emptyPagination, useAdminList, useAdminSearch, pick, setAdminParams, type AdminPagination } from './useAdminQuery';
 import { AdminPaging } from './AdminPaging';
 import { TimetableBuilder } from './TimetableBuilder';
+import { MeetLinksButton } from './MeetLinksButton';
 
 const R_STATE = ['all', 'active', 'inactive'] as const;
 const R_SEATS = ['all', 'available', 'full'] as const;
@@ -448,7 +449,8 @@ export function RunsTab({ programs }: { programs: any[] }) {
           <h2 className="text-3xl font-display font-bold text-[#101A38]">الدفعات الشهرية</h2>
           <p className="text-sm text-[#5F6B92] mt-1 font-medium">إنشاء دفعة يولّد جلساتها الأسبوعية تلقائياً</p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 items-start">
+          <MeetLinksButton onDone={fetchRuns} />
           <button onClick={() => { setShowTimetable(!showTimetable); setShowForm(false); }} className="px-6 py-3 rounded-xl font-display font-bold border-2" style={{ borderColor: '#7C3AED', color: '#7C3AED', background: '#FFFEFA' }}>
             {showTimetable ? 'إغلاق الجدول' : '+ جدول كامل'}
           </button>
