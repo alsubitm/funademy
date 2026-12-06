@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -7,9 +8,10 @@ import { consultDict } from './dict';
 import '../book/page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 
 const _consultBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'حجز موعد استشارة',
   description: 'احجز موعد استشارة مجانية عبر Google Meet لمساعدتك في اختيار البرنامج الأنسب لطفلك.',
   openGraph: {
@@ -35,6 +37,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'ar');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('consult', 'ar', baseMetadata());
+}
+
 
 export default function ConsultPage() {
   const d = consultDict.ar;

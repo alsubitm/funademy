@@ -4,9 +4,10 @@
  */
 import { copy, type CopyKey } from '@/components/home3/data';
 import { ONLINE_COPY } from '@/components/home3/online-copy';
+import { SEO_KEYS } from '@/lib/site-seo-pages';
 
 export type TextLang = 'ar' | 'en';
-export const TEXT_PAGES = ['home'] as const;
+export const TEXT_PAGES = ['home', 'seo'] as const;
 export type TextPage = (typeof TEXT_PAGES)[number];
 
 /** Sections of the home page, in page order, with the key prefixes they own. */
@@ -62,6 +63,7 @@ export const HOME_TEXT_SECTIONS = [...HOME_SECTIONS.map(({ id, label }) => ({ id
 
 let keySet: Set<string> | null = null;
 export function isEditableTextKey(page: string, key: string): boolean {
+  if (page === 'seo') return (SEO_KEYS as string[]).includes(key);
   if (page !== 'home') return false;
   keySet ??= new Set(homeTextCatalog().map((i) => i.key));
   return keySet.has(key);

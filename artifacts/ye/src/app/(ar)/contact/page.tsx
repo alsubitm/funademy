@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -9,9 +10,10 @@ import { EmailLink, PhoneLink } from '@/components/ContactBits';
 import './page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { withSeo } from '@/lib/site-seo';
 
 const _contactBase = siteUrl();
-export const metadata = buildPageMetadata({
+const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'تواصل معنا',
   description:
     'تواصل مع فريق FunAdemy عبر واتساب أو الهاتف أو البريد الإلكتروني. نجيب على استفساراتك حول برامج STEM الأونلاين للأطفال من ٤ إلى ١٨ سنة في كل مدن المملكة.',
@@ -38,6 +40,12 @@ export const metadata = buildPageMetadata({
     },
   },
 }, 'ar');
+
+/** Google title/description and sharing picture from the owner panel, if set. */
+export async function generateMetadata(): Promise<Metadata> {
+  return withSeo('contact', 'ar', baseMetadata());
+}
+
 
 export default function ContactPage() {
   const d = contactDict.ar;

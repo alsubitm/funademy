@@ -406,6 +406,17 @@ CREATE TABLE "ye_site_texts" (
 );
 
 -- CreateTable
+CREATE TABLE "ye_site_images" (
+    "slot" TEXT NOT NULL,
+    "mime" TEXT NOT NULL,
+    "data" BYTEA NOT NULL,
+    "bytes" INTEGER NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ye_site_images_pkey" PRIMARY KEY ("slot")
+);
+
+-- CreateTable
 CREATE TABLE "ye_owner_audit_log" (
     "id" SERIAL NOT NULL,
     "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

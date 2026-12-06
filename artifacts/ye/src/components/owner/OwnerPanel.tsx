@@ -5,8 +5,9 @@ import { KiteMark } from '@/components/brand/FunAdemyMark';
 import { TextsView } from './TextsView';
 import { ReviewsView } from './ReviewsView';
 import { ProgramsView } from './ProgramsView';
+import { MediaSeoView } from './MediaSeoView';
 
-type Tab = 'dashboard' | 'settings' | 'texts' | 'programs' | 'reviews' | 'log';
+type Tab = 'dashboard' | 'settings' | 'texts' | 'programs' | 'media' | 'reviews' | 'log';
 type Period = { salesSar: number; payments: number; refundsSar: number; trialBookings: number; trialsAttended: number; newFamilies: number };
 type Dashboard = {
   generatedAt: string;
@@ -50,6 +51,7 @@ export function OwnerPanel() {
     { id: 'settings', label: 'إعدادات الموقع' },
     { id: 'texts', label: 'النصوص' },
     { id: 'programs', label: 'البرامج' },
+    { id: 'media', label: 'الصور وجوجل' },
     { id: 'reviews', label: 'آراء الأهالي' },
     { id: 'log', label: 'سجل التغييرات' },
   ];
@@ -78,6 +80,7 @@ export function OwnerPanel() {
         {tab === 'settings' && <SettingsView />}
         {tab === 'texts' && <TextsView />}
         {tab === 'programs' && <ProgramsView />}
+        {tab === 'media' && <MediaSeoView />}
         {tab === 'reviews' && <ReviewsView />}
         {tab === 'log' && <LogView />}
       </main>
@@ -292,14 +295,14 @@ function LogView() {
   if (!rows.length) return <p className="text-[#5F6B92]">لا توجد تغييرات بعد.</p>;
   const label: Record<string, string> = {
     'owner.login': 'دخول', 'setting.update': 'تعديل', 'setting.reset': 'إرجاع الأصلي',
-    'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'program.update': 'تعديل برنامج', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
+    'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'program.update': 'تعديل برنامج', 'image.update': 'تغيير صورة', 'image.reset': 'إرجاع صورة أصلية', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
   };
   return (
     <ul className="space-y-2" data-testid="list-owner-log">
       {rows.map((r) => (
         <li key={r.id} className="bg-white rounded-xl border border-[#E4DCFA] p-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review|program)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
+            <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review|program|image)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
             <span className="text-xs text-[#5F6B92]">{fmtWhen(r.at)}</span>
           </div>
           {/^(setting|text|review|program)/.test(r.action) && (
