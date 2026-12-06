@@ -20,7 +20,7 @@ type Setting = {
   value: string | number | boolean; default: string | number | boolean; changedAt: string | null;
 };
 type Group = { id: string; label: string; help: string };
-type LogEntry = { id: number; at: string; actor: string; action: string; target: string; before: unknown; after: unknown };
+type LogEntry = { id: number; at: string; actor: string; action: string; target: string; label: string | null; before: unknown; after: unknown };
 
 const sar = (n: number) => `${n.toLocaleString('en-US')} ر.س`;
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' });
@@ -284,11 +284,14 @@ function LogView() {
       {rows.map((r) => (
         <li key={r.id} className="bg-white rounded-xl border border-[#E4DCFA] p-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <b className="text-[#101A38]">{label[r.action] ?? r.action}{r.action.startsWith('setting') ? `: ${r.target}` : ''}</b>
+            <b className="text-[#101A38]">{label[r.action] ?? r.action}{r.action.startsWith('setting') ? `: ${r.label ?? r.target}` : ''}</b>
             <span className="text-xs text-[#5F6B92]">{fmtWhen(r.at)}</span>
           </div>
           {r.action.startsWith('setting') && (
-            <div className="text-xs text-[#5F6B92] mt-1" dir="auto">{show(r.before)} ← {show(r.after)}</div>
+            <div className="text-xs text-[#5F6B92] mt-1 flex flex-wrap gap-x-4">
+              <span>قبل: <bdi>{show(r.before)}</bdi></span>
+              <span className="text-[#101A38] font-bold">بعد: <bdi>{show(r.after)}</bdi></span>
+            </div>
           )}
         </li>
       ))}

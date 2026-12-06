@@ -66,7 +66,11 @@ export function SwitchGate({ kind, lang, children }: { kind: 'trial' | 'enroll';
       style={{ maxWidth: 560, margin: '32px auto', padding: 28, borderRadius: 24, background: '#fff', border: '2px solid #FFCA17', textAlign: 'center' }}>
       <h2 style={{ fontSize: 24, fontWeight: 800, color: '#101A38', marginBottom: 8 }}>{t.title}</h2>
       <p style={{ color: '#5F6B92', marginBottom: 20 }}>{t.body}</p>
-      <a href={c.waLink(t.msg)} target="_blank" rel="noopener noreferrer" className="btn wa">{t.cta}</a>
+      {/* Self-styled: the page-wide `.wa` class is the FLOATING WhatsApp button. */}
+      <a href={c.waLink(t.msg)} target="_blank" rel="noopener noreferrer" data-testid={`link-${kind}-closed-whatsapp`}
+        style={{ display: 'inline-block', background: '#25D366', color: '#fff', fontWeight: 800, padding: '14px 28px', borderRadius: 999, textDecoration: 'none' }}>
+        {t.cta}
+      </a>
     </div>
   );
 }
