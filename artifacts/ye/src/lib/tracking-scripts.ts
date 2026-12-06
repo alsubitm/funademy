@@ -42,12 +42,10 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         `ttq.load('${ids.tiktokPixelId}');ttq.page();}(window,document,'ttq');`,
     });
   }
-  // When Google Tag Manager is installed, the owner's GA4 property is loaded
-  // INSIDE the GTM container (checked 6 Dec 2026: GTM-5NQDNCM2 carries
-  // G-7CX42JC7NH). Configuring it here too would count every page twice, so
-  // GA4 is then only used for conversion events (lib/tracking.ts), which reach
-  // it through GTM's Google tag. Google Ads conversion ids still load here.
-  const googleIds = [ids.gtmId ? '' : ids.ga4Id, ids.googleAdsId].filter(Boolean);
+  // GA4 is never configured here: it always loads from googleTagScripts()
+  // (every public page, Consent Mode), so configuring it again would count
+  // every page twice. Only Google Ads conversion ids load here, after consent.
+  const googleIds = [ids.googleAdsId].filter(Boolean);
   if (googleIds.length > 0) {
     out.push({ id: 'fa-gtag-src', src: `https://www.googletagmanager.com/gtag/js?id=${googleIds[0]}` });
     out.push({
@@ -83,5 +81,34 @@ export function gtmScripts(ids: TrackingIds): PixelScript[] {
         "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
     },
     { id: 'fa-gtm-src', src: `https://www.googletagmanager.com/gtm.js?id=${ids.gtmId}` },
+  ];
+}
+
+/**
+ * The Google tag for the site, loaded on every public page in Consent Mode v2:
+ * everything starts "denied" (no cookies, cookieless pings only) unless this
+ * device already accepted the notice; accepting sends a consent update
+ * (components/tracking/Tracking.tsx).
+ *
+ * GA4 loads DIRECTLY with gtag.js so the site's events (lead, begin_checkout,
+ * purchase, whatsapp_click from lib/tracking.ts) reach Google Analytics and
+ * can be imported into Google Ads as conversions. A Tag Manager container is
+ * used instead only when NEXT_PUBLIC_GTM_ID is set (see config/tracking.ts).
+ */
+export function googleTagScripts(ids: TrackingIds): PixelScript[] {
+  if (ids.gtmId) return gtmScripts(ids);
+  if (!ids.ga4Id) return [];
+  return [
+    {
+      id: 'fa-ga4',
+      code:
+        'window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=window.gtag||gtag;' +
+        "var faOk=false;try{faOk=localStorage.getItem('fa_consent')==='granted';}catch(e){}" +
+        "var faC=faOk?'granted':'denied';" +
+        "gtag('consent','default',{ad_storage:faC,analytics_storage:faC,ad_user_data:faC,ad_personalization:faC,wait_for_update:500});" +
+        "gtag('js',new Date());" +
+        `gtag('config','${ids.ga4Id}');`,
+    },
+    { id: 'fa-ga4-src', src: `https://www.googletagmanager.com/gtag/js?id=${ids.ga4Id}` },
   ];
 }

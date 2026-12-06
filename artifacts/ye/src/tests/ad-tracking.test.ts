@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { TRACKING, sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
-import { gtmScripts, pixelScripts } from '@/lib/tracking-scripts';
+import { googleTagScripts, gtmScripts, pixelScripts } from '@/lib/tracking-scripts';
 import {
   ATTR_KEY, CONSENT_KEY, captureAttribution, getAttribution, getConsent, metaClickCookie, parseAttribution, setConsent, track, trackPageView,
 } from '@/lib/tracking';
@@ -78,21 +78,32 @@ describe('tracking ids', () => {
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
-    // With Tag Manager installed, GA4 lives inside the GTM container: never configured twice.
+    // GA4 always loads from googleTagScripts(), so it is never configured twice here.
     expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=AW-1234567890');
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
     expect(gtag).not.toContain("gtag('config','G-ABC123XYZ')");
     expect(gtag).toContain("gtag('config','AW-1234567890')");
-    // Without Tag Manager, GA4 is configured directly.
-    const direct = pixelScripts({ ...IDS, gtmId: '' });
-    expect(direct.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ');
-    expect(direct.find((s) => s.id === 'fa-gtag')?.code).toContain("gtag('config','G-ABC123XYZ')");
+    // GA4 alone (no Google Ads id): nothing extra after consent.
+    expect(pixelScripts({ ...IDS, googleAdsId: '' }).some((s) => s.id.startsWith('fa-gtag'))).toBe(false);
   });
 
-  it('uses the owner\'s Google Analytics id (also inside his Tag Manager container)', () => {
+  it('loads the owner\'s Google Analytics directly, so site events reach Google Ads', () => {
     expect(TRACKING.ga4Id).toBe('G-7CX42JC7NH');
-    expect(TRACKING.gtmId).toBe('GTM-5NQDNCM2');
+    // The GTM container ignored the site's events (6 Dec 2026), so it is off unless set by env.
+    expect(TRACKING.gtmId).toBe('');
+    const scripts = googleTagScripts(TRACKING);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-ga4', 'fa-ga4-src']);
+    expect(scripts[1].src).toBe('https://www.googletagmanager.com/gtag/js?id=G-7CX42JC7NH');
+    const code = scripts[0].code ?? '';
+    expect(code).toContain("localStorage.getItem('fa_consent')==='granted'");
+    expect(code).toContain("var faC=faOk?'granted':'denied'");
+    expect(code).toContain("gtag('consent','default',{ad_storage:faC");
+    expect(code).toContain("gtag('config','G-7CX42JC7NH')");
+    expect(code.indexOf("gtag('consent','default'")).toBeLessThan(code.indexOf("gtag('config'"));
     expect(pixelScripts(TRACKING).some((s) => (s.code ?? '').includes("gtag('config','G-7CX42JC7NH')"))).toBe(false);
+    expect(googleTagScripts(sanitizeTrackingIds({}))).toEqual([]);
+    // A container id, if ever set again, takes over instead.
+    expect(googleTagScripts(IDS).map((s) => s.id)).toEqual(['fa-gtm', 'fa-gtm-src']);
   });
 
   it('builds Tag Manager separately, starting in denied consent unless this device accepted', () => {
