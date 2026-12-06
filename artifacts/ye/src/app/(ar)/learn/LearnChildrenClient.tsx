@@ -346,7 +346,8 @@ function NationalIdRow({ child, onUpdate }: { child: ChildData; onUpdate: (c: Ch
           className="learn-nid-btn"
           title={t('رقم هوية الطفل لتوثيق تعلّمه في المنصة الوطنية نيلك', 'Child’s national ID for NELC learning records')}
           onClick={() => {
-            setValue(child.nationalId ?? '');
+            // The ID is shown masked; a change means typing the full new number.
+            setValue('');
             setErr('');
             setEditing(true);
           }}

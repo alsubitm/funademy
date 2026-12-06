@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { enqueueStudentIdSnapshot, flushOutboxServer } from '@/lib/xapiOutbox';
 import { parseNationalId } from '@/lib/learning';
+import { isMaskedNationalId, maskNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   // Optional national ID change — the child's NELC learner identity.
   let nationalId = student.nationalId;
   let idChanged = false;
-  if (body.nationalId !== undefined) {
+  // The form shows the ID masked (1•••••••89); sending that back means "unchanged".
+  if (body.nationalId !== undefined && !isMaskedNationalId(body.nationalId)) {
     const parsed = parseNationalId(body.nationalId);
     if (parsed === 'invalid') return NextResponse.json({ error: 'invalid_national_id' }, { status: 400 });
     if (parsed !== student.nationalId) {
@@ -65,7 +67,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       id: updated.id,
       firstName: updated.firstName,
       birthYear: updated.birthYear,
-      nationalId: updated.nationalId,
+      nationalId: maskNationalId(updated.nationalId),
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

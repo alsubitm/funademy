@@ -9,6 +9,8 @@ import {
   lockChildDispatch,
   outboxActive,
 } from '@/lib/xapiOutbox';
+import { maskNationalId } from '@/lib/national-id-vault';
+import { getAdminSession } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,8 +52,10 @@ export async function GET() {
   });
   const locked = new Set(lockedRows.map((r) => r.childId));
   return NextResponse.json({
-    children: children.map((c) => ({ ...c, locked: locked.has(c.id) })),
-    corrections,
+    children: children.map((c) => ({ ...c, nationalId: maskNationalId(c.nationalId), locked: locked.has(c.id) })),
+    corrections: corrections.map((c) => ({
+      ...c, oldNationalId: maskNationalId(c.oldNationalId), newNationalId: maskNationalId(c.newNationalId),
+    })),
   });
 }
 
@@ -164,7 +168,7 @@ export async function POST(req: NextRequest) {
           childName: child.name,
           oldNationalId,
           newNationalId,
-          changedBy: 'admin',
+          changedBy: (await getAdminSession().catch(() => null))?.name ?? 'admin',
           supersededPending: superseded.count,
           snapshotQueued,
         },
@@ -185,8 +189,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      oldNationalId: result.oldNationalId,
-      newNationalId,
+      oldNationalId: maskNationalId(result.oldNationalId),
+      newNationalId: maskNationalId(newNationalId),
       supersededPending: result.superseded,
       snapshotQueued,
     });

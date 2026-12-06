@@ -267,6 +267,12 @@ describe('instrumentation bundling guard', () => {
     expect(staticImports('lib/internal-sweep.ts')).toEqual([]);
     // The limiter it loads must stay free of Node built-ins (node:net broke the build once).
     expect(source('lib/rate-window.ts')).not.toMatch(/from ['"](node:)?(net|fs|child_process|crypto)['"]/);
+    // lib/db.ts loads the national-ID vault, so the vault and its catch-up job
+    // load Node's crypto only through a webpackIgnore'd dynamic import.
+    for (const file of ['lib/db.ts', 'lib/national-id-vault.ts', 'lib/national-id-migrate.ts']) {
+      expect(source(file)).not.toMatch(/from ['"](node:)?(net|fs|child_process|crypto)['"]/);
+    }
+    expect(source('lib/national-id-vault.ts')).toContain("import(/* webpackIgnore: true */ 'crypto')");
   });
 
   it('the timer delegates to the shared pass, which never loads the Google connector', () => {
@@ -275,7 +281,9 @@ describe('instrumentation bundling guard', () => {
     expect(dynamicImports('lib/maintenance.ts').sort()).toEqual([
       '@/lib/abuse-retention',
       '@/lib/chat-retention',
+      '@/lib/db',
       '@/lib/enrollment-lapse',
+      '@/lib/national-id-migrate',
       '@/lib/pay-core',
       '@/lib/rate-window',
       '@/lib/renewal-reminders',

@@ -28,6 +28,7 @@ import { sessionActivityIri, runCourseIri } from '@/lib/xapiProduction';
 import { enqueueAttendanceEvents } from '@/lib/xapiOutbox';
 import { GET as rosterGET, PATCH as rosterPATCH } from '@/app/(ar)/svc/admin/roster/route';
 import { GET as attendanceGET, POST as attendancePOST } from '@/app/(ar)/svc/admin/attendance/route';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
@@ -120,7 +121,7 @@ describe('admin visibility of missing national IDs', () => {
     const { roster } = await res.json();
     const byId = new Map(roster.map((r: any) => [r.student.id, r.student.nationalId]));
     expect(byId.get(noIdStudentId)).toBeNull();
-    expect(byId.get(takenStudentId)).toBe(NID_TAKEN);
+    expect(byId.get(takenStudentId)).toBe(maskNationalId(NID_TAKEN)); // screens get 1•••••••NN
   });
 
   it('GET attendance exposes nationalId per student', async () => {
@@ -129,7 +130,7 @@ describe('admin visibility of missing national IDs', () => {
     const { students } = await res.json();
     const byId = new Map(students.map((s: any) => [s.id, s.nationalId]));
     expect(byId.get(noIdStudentId)).toBeNull();
-    expect(byId.get(takenStudentId)).toBe(NID_TAKEN);
+    expect(byId.get(takenStudentId)).toBe(maskNationalId(NID_TAKEN)); // screens get 1•••••••NN
   });
 });
 
@@ -152,7 +153,7 @@ describe('admin PATCH national ID', () => {
 
     const res = await patchId(noIdStudentId, NID_NEW);
     expect(res.status).toBe(200);
-    expect((await res.json()).student.nationalId).toBe(NID_NEW);
+    expect((await res.json()).student.nationalId).toBe(maskNationalId(NID_NEW));
 
     const rows = await rowsFor(noIdStudentId);
     expect(rows.map((r) => r.verb)).toEqual(['registered', 'attended']);

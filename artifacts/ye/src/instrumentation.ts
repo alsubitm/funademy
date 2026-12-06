@@ -69,6 +69,15 @@ export async function register() {
     }
   }
 
+  // Encrypt any children's national IDs still stored as plain text BEFORE
+  // serving (lookups compare encrypted values). Never blocks the boot: on
+  // failure the maintenance pass retries every 10 minutes.
+  {
+    const { prisma } = await import('@/lib/db');
+    const { sealAllLegacyNationalIds } = await import('@/lib/national-id-migrate');
+    await sealAllLegacyNationalIds(prisma);
+  }
+
   // The jobs themselves live in lib/maintenance.ts, shared with GET
   // /svc/status (pinged by the external uptime monitor). A DB-backed limiter
   // there keeps all triggers on all instances to one pass per window.

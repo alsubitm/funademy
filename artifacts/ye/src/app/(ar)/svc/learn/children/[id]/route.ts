@@ -5,6 +5,7 @@ import { getFamilyId } from '@/lib/family-auth';
 import { familyHasActiveEnrollment, hashPin } from '@/lib/kid-auth';
 import { NATIONAL_ID_RE, serializeChild } from '@/lib/learning';
 import { enqueueIdSetSnapshot, flushOutboxServer } from '@/lib/xapiOutbox';
+import { isMaskedNationalId } from '@/lib/national-id-vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (typeof b.dailyLimitMinutes === 'number') data.dailyLimitMinutes = b.dailyLimitMinutes > 0 ? b.dailyLimitMinutes : null;
 
   // Child national ID (NELC learning-record identity): set / change / clear.
-  if ('nationalId' in b) {
+  // A masked value (1•••••••89) sent back unchanged keeps the current ID.
+  if ('nationalId' in b && !isMaskedNationalId(b.nationalId)) {
     const v = b.nationalId === null ? '' : String(b.nationalId).trim();
     const next = v === '' ? null : v;
     if (next !== null && !NATIONAL_ID_RE.test(next)) {

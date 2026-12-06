@@ -46,6 +46,7 @@ import { FAMILY_COOKIE, familyToken } from '@/lib/family-auth';
 import { hashPin } from '@/lib/kid-auth';
 import { PATCH as childPATCH } from '@/app/(ar)/svc/learn/children/[id]/route';
 import { GET as fixGET, POST as fixPOST } from '@/app/(ar)/svc/admin/children/national-id/route';
+import { maskNationalId } from '@/lib/national-id-vault';
 
 const RUN = Date.now() % 1_000_000_000;
 const OLD_ID = `1${String(RUN).padStart(9, '0')}`;
@@ -272,7 +273,7 @@ describe('admin correction route', () => {
     expect(res.status).toBe(200);
     const j = await res.json();
     expect(j.ok).toBe(true);
-    expect(j.oldNationalId).toBe(OLD_ID);
+    expect(j.oldNationalId).toBe(maskNationalId(OLD_ID)); // masked for the screen
     expect(j.supersededPending).toBe(1);
     expect(j.snapshotQueued).toBeGreaterThanOrEqual(2); // registered + progressed
 
