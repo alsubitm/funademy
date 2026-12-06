@@ -81,6 +81,8 @@ export function InstructorPanel({ lang }: { lang: Lang }) {
   const [labMounted, setLabMounted] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
   const [notes, setNotes] = useState<Record<number, NoteState>>({});
+  // Class opened for attendance from «حصتك القادمة» (?view=roster&run=…&session=…).
+  const [sessionCtx, setSessionCtx] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const isRefresh = !!dataRef.current;
@@ -121,9 +123,11 @@ export function InstructorPanel({ lang }: { lang: Lang }) {
       const v = sp.get('view');
       const next = (TABS as readonly string[]).includes(v ?? '') ? (v as Tab) : 'overview';
       const r = Number(sp.get('run'));
+      const sid = Number(sp.get('session'));
       if (next === 'lab') setLabMounted(true);
       setTab(next);
       setRunCtx(Number.isInteger(r) && r > 0 ? r : null);
+      setSessionCtx(next === 'roster' && Number.isInteger(sid) && sid > 0 ? sid : null);
     };
     sync();
     window.addEventListener('popstate', sync);
@@ -195,23 +199,26 @@ export function InstructorPanel({ lang }: { lang: Lang }) {
     }
   }, [s, isAdmin]);
 
-  const writeUrl = (view: Tab, run: number | null, mode: 'push' | 'replace') => {
+  const writeUrl = (view: Tab, run: number | null, mode: 'push' | 'replace', session: number | null = null) => {
     const url = new URL(window.location.href);
     if (view === 'overview') url.searchParams.delete('view'); else url.searchParams.set('view', view);
     if (run && ['schedule', 'roster', 'notes'].includes(view)) url.searchParams.set('run', String(run)); else url.searchParams.delete('run');
+    if (session && run && view === 'roster') url.searchParams.set('session', String(session)); else url.searchParams.delete('session');
     const next = `${url.pathname}${url.search}${url.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history[mode === 'push' ? 'pushState' : 'replaceState'](window.history.state, '', next);
   };
-  const go = (next: string, runId?: number | null) => {
+  const go = (next: string, runId?: number | null, sessionId: number | null = null) => {
     const n = (TABS as readonly string[]).includes(next) ? (next as Tab) : 'overview';
     const r = runId === undefined ? (['schedule', 'roster', 'notes'].includes(n) ? runCtx : null) : runId;
+    const sid = n === 'roster' && r ? sessionId : null;
     if (n === 'lab') setLabMounted(true);
     setTab(n);
     setRunCtx(r);
-    writeUrl(n, r, 'push');
-    window.scrollTo({ top: 0 });
+    setSessionCtx(sid);
+    writeUrl(n, r, 'push', sid);
+    if (!sid) window.scrollTo({ top: 0 });
   };
-  const changeRun = (runId: number | null) => { setRunCtx(runId); writeUrl(tab, runId, 'replace'); };
+  const changeRun = (runId: number | null) => { setRunCtx(runId); setSessionCtx(null); writeUrl(tab, runId, 'replace'); };
 
   const logout = async () => {
     if (anyDirty && !window.confirm(s.leaveWarn)) return;
@@ -283,7 +290,7 @@ export function InstructorPanel({ lang }: { lang: Lang }) {
         </div>
         {tab === 'overview' && <Overview data={data} lang={lang} s={s} notes={notes} go={go} />}
         {tab === 'schedule' && <Schedule data={data} lang={lang} s={s} runCtx={runCtx} onRun={changeRun} />}
-        {tab === 'roster' && <Roster data={data} lang={lang} s={s} runCtx={runCtx} onRun={changeRun} onAttendanceSaved={(sessionId, studentId, status) => {
+        {tab === 'roster' && <Roster data={data} lang={lang} s={s} runCtx={runCtx} sessionCtx={sessionCtx} onRun={changeRun} onAttendanceSaved={(sessionId, studentId, status) => {
           setData(prev => prev && ({ ...prev, runs: prev.runs.map(run => ({
             ...run, sessions: run.sessions.map(session => session.id !== sessionId ? session : {
               ...session, attendance: [...session.attendance.filter(a => a.studentId !== studentId), { studentId, status }],

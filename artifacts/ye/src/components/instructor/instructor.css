@@ -157,3 +157,17 @@
   .ip-mobnav button{color:var(--mute)}
   .ip-mobnav button[aria-current=page]{color:#FFFDF8;background:var(--blue)}
 }
+/* «حصتك القادمة» — today's class card (panels batch 1) */
+.ip-next{border:2px solid var(--blue);background:linear-gradient(135deg,rgba(107,63,209,.06),rgba(255,202,23,.10)),var(--card);margin-bottom:22px}
+.ip-next-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ip-next-top h3{margin:0}
+.ip-next-name{font-family:var(--font-display);font-weight:800;font-size:clamp(20px,5.4vw,26px);margin-top:10px;line-height:1.25}
+.ip-next-meta{color:var(--mute);font-size:14px;margin-top:6px;line-height:1.7}
+.ip-next-count{display:inline-block;margin-top:10px;font-weight:800;font-size:14px;color:var(--navy);background:#FFF1B8;border-radius:999px;padding:4px 14px}
+.ip-next-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.ip-btn-lg{min-height:54px;font-size:17px;padding:12px 24px;flex:1 1 220px}
+.ip-next-nolink{flex:1 1 220px;margin:0;font-size:14px;font-weight:700;color:var(--warn);background:#FFF7E6;border:1px dashed #E8C27A;border-radius:14px;padding:12px 14px}
+.ip-link{color:var(--blue);font-weight:800;text-decoration:underline}
+.ip-warn-text{color:var(--warn);font-weight:700}
+/* Arabic text must never be letter-spaced or set in the monospaced font. */
+.ip[lang=ar] .ip-kick,.ip[lang=ar] .ip-brand small,.ip[lang=ar] .ip-table th{font-family:var(--font-body);letter-spacing:0;text-transform:none}

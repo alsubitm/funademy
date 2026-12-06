@@ -12,7 +12,7 @@ const MAX_GUESTS = 16;
 
 const T = {
   ar: {
-    title: 'الحصص التجريبية المباشرة', lead: 'حصص Windmill مجانية عبر الإنترنت بقيادة المدرّب. البرامج الحضورية المعتادة لا تتأثر.',
+    title: 'الحصص التجريبية المباشرة', lead: 'حصص Windmill تجريبية مجانية أونلاين عبر Google Meet بقيادة المدرّب، منفصلة عن حصص المجموعات المعتادة.',
     create: 'جدولة حصة', name: 'العنوان', start: 'الموعد (بتوقيت الرياض)', dur: 'المدة (دقيقة)', teacher: 'المدرّب', save: 'إنشاء', saving: 'جارٍ الإنشاء…',
     empty: 'لا توجد حصص مباشرة بعد', emptyLead: 'جدول أول حصة تجريبية ثم أضف الضيوف.', load: 'تعذّر تحميل الحصص.', retry: 'إعادة المحاولة', reconnect: 'انقطع الاتصال، نعيد المحاولة…',
     phase: { waiting: 'بانتظار البدء', teaching: 'قيد الشرح', quiz: 'الاختبار', ended: 'انتهت' } as Record<LivePhase, string>,
@@ -33,7 +33,7 @@ const T = {
     stale: 'تغيّرت الحصة من جهاز آخر. تم التحديث، أعد المحاولة.', failed: 'تعذّر التنفيذ.', all: 'كل المدرّبين', confirmEnd: 'إنهاء الحصة نهائياً؟ لا يمكن إعادة تشغيلها.',
   },
   en: {
-    title: 'Live trial classes', lead: 'Free instructor-led online Windmill classes. Regular in-person programs are unaffected.',
+    title: 'Live trial classes', lead: 'Free instructor-led Windmill trial classes, online via Google Meet, separate from regular group classes.',
     create: 'Schedule a class', name: 'Title', start: 'Start (Riyadh time)', dur: 'Duration (min)', teacher: 'Instructor', save: 'Create', saving: 'Creating…',
     empty: 'No live classes yet', emptyLead: 'Schedule a first trial class, then add guests.', load: 'Could not load classes.', retry: 'Retry', reconnect: 'Connection lost, retrying…',
     phase: { waiting: 'Waiting', teaching: 'Teaching', quiz: 'Quiz', ended: 'Ended' } as Record<LivePhase, string>,

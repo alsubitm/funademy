@@ -2,18 +2,31 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Lang, Run } from './types';
-import { fmtDate } from './types';
+import { dayKey, fmtDate } from './types';
 import { statusLabel, t } from './strings';
 
 type Row = { id: number; firstName: string; makeup: boolean; status: string | null; version: string | null };
 
+/**
+ * Most recent classes first (today on top), then the future ones, so the
+ * class being marked is near the top instead of after every earlier date.
+ */
+export function attendanceOptionOrder<T extends { date: string }>(sessions: T[], now = Date.now()): T[] {
+  const cutoff = now + 3 * 3600_000;
+  const done = sessions.filter((x) => new Date(x.date).getTime() <= cutoff).sort((a, b) => b.date.localeCompare(a.date));
+  const later = sessions.filter((x) => new Date(x.date).getTime() > cutoff).sort((a, b) => a.date.localeCompare(b.date));
+  return [...done, ...later];
+}
+
 /** One-tap persisted marks: no optimistic "saved" state or unsaved bulk draft. */
-export function AttendanceEditor({ run, lang, onSaved }: {
+export function AttendanceEditor({ run, lang, onSaved, initialSessionId = null }: {
   run: Run; lang: Lang; onSaved: (sessionId: number, studentId: number, status: string) => void;
+  /** Opens the editor on this class (e.g. from the «حصتك القادمة» card). */
+  initialSessionId?: number | null;
 }) {
   const s = t(lang);
   const ar = lang === 'ar';
-  const [sessionId, setSessionId] = useState('');
+  const [sessionId, setSessionId] = useState(initialSessionId ? String(initialSessionId) : '');
   const [rows, setRows] = useState<Row[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -23,6 +36,13 @@ export function AttendanceEditor({ run, lang, onSaved }: {
   const [failed, setFailed] = useState(false);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!initialSessionId) return;
+    setSessionId(String(initialSessionId));
+    boxRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [initialSessionId]);
+  const today = dayKey(new Date().toISOString());
   useEffect(() => {
     let cancelled = false;
     setRows([]); setMessage(''); setBlocked(false); setFailed(false);
@@ -74,13 +94,15 @@ export function AttendanceEditor({ run, lang, onSaved }: {
     } finally { setBusy(null); }
   }
 
-  return <div style={{ marginTop: 20 }} data-testid={`attendance-editor-${run.id}`}>
+  return <div ref={boxRef} style={{ marginTop: 20, scrollMarginTop: 80 }} data-testid={`attendance-editor-${run.id}`}>
     <label htmlFor={`attendance-session-${run.id}`}>{ar ? 'تسجيل حضور الحصة' : 'Record session attendance'}</label>
     <div className="ip-filters">
       <select id={`attendance-session-${run.id}`} data-testid={`select-attendance-session-${run.id}`} className="ip-select" value={sessionId} disabled={busy !== null}
         onChange={e => setSessionId(e.target.value)}>
         <option value="">{ar ? 'اختر الحصة' : 'Choose a session'}</option>
-        {run.sessions.map(x => <option key={x.id} value={x.id}>{fmtDate(x.date, lang, { dateStyle: 'medium', timeStyle: 'short' })} · {statusLabel(s, x.status)}</option>)}
+        {attendanceOptionOrder(run.sessions).map(x => <option key={x.id} value={x.id}>
+          {dayKey(x.date) === today ? `${s.todayTag} · ` : ''}{fmtDate(x.date, lang, { dateStyle: 'medium', timeStyle: 'short' })} · {statusLabel(s, x.status)}
+        </option>)}
       </select>
       {sessionId && <button className="ip-btn line" disabled={loading || busy !== null} onClick={() => setRefresh(v => v + 1)} data-testid={`button-attendance-reload-${run.id}`}>{s.reload}</button>}
     </div>

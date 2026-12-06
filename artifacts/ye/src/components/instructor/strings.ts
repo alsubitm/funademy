@@ -1,7 +1,7 @@
 import type { Lang } from './types';
 
 const ar = {
-  brand: 'لوحة المدرّب', sub: 'INSTRUCTOR DESK',
+  brand: 'لوحة المدرّب', sub: 'مساحة المدرّبين',
   nav: { overview: 'نظرة عامة', schedule: 'الجدول', roster: 'الفصول والطلاب', notes: 'ملاحظات التحضير', resources: 'المكتبة', lab: 'مختبر Windmill', live: 'الحصص المباشرة', settings: 'الحساب' },
   loginTitle: 'دخول المدرّبين', loginLead: 'مساحة خاصة بمدرّبي FunAdemy المعتمدين. الحسابات تُنشأ من الإدارة فقط.',
   email: 'البريد الإلكتروني', password: 'كلمة المرور', signIn: 'دخول', signingIn: 'جارٍ الدخول…',
@@ -13,6 +13,11 @@ const ar = {
   nextSessions: 'الجلسات القادمة', noUpcoming: 'لا توجد جلسات قادمة مجدولة.', noRuns: 'لم تُسند إليك أي دفعة بعد.', noRunsLead: 'عندما تُسند الإدارة دفعة إلى حسابك ستظهر هنا مع طلابها وجلساتها.',
   search: 'ابحث باسم الدفعة أو البرنامج', allRuns: 'كل الدفعات', day: 'اليوم', allDays: 'كل الأيام', upcomingOnly: 'القادمة فقط', past: 'السابقة',
   capacity: 'السعة', location: 'المكان', noLocation: 'لم يُحدد المكان', inactive: 'غير نشطة', active: 'نشطة',
+  online: 'أونلاين عبر Google Meet', classLink: 'رابط الحصة', openMeet: 'فتح Google Meet',
+  noClassLink: 'لم يُضف رابط Google Meet لهذه المجموعة بعد — تواصل مع الإدارة.',
+  nextClassTitle: 'حصتك القادمة', noNextClass: 'لا توجد حصة قادمة في مجموعاتك.', tomorrow: 'غداً',
+  joinClass: 'ادخل الحصة (Google Meet)', takeAttendance: 'سجّل الحضور', studentsShort: 'الطلاب',
+  tzNote: 'جميع المواعيد بتوقيت الرياض', enrolStatus: 'حالة التسجيل', todayTag: 'اليوم',
   roster: 'قائمة الطلاب', born: 'مواليد', noStudents: 'لا يوجد طلاب مسجّلون في هذه الدفعة.', attendanceRecorded: 'الحضور المسجّل', noAttendance: 'لم يُسجّل حضور بعد', readOnly: 'للقراءة فقط',
   sessionsCount: 'جلسات', noSessions: 'لا توجد جلسات تطابق التصفية.', sessionNote: 'ملاحظة الجلسة',
   prepLabel: 'ملاحظة التحضير الخاصة', prepHint: 'خاصة بك ولا تظهر للأهالي. حتى 5000 حرف.', save: 'حفظ', saving: 'جارٍ الحفظ…', saved: 'حُفظت', unsaved: 'تغييرات غير محفوظة', saveFailed: 'فشل الحفظ', discard: 'تراجع', savedAt: 'آخر حفظ',
@@ -40,7 +45,7 @@ const ar = {
 };
 
 const en: typeof ar = {
-  brand: 'Instructor panel', sub: 'INSTRUCTOR DESK',
+  brand: 'Instructor panel', sub: 'Instructor desk',
   nav: { overview: 'Overview', schedule: 'Schedule', roster: 'Classes & students', notes: 'Prep notes', resources: 'Library', lab: 'Windmill lab', live: 'Live classes', settings: 'Account' },
   loginTitle: 'Instructor sign in', loginLead: 'Private workspace for approved FunAdemy instructors. Accounts are created by administrators only.',
   email: 'Email', password: 'Password', signIn: 'Sign in', signingIn: 'Signing in…',
@@ -52,6 +57,11 @@ const en: typeof ar = {
   nextSessions: 'Next sessions', noUpcoming: 'No upcoming sessions scheduled.', noRuns: 'No runs assigned yet.', noRunsLead: 'When an administrator assigns a run to your account it will appear here with its students and sessions.',
   search: 'Search run or program', allRuns: 'All runs', day: 'Day', allDays: 'All days', upcomingOnly: 'Upcoming', past: 'Past',
   capacity: 'Capacity', location: 'Location', noLocation: 'Location not set', inactive: 'Inactive', active: 'Active',
+  online: 'Online via Google Meet', classLink: 'Class link', openMeet: 'Open Google Meet',
+  noClassLink: 'No Google Meet link for this group yet — contact the admin.',
+  nextClassTitle: 'Your next class', noNextClass: 'No upcoming class in your groups.', tomorrow: 'Tomorrow',
+  joinClass: 'Join class (Google Meet)', takeAttendance: 'Take attendance', studentsShort: 'Students',
+  tzNote: 'All times are Riyadh time (Asia/Riyadh)', enrolStatus: 'Enrollment', todayTag: 'Today',
   roster: 'Roster', born: 'Born', noStudents: 'No students enrolled in this run.', attendanceRecorded: 'Recorded attendance', noAttendance: 'No attendance recorded yet', readOnly: 'Read-only',
   sessionsCount: 'sessions', noSessions: 'No sessions match this filter.', sessionNote: 'Session note',
   prepLabel: 'Private preparation note', prepHint: 'Only visible to you, never to families. Up to 5000 characters.', save: 'Save', saving: 'Saving…', saved: 'Saved', unsaved: 'Unsaved changes', saveFailed: 'Save failed', discard: 'Revert', savedAt: 'Last saved',
