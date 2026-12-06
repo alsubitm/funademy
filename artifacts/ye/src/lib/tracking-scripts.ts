@@ -55,5 +55,20 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         googleIds.map((g) => `gtag('config','${g}');`).join(''),
     });
   }
+  if (ids.gtmId) {
+    out.push({
+      id: 'fa-gtm',
+      code:
+        'window.dataLayer=window.dataLayer||[];' +
+        // The gtag block above already defines gtag + consent when GA/Ads ids exist.
+        (googleIds.length > 0
+          ? ''
+          : "function gtag(){dataLayer.push(arguments);}window.gtag=window.gtag||gtag;" +
+            "gtag('consent','default',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});" +
+            "gtag('js',new Date());") +
+        "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
+    });
+    out.push({ id: 'fa-gtm-src', src: `https://www.googletagmanager.com/gtm.js?id=${ids.gtmId}` });
+  }
   return out;
 }

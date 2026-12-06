@@ -19,6 +19,8 @@ const RAW = {
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? '',
   /** Google Ads → Goals → Conversions → tag setup: conversion ID (AW-…). */
   googleAdsId: process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? '',
+  /** Google Tag Manager → container ID (GTM-…). Owner's container, Dec 2026. */
+  gtmId: process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-5NQDNCM2',
   /** Google Ads conversion label for "free trial booked". */
   googleAdsLeadLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL ?? '',
   /** Google Ads conversion label for "enrollment paid". */
@@ -31,6 +33,7 @@ const PATTERNS: Record<keyof typeof RAW, RegExp> = {
   tiktokPixelId: /^[A-Z0-9]{10,30}$/,
   ga4Id: /^G-[A-Z0-9]{4,16}$/,
   googleAdsId: /^AW-\d{6,14}$/,
+  gtmId: /^GTM-[A-Z0-9]{4,12}$/,
   googleAdsLeadLabel: /^[A-Za-z0-9_-]{4,40}$/,
   googleAdsPurchaseLabel: /^[A-Za-z0-9_-]{4,40}$/,
 };
@@ -50,4 +53,4 @@ export function sanitizeTrackingIds(raw: Partial<Record<keyof typeof RAW, string
 export const TRACKING: TrackingIds = sanitizeTrackingIds(RAW);
 
 export const trackingEnabled = (ids: TrackingIds = TRACKING) =>
-  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.ga4Id || ids.googleAdsId);
+  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.ga4Id || ids.googleAdsId || ids.gtmId);

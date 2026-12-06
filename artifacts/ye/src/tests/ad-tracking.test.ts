@@ -23,6 +23,7 @@ const IDS = sanitizeTrackingIds({
   tiktokPixelId: 'C1A2B3C4D5E6F7G8H9',
   ga4Id: 'G-ABC123XYZ',
   googleAdsId: 'AW-1234567890',
+  gtmId: 'GTM-5NQDNCM2',
   googleAdsLeadLabel: 'leadLabel_1',
   googleAdsPurchaseLabel: 'buyLabel-2',
 });
@@ -58,7 +59,7 @@ describe('tracking ids', () => {
   it('accepts only exact id formats, so nothing can be injected into the base codes', () => {
     expect(IDS).toMatchObject({ metaPixelId: '123456789012345', ga4Id: 'G-ABC123XYZ', googleAdsId: 'AW-1234567890' });
     const bad = sanitizeTrackingIds({
-      metaPixelId: "123');alert(1);//", snapPixelId: 'not-a-uuid', tiktokPixelId: 'c1<script>', ga4Id: 'UA-1234', googleAdsId: 'AW-12x', googleAdsLeadLabel: "a'b",
+      metaPixelId: "123');alert(1);//", snapPixelId: 'not-a-uuid', tiktokPixelId: 'c1<script>', ga4Id: 'UA-1234', googleAdsId: 'AW-12x', gtmId: "GTM-1');x", googleAdsLeadLabel: "a'b",
     });
     expect(Object.values(bad).every((v) => v === '')).toBe(true);
     expect(trackingEnabled(bad)).toBe(false);
@@ -68,7 +69,7 @@ describe('tracking ids', () => {
   it('builds base codes only for configured platforms', () => {
     expect(pixelScripts(sanitizeTrackingIds({}))).toEqual([]);
     const scripts = pixelScripts(IDS);
-    expect(scripts.map((s) => s.id)).toEqual(['fa-meta', 'fa-snap', 'fa-tiktok', 'fa-gtag-src', 'fa-gtag']);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-meta', 'fa-snap', 'fa-tiktok', 'fa-gtag-src', 'fa-gtag', 'fa-gtm', 'fa-gtm-src']);
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
@@ -76,6 +77,21 @@ describe('tracking ids', () => {
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
     expect(gtag).toContain("gtag('config','G-ABC123XYZ')");
     expect(gtag).toContain("gtag('config','AW-1234567890')");
+    expect(scripts.find((s) => s.id === 'fa-gtm-src')?.src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-5NQDNCM2');
+    const gtm = scripts.find((s) => s.id === 'fa-gtm')?.code ?? '';
+    expect(gtm).toContain("event:'gtm.js'");
+    expect(gtm).not.toContain("gtag('js'"); // defined once, by the gtag block
+  });
+
+  it('loads Tag Manager on its own (with gtag + consent) when it is the only Google id', () => {
+    const only = sanitizeTrackingIds({ gtmId: 'GTM-5NQDNCM2' });
+    expect(trackingEnabled(only)).toBe(true);
+    const scripts = pixelScripts(only);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-gtm', 'fa-gtm-src']);
+    const gtm = scripts[0].code ?? '';
+    expect(gtm).toContain("gtag('consent','default'");
+    expect(gtm).toContain("gtag('js',new Date())");
+    expect(gtm).toContain("event:'gtm.js'");
   });
 });
 
