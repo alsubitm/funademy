@@ -368,6 +368,23 @@ CREATE TABLE "ye_otp_codes" (
 );
 
 -- CreateTable
+CREATE TABLE "ye_staff_users" (
+    "id" SERIAL NOT NULL,
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "passwordHash" TEXT NOT NULL,
+    "role" TEXT NOT NULL DEFAULT 'staff',
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "authVersion" INTEGER NOT NULL DEFAULT 1,
+    "mustChangePassword" BOOLEAN NOT NULL DEFAULT true,
+    "lastLoginAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ye_staff_users_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "ye_admin_alerts" (
     "key" TEXT NOT NULL,
     "sent_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1018,6 +1035,9 @@ CREATE INDEX "ye_students_familyId_idx" ON "ye_students"("familyId");
 
 -- CreateIndex
 CREATE INDEX "ye_otp_codes_phone_createdAt_idx" ON "ye_otp_codes"("phone", "createdAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ye_staff_users_email_key" ON "ye_staff_users"("email");
 
 -- CreateIndex
 CREATE INDEX "ye_course_runs_programId_active_idx" ON "ye_course_runs"("programId", "active");

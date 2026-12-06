@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAdminSearch, pick, setAdminParams } from './useAdminQuery';
 
-export const ADMIN_TABS = ['kpis', 'runs', 'instructors', 'payments', 'renewals', 'families', 'kits', 'progress', 'makeup', 'bookings', 'slots', 'content', 'blog', 'bricks', 'curriculum', 'nelc', 'support'] as const;
+export const ADMIN_TABS = ['kpis', 'runs', 'instructors', 'payments', 'renewals', 'families', 'kits', 'progress', 'makeup', 'bookings', 'slots', 'content', 'blog', 'bricks', 'curriculum', 'nelc', 'support', 'team'] as const;
 import { BookingsTab } from './BookingsTab';
 import { SlotsTab } from './SlotsTab';
 import { ContentTab } from './ContentTab';
@@ -22,11 +22,18 @@ import CurriculumTab from './CurriculumTab';
 import { NelcTab } from './NelcTab';
 import { SupportTab } from './SupportTab';
 import { InstructorsTab } from './InstructorsTab';
+import { TeamTab } from './TeamTab';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 
-export function AdminDashboard({ programs }: { programs: any[] }) {
+export type AdminMe = { kind: 'owner' | 'staff'; name: string; staffId: number | null; canManageTeam: boolean };
+
+export function AdminDashboard({ programs, me }: { programs: any[]; me: AdminMe }) {
   const params = useAdminSearch();
-  const activeTab = pick(params, 'tab', ADMIN_TABS, 'bookings');
+  const picked = pick(params, 'tab', ADMIN_TABS, 'bookings');
+  // Only managers see «الفريق»; anyone else landing on ?tab=team gets the default tab.
+  const activeTab = picked === 'team' && !me.canManageTeam ? 'bookings' : picked;
   const [drawer, setDrawer] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   useEffect(() => {
     if (!drawer) return;
     const close = (event: KeyboardEvent) => {
@@ -138,12 +145,18 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
       label: 'الدعم',
       icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
     },
+    {
+      id: 'team',
+      label: 'الفريق',
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    },
   ];
 
   const groups: { id: string; label: string; ids: string[] }[] = [
     { id: 'ops', label: 'العمليات', ids: ['bookings', 'renewals', 'families', 'runs', 'makeup', 'payments', 'kits', 'instructors'] },
     { id: 'learning', label: 'التعلّم', ids: ['progress', 'curriculum', 'nelc', 'content'] },
     { id: 'site', label: 'الموقع والتقارير', ids: ['kpis', 'slots', 'blog', 'bricks', 'support'] },
+    ...(me.canManageTeam ? [{ id: 'admin', label: 'الإدارة', ids: ['team'] }] : []),
   ];
   const byId = new Map(tabs.map((t) => [t.id, t]));
   const current = byId.get(activeTab)!;
@@ -184,6 +197,10 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
         </div>
         <nav className="adm-nav">{navList('side')}</nav>
         <div className="adm-side-foot">
+          <div className="adm-me" data-testid="text-admin-me">{me.name}</div>
+          {me.kind === 'staff' && (
+            <button type="button" onClick={() => setPwOpen(true)} className="adm-logout" data-testid="button-admin-change-password">تغيير كلمة المرور</button>
+          )}
           <button type="button" onClick={handleLogout} className="adm-logout" data-testid="button-admin-logout">تسجيل الخروج</button>
         </div>
       </aside>
@@ -210,6 +227,10 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
           <div id="adm-drawer" className="adm-drawer" data-testid="panel-admin-drawer"
             onKeyDown={(e) => { if (e.key === 'Escape') setDrawer(false); }}>
             <nav aria-label="أقسام لوحة الإدارة">{navList('drawer')}</nav>
+            <div className="adm-me" data-testid="text-admin-me-mobile">{me.name}</div>
+            {me.kind === 'staff' && (
+              <button type="button" onClick={() => { setDrawer(false); setPwOpen(true); }} className="adm-logout" data-testid="button-admin-change-password-mobile">تغيير كلمة المرور</button>
+            )}
             <button type="button" onClick={handleLogout} className="adm-logout" data-testid="button-admin-logout-mobile">تسجيل الخروج</button>
           </div>
         )}
@@ -238,8 +259,10 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
           {activeTab === 'curriculum' && <CurriculumTab />}
           {activeTab === 'nelc' && <NelcTab />}
           {activeTab === 'support' && <SupportTab />}
+          {activeTab === 'team' && me.canManageTeam && <TeamTab myStaffId={me.staffId} />}
         </div>
       </main>
+      {pwOpen && <ChangePasswordDialog onClose={() => setPwOpen(false)} />}
     </div>
   );
 }

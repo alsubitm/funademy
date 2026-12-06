@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/db';
 import { verifyAdminStepUp, stepUpError } from '@/lib/admin-step-up';
 import { requireAdmin } from '../guard';
+import { getAdminSession } from '@/lib/auth';
 import {
   buildJourneyStatements,
   DEFAULT_COURSE_IRI,
@@ -277,6 +278,9 @@ async function findPriorJourneySignal(
 export async function POST(req: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
+  // Who is acting: staff confirm sensitive steps with their own password and
+  // are named on voided rows. No session readable → owner rules (ADMIN_PASSWORD).
+  const actor = await getAdminSession().catch(() => null);
 
   let body: Record<string, unknown>;
   try {
@@ -559,7 +563,7 @@ export async function POST(req: NextRequest) {
   // all stay in the DB) and never a fake success (status becomes 'voided',
   // not 'sent'). Step-up password required; sent rows can never be voided.
   if (action === 'outbox_void') {
-    const stepUp = await verifyAdminStepUp(body.password);
+    const stepUp = await verifyAdminStepUp(body.password, actor);
     if (stepUp !== 'ok') {
       const { body: errorBody, status } = stepUpError(stepUp);
       return NextResponse.json(errorBody, { status });
@@ -579,7 +583,7 @@ export async function POST(req: NextRequest) {
       data: {
         status: 'voided',
         voidReason: reason.slice(0, 500),
-        voidedBy: 'admin',
+        voidedBy: actor?.name ?? 'admin',
         voidedAt: new Date(),
       },
     });
@@ -601,7 +605,7 @@ export async function POST(req: NextRequest) {
   if (action === 'outbox_prepare') {
     // STEP-UP AUTHORIZATION: the response hands the PRODUCTION LRS credential
     // to the browser — same accepted-risk rationale as the staging relay.
-    const stepUp = await verifyAdminStepUp(body.password);
+    const stepUp = await verifyAdminStepUp(body.password, actor);
     if (stepUp !== 'ok') {
       const { body: errorBody, status } = stepUpError(stepUp);
       return NextResponse.json(errorBody, { status });
@@ -715,7 +719,7 @@ export async function POST(req: NextRequest) {
     // STEP-UP AUTHORIZATION: this response hands the LRS Basic credential to
     // the browser, so a session cookie alone is not enough — the owner must
     // re-enter the admin password for every prepared run.
-    const stepUp = await verifyAdminStepUp(body.password);
+    const stepUp = await verifyAdminStepUp(body.password, actor);
     if (stepUp !== 'ok') {
       const { body: errorBody, status } = stepUpError(stepUp);
       return NextResponse.json(errorBody, { status });
@@ -765,7 +769,7 @@ export async function POST(req: NextRequest) {
   if (action === 'check') {
     // STEP-UP AUTHORIZATION: same rationale as `prepare` — the response
     // hands the LRS Basic credential to the browser.
-    const stepUp = await verifyAdminStepUp(body.password);
+    const stepUp = await verifyAdminStepUp(body.password, actor);
     if (stepUp !== 'ok') {
       const { body: errorBody, status } = stepUpError(stepUp);
       return NextResponse.json(errorBody, { status });
@@ -800,7 +804,7 @@ export async function POST(req: NextRequest) {
   if (action === 'precheck') {
     // STEP-UP AUTHORIZATION: same rationale as `prepare`/`check` — the
     // response hands the LRS Basic credential to the browser.
-    const stepUp = await verifyAdminStepUp(body.password);
+    const stepUp = await verifyAdminStepUp(body.password, actor);
     if (stepUp !== 'ok') {
       const { body: errorBody, status } = stepUpError(stepUp);
       return NextResponse.json(errorBody, { status });

@@ -454,6 +454,26 @@ model OtpCode {
 // per alert key, sentAt = last time the alert was actually dispatched.
 // Claimed atomically (INSERT ... ON CONFLICT ... WHERE) so concurrent
 // requests can never double-send within the cooldown window.
+// Staff logins for the admin panel (Dec 2026). Each staff member has their
+// own email + password instead of sharing ADMIN_PASSWORD (which stays as the
+// owner's break-glass login). Bumping authVersion, or setting active=false,
+// signs that person out of every device at once (sessions carry the version).
+model StaffUser {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  email              String    @unique // stored lower-case
+  passwordHash       String // scrypt:<salt>:<hash>, same format as instructors
+  role               String    @default("staff") // staff | manager (manager can manage the team)
+  active             Boolean   @default(true)
+  authVersion        Int       @default(1)
+  mustChangePassword Boolean   @default(true) // temporary password set by a manager
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+
+  @@map("ye_staff_users")
+}
+
 model AdminAlert {
   key    String   @id
   sentAt DateTime @default(now()) @map("sent_at")
