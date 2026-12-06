@@ -246,3 +246,33 @@ describe('home page wording and reviews', () => {
     expect(defaultSettings()['home.showReviews']).toBe(false);
   });
 });
+
+describe('programme pages', () => {
+  it('edits wording, lists and ages (validated, logged), never slug or kit', async () => {
+    const { GET, PATCH } = await import('@/app/(ar)/svc/owner/programs/route');
+    const req = (body: unknown) => new Request('http://localhost/svc/owner/programs', {
+      method: 'PATCH', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify(body),
+    });
+    const program = await prisma.program.create({ data: {
+      slug: `owner-test-${Date.now()}`, kitCode: 'TEST', nameEn: 'Test Programme', nameAr: 'برنامج اختبار',
+      ageMin: 6, ageMax: 9, format: 'online', color: '#11388E', level: 1,
+      taglineEn: 'x', taglineAr: 'س', descEn: 'd', descAr: 'و', buildsEn: ['a'], buildsAr: ['أ'], termsEn: [], termsAr: [],
+    } });
+    try {
+      jar.clear();
+      expect((await GET()).status).toBe(401);
+      asOwner();
+      expect((await PATCH(req({ id: program.id, nameAr: '' }))).status).toBe(400);
+      expect((await PATCH(req({ id: program.id, descAr: '<img src=x>' }))).status).toBe(400);
+      expect((await PATCH(req({ id: program.id, ageMin: 10, ageMax: 8 }))).status).toBe(400);
+      const ok = await PATCH(req({ id: program.id, taglineAr: 'سطر جديد', buildsAr: ['روبوت', ' ', 'رافعة'], ageMax: 10, slug: 'hacked', kitCode: 'X' }));
+      expect(await ok.json()).toMatchObject({ ok: true, changed: 3 });
+      const after = await prisma.program.findUnique({ where: { id: program.id } });
+      expect(after).toMatchObject({ taglineAr: 'سطر جديد', buildsAr: ['روبوت', 'رافعة'], ageMax: 10, slug: program.slug, kitCode: 'TEST' });
+      const log = await (await auditGet()).json();
+      expect(log.entries.some((e: { action: string; label: string }) => e.action === 'program.update' && /السطر التعريفي/.test(e.label))).toBe(true);
+    } finally {
+      await prisma.program.delete({ where: { id: program.id } });
+    }
+  });
+});
