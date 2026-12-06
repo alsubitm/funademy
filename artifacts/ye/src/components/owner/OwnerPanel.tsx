@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KiteMark } from '@/components/brand/FunAdemyMark';
 import { TextsView } from './TextsView';
 import { ReviewsView } from './ReviewsView';
+import { ProgramsView } from './ProgramsView';
 
-type Tab = 'dashboard' | 'settings' | 'texts' | 'reviews' | 'log';
+type Tab = 'dashboard' | 'settings' | 'texts' | 'programs' | 'reviews' | 'log';
 type Period = { salesSar: number; payments: number; refundsSar: number; trialBookings: number; trialsAttended: number; newFamilies: number };
 type Dashboard = {
   generatedAt: string;
@@ -26,7 +27,10 @@ type LogEntry = { id: number; at: string; actor: string; action: string; target:
 
 const sar = (n: number) => `${n.toLocaleString('en-US')} ر.س`;
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' });
-const show = (v: unknown) => (v === true ? 'مفعّل' : v === false ? 'موقوف' : v === '' || v == null ? '(فارغ)' : String(v));
+const show = (v: unknown) => {
+  const s = v === true ? 'مفعّل' : v === false ? 'موقوف' : v === '' || v == null ? '(فارغ)' : Array.isArray(v) ? v.join(' · ') : String(v);
+  return s.length > 160 ? `${s.slice(0, 160)}…` : s;
+};
 
 async function getJson<T>(url: string): Promise<T | null> {
   const res = await fetch(url, { cache: 'no-store', credentials: 'include' }).catch(() => null);
@@ -45,6 +49,7 @@ export function OwnerPanel() {
     { id: 'dashboard', label: 'الأرقام' },
     { id: 'settings', label: 'إعدادات الموقع' },
     { id: 'texts', label: 'النصوص' },
+    { id: 'programs', label: 'البرامج' },
     { id: 'reviews', label: 'آراء الأهالي' },
     { id: 'log', label: 'سجل التغييرات' },
   ];
@@ -72,6 +77,7 @@ export function OwnerPanel() {
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'settings' && <SettingsView />}
         {tab === 'texts' && <TextsView />}
+        {tab === 'programs' && <ProgramsView />}
         {tab === 'reviews' && <ReviewsView />}
         {tab === 'log' && <LogView />}
       </main>
@@ -286,17 +292,17 @@ function LogView() {
   if (!rows.length) return <p className="text-[#5F6B92]">لا توجد تغييرات بعد.</p>;
   const label: Record<string, string> = {
     'owner.login': 'دخول', 'setting.update': 'تعديل', 'setting.reset': 'إرجاع الأصلي',
-    'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
+    'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'program.update': 'تعديل برنامج', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
   };
   return (
     <ul className="space-y-2" data-testid="list-owner-log">
       {rows.map((r) => (
         <li key={r.id} className="bg-white rounded-xl border border-[#E4DCFA] p-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
+            <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review|program)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
             <span className="text-xs text-[#5F6B92]">{fmtWhen(r.at)}</span>
           </div>
-          {/^(setting|text|review)/.test(r.action) && (
+          {/^(setting|text|review|program)/.test(r.action) && (
             <div className="text-xs text-[#5F6B92] mt-1 flex flex-wrap gap-x-4">
               <span>قبل: <bdi>{show(r.before)}</bdi></span>
               <span className="text-[#101A38] font-bold">بعد: <bdi>{show(r.after)}</bdi></span>

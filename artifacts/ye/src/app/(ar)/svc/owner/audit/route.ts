@@ -17,6 +17,18 @@ export async function GET() {
     if (!m) return null;
     return `الصفحة الرئيسية — ${sections.get(sectionOf(m[1])) ?? ''} (${m[2] === 'ar' ? 'عربي' : 'English'})`;
   };
-  const entries = rows.map((r) => ({ ...r, label: isSettingKey(r.target) ? SETTING_DEFS[r.target].label : textLabel(r.target) }));
+  const PROGRAM_FIELDS: Record<string, string> = {
+    nameAr: 'الاسم (عربي)', nameEn: 'الاسم (English)', taglineAr: 'السطر التعريفي (عربي)', taglineEn: 'السطر التعريفي (English)',
+    descAr: 'الوصف (عربي)', descEn: 'الوصف (English)', buildsAr: 'ماذا يبنون (عربي)', buildsEn: 'ماذا يبنون (English)',
+    termsAr: 'تفاصيل الفصل (عربي)', termsEn: 'تفاصيل الفصل (English)', ageMin: 'من عمر', ageMax: 'إلى عمر',
+  };
+  const programLabel = (target: string) => {
+    const m = /^program\.(.+)\.(\w+)$/.exec(target);
+    return m ? `برنامج ${m[1]} — ${PROGRAM_FIELDS[m[2]] ?? m[2]}` : null;
+  };
+  const entries = rows.map((r) => ({
+    ...r,
+    label: isSettingKey(r.target) ? SETTING_DEFS[r.target].label : textLabel(r.target) ?? programLabel(r.target),
+  }));
   return NextResponse.json({ entries }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
