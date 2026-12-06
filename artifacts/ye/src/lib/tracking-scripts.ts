@@ -55,20 +55,28 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         googleIds.map((g) => `gtag('config','${g}');`).join(''),
     });
   }
-  if (ids.gtmId) {
-    out.push({
+  return out;
+}
+
+/**
+ * Google Tag Manager loads on every public page (so Google can detect it) in
+ * Consent Mode v2: everything starts "denied" (no cookies, cookieless pings
+ * only) unless this device already accepted the notice. Accepting later sends
+ * a consent update (see components/tracking/Tracking.tsx).
+ */
+export function gtmScripts(ids: TrackingIds): PixelScript[] {
+  if (!ids.gtmId) return [];
+  return [
+    {
       id: 'fa-gtm',
       code:
-        'window.dataLayer=window.dataLayer||[];' +
-        // The gtag block above already defines gtag + consent when GA/Ads ids exist.
-        (googleIds.length > 0
-          ? ''
-          : "function gtag(){dataLayer.push(arguments);}window.gtag=window.gtag||gtag;" +
-            "gtag('consent','default',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});" +
-            "gtag('js',new Date());") +
+        'window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=window.gtag||gtag;' +
+        "var faOk=false;try{faOk=localStorage.getItem('fa_consent')==='granted';}catch(e){}" +
+        "var faC=faOk?'granted':'denied';" +
+        "gtag('consent','default',{ad_storage:faC,analytics_storage:faC,ad_user_data:faC,ad_personalization:faC,wait_for_update:500});" +
+        "gtag('js',new Date());" +
         "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
-    });
-    out.push({ id: 'fa-gtm-src', src: `https://www.googletagmanager.com/gtm.js?id=${ids.gtmId}` });
-  }
-  return out;
+    },
+    { id: 'fa-gtm-src', src: `https://www.googletagmanager.com/gtm.js?id=${ids.gtmId}` },
+  ];
 }

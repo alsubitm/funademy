@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
-import { pixelScripts } from '@/lib/tracking-scripts';
+import { gtmScripts, pixelScripts } from '@/lib/tracking-scripts';
 import {
   ATTR_KEY, CONSENT_KEY, captureAttribution, getAttribution, getConsent, metaClickCookie, parseAttribution, setConsent, track, trackPageView,
 } from '@/lib/tracking';
@@ -69,7 +69,7 @@ describe('tracking ids', () => {
   it('builds base codes only for configured platforms', () => {
     expect(pixelScripts(sanitizeTrackingIds({}))).toEqual([]);
     const scripts = pixelScripts(IDS);
-    expect(scripts.map((s) => s.id)).toEqual(['fa-meta', 'fa-snap', 'fa-tiktok', 'fa-gtag-src', 'fa-gtag', 'fa-gtm', 'fa-gtm-src']);
+    expect(scripts.map((s) => s.id)).toEqual(['fa-meta', 'fa-snap', 'fa-tiktok', 'fa-gtag-src', 'fa-gtag']);
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
@@ -77,21 +77,18 @@ describe('tracking ids', () => {
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';
     expect(gtag).toContain("gtag('config','G-ABC123XYZ')");
     expect(gtag).toContain("gtag('config','AW-1234567890')");
-    expect(scripts.find((s) => s.id === 'fa-gtm-src')?.src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-5NQDNCM2');
-    const gtm = scripts.find((s) => s.id === 'fa-gtm')?.code ?? '';
-    expect(gtm).toContain("event:'gtm.js'");
-    expect(gtm).not.toContain("gtag('js'"); // defined once, by the gtag block
   });
 
-  it('loads Tag Manager on its own (with gtag + consent) when it is the only Google id', () => {
-    const only = sanitizeTrackingIds({ gtmId: 'GTM-5NQDNCM2' });
-    expect(trackingEnabled(only)).toBe(true);
-    const scripts = pixelScripts(only);
+  it('builds Tag Manager separately, starting in denied consent unless this device accepted', () => {
+    expect(gtmScripts(sanitizeTrackingIds({}))).toEqual([]);
+    const scripts = gtmScripts(IDS);
     expect(scripts.map((s) => s.id)).toEqual(['fa-gtm', 'fa-gtm-src']);
-    const gtm = scripts[0].code ?? '';
-    expect(gtm).toContain("gtag('consent','default'");
-    expect(gtm).toContain("gtag('js',new Date())");
-    expect(gtm).toContain("event:'gtm.js'");
+    expect(scripts[1].src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-5NQDNCM2');
+    const code = scripts[0].code ?? '';
+    expect(code).toContain("localStorage.getItem('fa_consent')==='granted'");
+    expect(code).toContain("var faC=faOk?'granted':'denied'");
+    expect(code).toContain("gtag('consent','default',{ad_storage:faC");
+    expect(code).toContain("event:'gtm.js'");
   });
 });
 
@@ -189,7 +186,9 @@ describe('wiring', () => {
     expect(read('app/en/layout.tsx')).toContain('<Tracking lang="en" />');
     const comp = read('components/tracking/Tracking.tsx');
     expect(comp).toContain("const PRIVATE_SEGMENTS = ['/admin', '/instructor'];");
-    expect(comp).toContain("if (consent !== 'granted') return null;");
+    // Without acceptance only Tag Manager (denied consent mode) loads — never the ad pixels.
+    expect(comp).toContain("if (consent !== 'granted') return gtm;");
+    expect(comp).toContain('if (isPrivate) return null;');
   });
 
   it('conversions fire at the right moments', () => {

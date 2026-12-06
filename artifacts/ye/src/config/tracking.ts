@@ -53,4 +53,4 @@ export function sanitizeTrackingIds(raw: Partial<Record<keyof typeof RAW, string
 export const TRACKING: TrackingIds = sanitizeTrackingIds(RAW);
 
 export const trackingEnabled = (ids: TrackingIds = TRACKING) =>
-  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.ga4Id || ids.googleAdsId || ids.gtmId);
+  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.ga4Id || ids.googleAdsId);
