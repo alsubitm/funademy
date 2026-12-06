@@ -1,0 +1,74 @@
+name: Uptime check (funademy.io)
+
+# Every 10 minutes: open the site's health page. This also keeps the
+# autoscale server awake so background jobs keep running (unpaid seat holds,
+# trial and renewal reminders, see artifacts/ye/src/lib/maintenance.ts).
+# If the site is down after 3 tries, open ONE issue that mentions the owner
+# (GitHub emails him and notifies the GitHub app). When it is back, the issue
+# is closed automatically. Free for public repositories.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check https://funademy.io/svc/status
+        id: check
+        run: |
+          ok=false
+          for attempt in 1 2 3; do
+            body=$(curl -fsS --max-time 25 https://funademy.io/svc/status || true)
+            if echo "$body" | grep -q '"ok":true'; then ok=true; break; fi
+            echo "Attempt $attempt failed: ${body:-no response}"
+            [ "$attempt" -lt 3 ] && sleep 30
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "Site healthy: $ok"
+
+      - name: Alert the owner (open one issue)
+        if: steps.check.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh label create uptime --repo "$GITHUB_REPOSITORY" --color B60205 --description "funademy.io uptime alerts" 2>/dev/null || true
+            gh issue create --repo "$GITHUB_REPOSITORY" --label uptime \
+              --title "🔴 funademy.io is down" \
+              --body "$(printf '%s\n' \
+                '@alsubitm الموقع funademy.io لا يستجيب منذ '"$(date -u +'%Y-%m-%d %H:%M')"' UTC (بعد ٣ محاولات).' \
+                '' \
+                'ماذا تفعل:' \
+                '1. افتح Replit ← تطبيقك ← Publishing/Deployments وتحقق من حالة النشر.' \
+                '2. إذا كان النشر متوقفاً أو فاشلاً، أعد النشر (Republish).' \
+                '3. أرسل لـ Claude صورة من الخطأ إن وجد.' \
+                '' \
+                'سيُغلق هذا التنبيه تلقائياً عندما يعود الموقع.' \
+                '' \
+                'The site did not answer https://funademy.io/svc/status after 3 tries. This issue closes itself when the site is back.')"
+          else
+            echo "An uptime alert is already open; not opening another."
+          fi
+          exit 1
+
+      - name: Close the alert when the site is back
+        if: steps.check.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "✅ funademy.io is back up ($(date -u +'%Y-%m-%d %H:%M') UTC). / الموقع عاد يعمل."
+          done

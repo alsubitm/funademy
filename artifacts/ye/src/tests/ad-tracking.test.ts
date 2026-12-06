@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
-import { sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
+import { TRACKING, sanitizeTrackingIds, trackingEnabled } from '@/config/tracking';
 import { gtmScripts, pixelScripts } from '@/lib/tracking-scripts';
 import {
   ATTR_KEY, CONSENT_KEY, captureAttribution, getAttribution, getConsent, metaClickCookie, parseAttribution, setConsent, track, trackPageView,
@@ -56,6 +56,11 @@ afterEach(() => {
 });
 
 describe('tracking ids', () => {
+  it('uses the owner\'s real Meta Pixel (6 Dec 2026)', () => {
+    expect(TRACKING.metaPixelId).toBe('1186143153793591');
+    expect(trackingEnabled()).toBe(true);
+  });
+
   it('accepts only exact id formats, so nothing can be injected into the base codes', () => {
     expect(IDS).toMatchObject({ metaPixelId: '123456789012345', ga4Id: 'G-ABC123XYZ', googleAdsId: 'AW-1234567890' });
     const bad = sanitizeTrackingIds({

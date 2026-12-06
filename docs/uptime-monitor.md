@@ -1,4 +1,20 @@
-# Website uptime alerts (UptimeRobot)
+# Website uptime alerts
+
+## Already set up for you (GitHub, Dec 2026)
+
+A free check now runs **every 10 minutes from GitHub**
+(`.github/workflows/uptime.yml`). It opens https://funademy.io/svc/status,
+which also keeps the background jobs running. If the site does not answer
+after 3 tries, it opens **one issue** in the GitHub repository titled
+«🔴 funademy.io is down» that mentions you, so GitHub **emails you** and the
+GitHub app notifies your phone. When the site is back, the issue closes itself.
+
+Nothing to do. Optional: install the GitHub app on your phone and turn on
+notifications, so you see an alert even faster than email.
+
+## Optional: UptimeRobot (5-minute checks, SMS alerts)
+
+The steps below add a second, faster monitor if you ever want one.
 
 This guide sets up a free service that checks the FunAdemy website every
 5 minutes and tells you on your phone if it stops working.
