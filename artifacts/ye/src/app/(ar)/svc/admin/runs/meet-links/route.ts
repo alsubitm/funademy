@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
         .filter((a) => a.instructor.active !== false && a.instructor.email)
         .map((a) => a.instructor.email);
       const event = await createClassSeriesMeet({
-        summary: `FunAdemy — ${run.program.nameAr} · ${WEEKDAYS_AR[run.weekday]} ${run.time}`,
+        summary: `FunAdemy — ${run.program.nameEn} · ${WEEKDAYS_AR[run.weekday]} ${run.time}`,
         description: `حصة FunAdemy الأسبوعية أونلاين — ${run.program.nameAr} / ${run.program.nameEn}${run.titleAr ? ` — ${run.titleAr}` : ''}.\nرابط ثابت لكل حصص هذه الدفعة.`,
         firstStart: dates[0],
         lastStart: dates[dates.length - 1],

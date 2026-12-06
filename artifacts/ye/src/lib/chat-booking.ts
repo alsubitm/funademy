@@ -99,7 +99,8 @@ export async function createTrialBooking(input: TrialInput) {
       if (guestEmail) await addAttendeeToEvent(existing.calendarEventId, guestEmail).catch(() => {});
     } else {
       meet = await createMeetEvent({
-        summary: `حصة تجريبية FunAdemy — ${slot.program.nameAr}`,
+        // Programmes are named by their English e² names everywhere (owner decision, 6 Dec 2026).
+        summary: `حصة تجريبية FunAdemy — ${slot.program.nameEn}`,
         description: slot.format === 'online' ? `حصة تجريبية عبر الإنترنت — ${slot.program.nameEn}` : `حصة تجريبية حضورية في الرياض\nالبرنامج: ${slot.program.nameAr} / ${slot.program.nameEn}\n${classroomLocation(slot.location, 'ar')}\nالبحث عن المقر في الخرائط: ${classroomMapUrl(slot.location)}`,
         inPerson: slot.format !== 'online',
         location: slot.format === 'online' ? undefined : slot.location,

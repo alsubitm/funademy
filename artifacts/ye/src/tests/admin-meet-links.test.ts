@@ -115,7 +115,8 @@ describe('POST /svc/admin/runs/meet-links', () => {
     expect(calendar.createClassSeriesMeet).toHaveBeenCalledTimes(2);
     const forA = calendar.createClassSeriesMeet.mock.calls.map((c) => c[0]).find((o) => o.requestId.includes(`run-${ids.a}-`));
     const sessions = await prisma.classSession.findMany({ where: { courseRunId: ids.a }, orderBy: { date: 'asc' } });
-    expect(forA).toMatchObject({ summary: 'FunAdemy — برنامج الرابط · الثلاثاء 17:00', attendeeEmails: [`${RUN}@example.test`], durationMin: 60 });
+    expect(forA).toMatchObject({ summary: 'FunAdemy — Meet Prog · الثلاثاء 17:00', // English e² names (owner decision)
+      attendeeEmails: [`${RUN}@example.test`], durationMin: 60 });
     expect(forA.firstStart.toISOString()).toBe(sessions[0].date.toISOString());
     expect(forA.lastStart.toISOString()).toBe(sessions[sessions.length - 1].date.toISOString());
     for (const name of ['a', 'b']) {
