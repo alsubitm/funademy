@@ -1,4 +1,4 @@
-import { addOneMonth } from '@/lib/billing';
+import { applyRenewalInTx } from '@/lib/renewal-core';
 import { cancelMoyasarInvoice, reconcilePaymentCreation, verifyPayment, type PaymentProvider, PAYMENT_PROVIDERS } from '@/lib/payments';
 import { prisma, withDbRetry } from '@/lib/db';
 import { createKitShipmentInTx } from '@/lib/kit-delivery';
@@ -162,15 +162,18 @@ export async function finalizePayment(paymentId: number): Promise<FinalizeOutcom
       }
     } else {
       // renewal — recompute the covered period from the CURRENT paidThrough.
+      // A paused enrollment is reactivated (re-taking its seat if it was released).
       for (const item of freshPayment.items) {
         if (item.enrollmentId == null) { issue = 'enrollment_missing'; continue; }
-        await tx.$queryRaw`SELECT id FROM ye_enrollments WHERE id = ${item.enrollmentId} FOR UPDATE`;
-        const enr = await tx.enrollment.findUnique({ where: { id: item.enrollmentId } });
-        if (!enr || enr.status !== 'active') { issue = 'enrollment_state_conflict'; continue; }
-        const base = enr.paidThrough && enr.paidThrough > now ? enr.paidThrough : now;
-        const periodEnd = addOneMonth(base);
-        await tx.enrollment.update({ where: { id: enr.id }, data: { paidThrough: periodEnd } });
-        await tx.paymentItem.update({ where: { id: item.id }, data: { periodStart: base, periodEnd } });
+        const applied = await applyRenewalInTx(tx, item.enrollmentId, now);
+        if (!applied.ok) {
+          issue = applied.issue;
+          if (applied.issue === 'renewal_paid_no_seat') {
+            console.error(`[payments] REFUND REVIEW: renewal payment ${paymentId} settled but enrollment ${item.enrollmentId} lost its seat while paused and its group is full`);
+          }
+          continue;
+        }
+        await tx.paymentItem.update({ where: { id: item.id }, data: { periodStart: applied.periodStart, periodEnd: applied.periodEnd } });
       }
     }
     if (issue) {

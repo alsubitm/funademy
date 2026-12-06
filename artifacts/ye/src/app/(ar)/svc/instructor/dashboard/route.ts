@@ -4,6 +4,7 @@ import { isAdminRequest } from '@/lib/auth';
 import { currentInstructor } from '@/lib/instructor-auth';
 import { joinUrlFor } from '@/lib/portal-sessions';
 import { compareRuns } from '@/lib/run-label';
+import { kitsByEnrollment } from '@/lib/kit-status';
 
 export const dynamic = 'force-dynamic';
 export async function GET() {
@@ -19,8 +20,9 @@ export async function GET() {
         active: true, startDate: true, endDate: true,
         weekday: true, time: true, format: true, meetingUrl: true,
         program: { select: { nameEn: true } },
-        enrollments: { where: { status: 'active' }, select: {
-          status: true, student: { select: { id: true, firstName: true, birthYear: true } },
+        // Paused children stay on the list, marked «موقوف», so the instructor knows why they are missing.
+        enrollments: { where: { status: { in: ['active', 'paused'] } }, orderBy: { id: 'asc' }, select: {
+          id: true, status: true, paidThrough: true, student: { select: { id: true, firstName: true, birthYear: true } },
         } },
         sessions: { orderBy: { date: 'asc' }, select: {
           id: true, date: true, status: true, note: true, meetingUrl: true,
@@ -31,6 +33,7 @@ export async function GET() {
         } },
       },
     });
+    const kits = await kitsByEnrollment(runs.flatMap((run) => run.enrollments.map((e) => e.id)));
     return NextResponse.json({
       viewer: instructor ? { id: instructor.id, name: instructor.name, email: instructor.email, role: 'instructor' } :
         { id: null, name: 'Administrator', email: null, role: 'admin' },
@@ -42,7 +45,10 @@ export async function GET() {
         titleAr: run.titleAr, titleEn: run.titleEn, weekday: run.weekday, time: run.time, format: run.format,
         // The group's Google Meet link (online groups only); sessions may override it.
         meetingUrl: run.format === 'online' ? run.meetingUrl : null,
-        students: run.enrollments.map(enrollment => ({ ...enrollment.student, status: enrollment.status })),
+        students: run.enrollments.map(enrollment => ({
+          ...enrollment.student, status: enrollment.status,
+          paidThrough: enrollment.paidThrough, kitStatus: kits.get(enrollment.id)?.status ?? null,
+        })),
         sessions: run.sessions.map(session => ({
           id: session.id, date: session.date, status: session.status, note: session.note,
           joinUrl: joinUrlFor({ meetingUrl: session.meetingUrl, courseRun: run }),

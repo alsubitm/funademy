@@ -7,7 +7,8 @@ import { effectiveMonthlySar } from '@/lib/billing';
 /**
  * Enrollment cart — items live in a signed httpOnly cookie tied to the family
  * session; ALL pricing (monthly fee per run, 10% sibling discount on the class
- * fee from the 2nd item, plus the one-time kit fee for new ONLINE enrollments)
+ * fee for every child after the family's first, plus the one-time kit fee for
+ * new ONLINE enrollments)
  * is computed server-side from the database, never from the client.
  */
 
@@ -124,13 +125,29 @@ export async function kitsAlreadyHeld(familyId: number): Promise<Set<string>> {
 }
 
 /**
+ * Sibling discount is per FAMILY, not per cart line (owner rule: 10% off the
+ * class fee for every child after the first). The "first child" pays full
+ * price: the child with the family's earliest ACTIVE enrollment, or — when no
+ * child is active yet — the child of the cart's top line (highest price).
+ * Every other child gets 10%, also in a later checkout; a first child's second
+ * programme stays at full price. The kit is never discounted.
+ */
+export async function firstChildId(familyId: number): Promise<number | null> {
+  const first = await prisma.enrollment.findFirst({
+    where: { status: 'active', student: { familyId } },
+    orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+    select: { studentId: true },
+  });
+  return first?.studentId ?? null;
+}
+
+/**
  * Validate cart items against the DB (ownership, active run, age eligibility)
- * and price them. Invalid items are dropped. Discount: full price for the
- * item with the highest base price, 10% off every additional item.
+ * and price them. Invalid items are dropped. Discount: see firstChildId().
  */
 export async function priceCart(familyId: number, items: CartItem[]): Promise<PricedCart> {
   const currentYear = new Date().getFullYear();
-  const [family, students, runs, trialBookings, kitHeld] = await Promise.all([
+  const [family, students, runs, trialBookings, kitHeld, activeFirstChild] = await Promise.all([
     prisma.family.findUnique({ where: { id: familyId }, select: { phone: true } }),
     prisma.student.findMany({ where: { familyId, id: { in: items.map((i) => i.studentId) } } }),
     prisma.courseRun.findMany({
@@ -141,6 +158,7 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
       where: { id: { in: items.flatMap((i) => i.trialBookingId ? [i.trialBookingId] : []) } },
     }),
     kitsAlreadyHeld(familyId),
+    firstChildId(familyId),
   ]);
   const sMap = new Map(students.map((s) => [s.id, s]));
   const rMap = new Map(runs.map((r) => [r.id, r]));
@@ -171,11 +189,13 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
     return [{ s, r, trialBookingId: trial?.id }];
   });
 
-  // deterministic order: most expensive first pays full price
+  // deterministic order: most expensive first (its child pays full price when
+  // the family has no active child yet)
   valid.sort((a, b) => b.r.monthlyPriceSar - a.r.monthlyPriceSar || a.s.id - b.s.id);
+  const fullPriceChild = activeFirstChild ?? valid[0]?.s.id;
 
-  const priced: PricedItem[] = valid.map(({ s, r, trialBookingId }, idx) => {
-    const discountPct = idx === 0 ? 0 : SIBLING_DISCOUNT_PCT;
+  const priced: PricedItem[] = valid.map(({ s, r, trialBookingId }) => {
+    const discountPct = s.id === fullPriceChild ? 0 : SIBLING_DISCOUNT_PCT;
     // Sibling discount applies to the class fee only; the kit is charged in full,
     // once per child per programme (also within this cart).
     const kitKey = `${s.id}:${r.programId}`;

@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { createPayment, PAYMENT_PROVIDERS, type PaymentProvider } from '@/lib/payments';
-import { addOneMonth, canRenewBefore, effectiveMonthlySar } from '@/lib/billing';
+import {
+  addOneMonth, canPayRenewalNow, canRenewBefore, effectiveMonthlySar, payWindowOpensAt, renewalPeriodStart,
+} from '@/lib/billing';
+import { isSeatReleased } from '@/lib/enrollment-seat';
+import { applyRenewalInTx } from '@/lib/renewal-core';
 import { originFromRequest } from '@/lib/request-origin';
 import { createPaymentReturnState } from '@/lib/payment-return-state';
 
@@ -14,6 +18,10 @@ export const dynamic = 'force-dynamic';
  * `redirectUrl` and the payment settles via /svc/pay/return (or webhook,
  * see src/lib/pay-core.ts); without credentials it falls back to a clearly
  * flagged simulated payment settled immediately.
+ *
+ * Renewals open 7 days before paidThrough and stay open during the 7 grace
+ * days and while paused (409 too_early otherwise); paying a paused child
+ * reactivates it in the same group (409 no_seat if its released seat is gone).
  */
 export async function POST(req: NextRequest) {
   const familyId = await getFamilyId();
@@ -37,23 +45,41 @@ export async function POST(req: NextRequest) {
     include: { student: { include: { family: true } }, courseRun: { include: { program: true } } },
   });
   if (!enrollment) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  // Only ACTIVE enrollments renew. A pending enrollment's first payment has not
-  // settled yet: renewing it could leave the renewal money with no seat (if the
-  // first payment expires) or have its month overwritten when it settles.
-  if (enrollment.status !== 'active') {
+  // Only ACTIVE or PAUSED enrollments renew (paying reactivates a paused child).
+  // A pending enrollment's first payment has not settled yet: renewing it could
+  // leave the renewal money with no seat (if the first payment expires) or have
+  // its month overwritten when it settles.
+  if (enrollment.status !== 'active' && enrollment.status !== 'paused') {
     return NextResponse.json({ error: 'not_renewable' }, { status: 409 });
   }
+  const now = new Date();
   // No paying for months after the group's last class.
-  if (!canRenewBefore(enrollment.courseRun.endDate, enrollment.paidThrough)) {
+  if (!canRenewBefore(enrollment.courseRun.endDate, enrollment.paidThrough, now)) {
     return NextResponse.json({ error: 'run_ended' }, { status: 409 });
+  }
+  // Pay window (owner decision, 6 Dec 2026): from 7 days before paidThrough,
+  // during grace, and while paused — the same rule as the portal button.
+  if (!canPayRenewalNow(enrollment.paidThrough, enrollment.status, now)) {
+    return NextResponse.json(
+      { error: 'too_early', opensAt: enrollment.paidThrough ? payWindowOpensAt(enrollment.paidThrough) : null },
+      { status: 409 },
+    );
+  }
+  // A paused child whose seat was already released can only come back if the
+  // group still has a free seat — refuse before taking any money.
+  if (
+    enrollment.status === 'paused'
+    && enrollment.courseRun.seatsLeft <= 0
+    && (await isSeatReleased(prisma, enrollment.id))
+  ) {
+    return NextResponse.json({ error: 'no_seat' }, { status: 409 });
   }
 
   const totalSar = Math.round(effectiveMonthlySar(enrollment.monthlyPriceSar, enrollment.discountPct));
 
   // Provisional covered period — recomputed at settlement time for live
   // payments (see pay-core.ts) since settlement can happen later.
-  const now = new Date();
-  const base = enrollment.paidThrough && enrollment.paidThrough > now ? enrollment.paidThrough : now;
+  const base = renewalPeriodStart(enrollment.paidThrough, enrollment.status, now);
   const periodEnd = addOneMonth(base);
 
   const claim = await prisma.$transaction(async (tx) => {
@@ -147,14 +173,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ redirectUrl: payment.redirectUrl, paymentId: record.id });
   }
 
-  // SIMULATED: settle immediately.
-  await prisma.$transaction(async (tx) => {
+  // SIMULATED: settle immediately (same renewal rules as a live settlement).
+  const applied = await prisma.$transaction(async (tx) => {
     await tx.payment.update({
       where: { id: record.id },
       data: { reference: payment.reference, status: 'paid', simulated: true },
     });
-    await tx.enrollment.update({ where: { id: enrollment.id }, data: { paidThrough: periodEnd } });
+    const result = await applyRenewalInTx(tx, enrollment.id, new Date());
+    const [item] = await tx.paymentItem.findMany({ where: { paymentId: record.id }, select: { id: true } });
+    if (result.ok) {
+      await tx.paymentItem.update({ where: { id: item.id }, data: { periodStart: result.periodStart, periodEnd: result.periodEnd } });
+    } else {
+      await tx.payment.update({ where: { id: record.id }, data: { enrollmentIssue: result.issue, enrollmentIssueAt: new Date() } });
+    }
+    return result;
   });
+  if (!applied.ok) {
+    return NextResponse.json({ error: 'payment_received_review', paymentId: record.id }, { status: 409 });
+  }
 
   return NextResponse.json({
     paid: true,
@@ -162,6 +198,6 @@ export async function POST(req: NextRequest) {
     reference: payment.reference,
     paymentId: record.id,
     totalSar,
-    paidThrough: periodEnd,
+    paidThrough: applied.periodEnd,
   });
 }

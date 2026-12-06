@@ -229,6 +229,14 @@ describe('checkout records a payment', () => {
   });
 });
 
+/** The renew button and route only open 7 days before paidThrough (owner decision, 6 Dec 2026). */
+async function makeRenewalDue(enrollmentId: number, daysLeft = 3) {
+  await prisma.enrollment.update({
+    where: { id: enrollmentId },
+    data: { paidThrough: new Date(Date.now() + daysLeft * 24 * 3600 * 1000) },
+  });
+}
+
 describe('renewal', () => {
   const renew = (body: unknown) => renewPOST(jsonReq('/svc/account/renew', 'POST', body));
 
@@ -241,8 +249,21 @@ describe('renewal', () => {
     expect((await renew({ enrollmentId: enrollmentA1, provider: 'visa' })).status).toBe(400);
   });
 
+  it('refuses to renew before the 7-day pay window opens (409 too_early)', async () => {
+    asFamily(familyA.id);
+    const snapshot = await prisma.enrollment.findUnique({ where: { id: enrollmentA1 } });
+    expect(snapshot!.paidThrough!.getTime()).toBeGreaterThan(Date.now() + 8 * 24 * 3600 * 1000);
+    const res = await renew({ enrollmentId: enrollmentA1, provider: 'moyasar_stcpay' });
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.error).toBe('too_early');
+    expect(new Date(json.opensAt).getTime()).toBe(snapshot!.paidThrough!.getTime() - 7 * 24 * 3600 * 1000);
+    expect((await prisma.enrollment.findUnique({ where: { id: enrollmentA1 } }))!.paidThrough).toEqual(snapshot!.paidThrough);
+  });
+
   it('extends paidThrough by one month from the FUTURE paidThrough date', async () => {
     asFamily(familyA.id);
+    await makeRenewalDue(enrollmentA1, 5);
     const beforeEnrollment = await prisma.enrollment.findUnique({ where: { id: enrollmentA1 } });
     const prevPaidThrough = beforeEnrollment!.paidThrough!;
     expect(prevPaidThrough.getTime()).toBeGreaterThan(Date.now()); // still in the future
@@ -850,7 +871,7 @@ describe('admin refund', () => {
 
   it('requires an admin session (401) and validates input (400)', async () => {
     asAdmin(false);
-    expect((await adminPaymentsGET()).status).toBe(401);
+    expect((await adminPaymentsGET(new NextRequest('http://test.local/svc/admin/payments'))).status).toBe(401);
     expect((await refundReq({ id: checkoutPaymentId })).status).toBe(401);
     asAdmin(true);
     expect((await refundReq()).status).toBe(400);
@@ -881,7 +902,7 @@ describe('admin refund', () => {
     expect(p?.status).toBe('refunded');
 
     // Listed as refunded in the admin panel.
-    const list = await (await adminPaymentsGET()).json();
+    const list = await (await adminPaymentsGET(new NextRequest('http://test.local/svc/admin/payments'))).json();
     expect(list.payments.find((x: any) => x.id === checkoutPaymentId)?.status).toBe('refunded');
 
     // Second refund is a no-op success.
@@ -1341,6 +1362,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('renewal without provider credentials fails (402) and paidThrough is untouched', async () => {
+    await makeRenewalDue(enrollmentA1);
     const before = await prisma.enrollment.findUnique({ where: { id: enrollmentA1 } });
     asFamily(familyA.id);
     const res = await renewPOST(jsonReq('/svc/account/renew', 'POST', { enrollmentId: enrollmentA1, provider: 'moyasar_mada' }));
@@ -1385,6 +1407,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
   });
 
   it('live renewal supplies a signed English return URL bound to its payment and family', async () => {
+    await makeRenewalDue(enrollmentA1);
     vi.stubEnv('MOYASAR_SECRET_KEY', 'sk_live_synthetic_fake');
     let hostedBody: Record<string, string> = {};
     vi.spyOn(global, 'fetch').mockImplementation(async (_input, init) => {
@@ -1436,6 +1459,7 @@ describe('production fail-closed (REPLIT_DEPLOYMENT=1)', () => {
     });
 
     const familyId = kind === 'enrollment' ? familyB.id : familyA.id;
+    if (kind === 'renewal') await makeRenewalDue(enrollmentA1);
     asFamily(familyId);
     if (kind === 'enrollment') {
       cookieJar.set(CART_COOKIE, encodeCart(familyId, [{ studentId: studentB1.id, courseRunId: prodRunId }]));

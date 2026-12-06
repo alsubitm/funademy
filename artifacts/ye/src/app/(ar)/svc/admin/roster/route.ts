@@ -4,6 +4,9 @@ import { prisma } from '@/lib/db';
 import { parseNationalId } from '@/lib/learning';
 import { enqueueStudentIdSnapshot, flushOutboxServer, lockStudentRow } from '@/lib/xapiOutbox';
 import { requireAdmin } from '../guard';
+import { renewalPhase } from '@/lib/billing';
+import { seatsReleased } from '@/lib/enrollment-seat';
+import { kitsByEnrollment } from '@/lib/kit-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +21,17 @@ export async function GET(req: NextRequest) {
   const [enrollments, sessions] = await Promise.all([
     prisma.enrollment.findMany({
       where: { courseRunId: runId, status: { in: ['active', 'pending', 'paused'] } },
-      include: { student: { include: { family: { select: { parentName: true, phone: true } } } } },
+      include: { student: { include: { family: { select: { id: true, parentName: true, phone: true } } } } },
       orderBy: { createdAt: 'asc' },
     }),
     prisma.classSession.findMany({ where: { courseRunId: runId }, orderBy: { date: 'asc' } }),
   ]);
+  const ids = enrollments.map((e) => e.id);
+  const [kits, released] = await Promise.all([
+    kitsByEnrollment(ids),
+    seatsReleased(prisma, ids),
+  ]);
+  const now = new Date();
 
   return NextResponse.json({
     roster: enrollments.map((e) => ({
@@ -30,6 +39,12 @@ export async function GET(req: NextRequest) {
       status: e.status,
       monthlyPriceSar: e.monthlyPriceSar,
       discountPct: e.discountPct,
+      // "Paid until" and kit status on the group's student list (panels batch 2).
+      paidThrough: e.paidThrough,
+      phase: renewalPhase(e.paidThrough, e.status, now),
+      seatReleased: released.has(e.id),
+      kit: kits.get(e.id) ?? null,
+      familyId: e.student.family.id,
       student: {
         id: e.student.id,
         firstName: e.student.firstName,
