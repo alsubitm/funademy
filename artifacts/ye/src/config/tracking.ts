@@ -10,7 +10,7 @@
  */
 const RAW = {
   /** Meta Events Manager → Data sources → Pixel ID (15–16 digits). */
-  metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '',
+  metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '1186143153793591', // owner, 6 Dec 2026
   /** Snapchat Ads Manager → Events Manager → Pixel ID (a UUID). */
   snapPixelId: process.env.NEXT_PUBLIC_SNAP_PIXEL_ID ?? '',
   /** TikTok Ads Manager → Tools → Events → Web events → Pixel ID (e.g. C1A2B3…). */
