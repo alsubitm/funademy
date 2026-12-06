@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
       tx.booking.count({ where: { trialAttendance: 'present' } }),
       tx.booking.count({ where: paidTrial }),
       tx.booking.count({ where: { AND: [paidTrial, { trialAttendance: 'present' }] } }),
-      tx.program.findMany({ where: { bookings: { some: {} } }, select: { id: true, nameAr: true }, orderBy: { id: 'asc' } }),
+      tx.program.findMany({ where: { bookings: { some: {} } }, select: { id: true, nameAr: true, nameEn: true }, orderBy: { id: 'asc' } }),
       tx.booking.findFirst({ where: { AND: [where, { id: { gt: bookings[0]?.id ?? page.edge ?? 0 } }] }, select: { id: true } }),
       tx.booking.findFirst({ where: { AND: [where, { id: { lt: bookings.at(-1)?.id ?? page.edge ?? 0 } }] }, select: { id: true } }),
     ]);

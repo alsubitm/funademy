@@ -3,6 +3,23 @@
 import { useEffect, useState } from 'react';
 import { adminListQuery, emptyPagination, useAdminList, useAdminSearch, pick, setAdminParams, type AdminPagination } from './useAdminQuery';
 import { AdminPaging } from './AdminPaging';
+import { formatTrialWhen } from '@/lib/trial-when';
+import { trialWhatsAppUrl } from '@/lib/whatsapp';
+import { ONLINE_PLACE } from '@/lib/class-place';
+
+/** Trial time in Riyadh, in Arabic: «الثلاثاء، ٨ ديسمبر ٢٠٢٦ — ٥:٠٠ م». */
+const fmtTrial = (value: string | null) => (value ? formatTrialWhen(new Date(value), 'ar') : '—');
+
+/** WhatsApp click-to-chat with the child, programme, Riyadh time and Meet link prefilled. */
+export function bookingWhatsAppUrl(b: {
+  phone: string; parentName?: string | null; childFirstName: string; program: { nameEn: string };
+  trialStartsAt: string | null; appointment?: { meetUrl?: string | null } | null;
+}) {
+  return trialWhatsAppUrl(b.phone, {
+    parentName: b.parentName, childName: b.childFirstName, programName: b.program.nameEn,
+    startsAt: b.trialStartsAt, meetUrl: b.appointment?.meetUrl ?? null,
+  });
+}
 
 const B_STATUS = ['all', 'new', 'contacted', 'enrolled', 'converted'] as const;
 const B_OWNER = ['all', 'assigned', 'unassigned'] as const;
@@ -37,15 +54,19 @@ export function BookingsTab() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const params = useAdminSearch();
   const { data, loading, error: loadError, refresh: fetchBookings } = useAdminList<{
-    bookings: any[]; metrics: Metrics; programs: { id: number; nameAr: string }[]; pagination: AdminPagination;
+    bookings: any[]; metrics: Metrics; programs: { id: number; nameAr: string; nameEn?: string }[]; pagination: AdminPagination;
   }>('/svc/admin/bookings', adminListQuery(params, 'b'));
   const bookings = data?.bookings ?? [];
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const pagination = data?.pagination ?? emptyPagination;
   const [programOptions, setProgramOptions] = useState<[string, string][]>([]);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const copyLink = async (id: number, url: string) => {
+    try { await navigator.clipboard.writeText(url); setCopiedId(id); setTimeout(() => setCopiedId(null), 2000); } catch { /* clipboard blocked: the link stays visible */ }
+  };
   useEffect(() => {
     if (data) {
-      setProgramOptions(data.programs.map((p) => [String(p.id), p.nameAr]));
+      setProgramOptions(data.programs.map((p) => [String(p.id), p.nameEn ?? p.nameAr]));
       setMetrics(data.metrics);
     }
   }, [data]);
@@ -158,9 +179,22 @@ export function BookingsTab() {
                 </div>
               </div>
 
-              <div className="text-sm">
-                <div className="font-bold text-[#1C54CB]">{b.program.nameAr}</div>
-                <div className="mt-2"><b>الحصة:</b> {fmtDate(b.trialStartsAt)}</div>
+              <div className="text-sm min-w-0">
+                <div className="font-bold text-[#1C54CB]"><bdi>{b.program.nameEn}</bdi></div>
+                <div className="mt-2"><b>الحصة:</b> {fmtTrial(b.trialStartsAt)} <span className="text-[#5F6B92]">(بتوقيت الرياض)</span></div>
+                {b.slot?.format !== 'in_person' && (
+                  <div className="mt-1" data-testid={`text-booking-meet-${b.id}`}>
+                    <b>{ONLINE_PLACE.ar}:</b>{' '}
+                    {b.appointment?.meetUrl ? (
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <a href={b.appointment.meetUrl} target="_blank" rel="noopener noreferrer" dir="ltr" className="text-[#1C54CB] font-bold underline break-all">{b.appointment.meetUrl.replace(/^https?:\/\//, '')}</a>
+                        <button type="button" onClick={() => void copyLink(b.id, b.appointment.meetUrl)} className="adm-link text-xs" data-testid={`button-copy-meet-${b.id}`}>
+                          {copiedId === b.id ? 'نُسخ ✓' : 'نسخ الرابط'}
+                        </button>
+                      </span>
+                    ) : <span className="text-[#9A5B00] font-bold">لم يُنشأ رابط Meet بعد</span>}
+                  </div>
+                )}
                 <div className="mt-1"><b>الخطوة القادمة:</b> {b.nextAction}</div>
                 <div className="mt-1 text-[#5F6B92]">{fmtDate(b.nextActionAt)}</div>
                 {b.communications?.length > 0 && (
@@ -189,7 +223,7 @@ export function BookingsTab() {
                     onChange={(e) => void update(b.id, { trialAttendance: e.target.value })}
                     className="mt-1 w-full bg-[#F7FAFF] border border-[#DFE5F2] rounded-xl px-3 py-2 text-sm text-[#101A38]"
                   >
-                    <option value="pending">بانتظار التسجيل</option>
+                    <option value="pending">لم يُسجَّل الحضور بعد</option>
                     <option value="present">حضر</option>
                     <option value="absent">لم يحضر</option>
                   </select>
@@ -198,6 +232,14 @@ export function BookingsTab() {
             </div>
 
             <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-[#DFE5F2]">
+              {b.contactConsentAt && !b.converted && bookingWhatsAppUrl(b) && (
+                <a href={bookingWhatsAppUrl(b)!} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 bg-[#1A8D4A] hover:bg-[#157A3F] text-white px-4 py-2 rounded-xl text-sm font-bold min-h-[42px]"
+                  data-testid={`link-booking-whatsapp-${b.id}`}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
+                  واتساب: إرسال الموعد والرابط
+                </a>
+              )}
               {!b.contactConsentAt ? (
                 <span className="bg-[#FFF4E5] text-[#9A5B00] px-4 py-2 rounded-xl text-sm font-bold">يلزم إعادة تأكيد موافقة التواصل</span>
               ) : !b.converted && b.trialAttendance === 'present' ? (
