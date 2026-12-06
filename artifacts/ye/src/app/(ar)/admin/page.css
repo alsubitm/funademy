@@ -175,6 +175,11 @@
     font-weight: 700;
     color: var(--mut);
     flex-shrink: 0;
+    /* Arabic labels must not inherit a cell's monospaced font or letter-spacing
+       (they render stretched: «الـفـتـرة»). */
+    font-family: var(--font-body);
+    letter-spacing: normal;
+    text-transform: none;
   }
   .data-table td > span, .data-table td > select, .data-table td > button {
     margin-inline-start: auto;
@@ -248,7 +253,9 @@
 .adm-bp .admin-content .glow-card h2{color:#FFFDF8}
 .adm-bp .adm-field{min-width:0;max-width:100%}
 .adm-bp .adm-field input,.adm-bp .adm-field select{min-width:0;max-width:100%;width:100%}
-.adm-bp .data-table td{overflow-wrap:anywhere}
+/* break-word (not anywhere): only an over-long token may wrap, so table
+   columns keep whole words and numbers («1380», «نشطة») on one line. */
+.adm-bp .data-table td{overflow-wrap:break-word;word-break:normal}
 .adm-bp :focus-visible{outline:3px solid var(--purple);outline-offset:2px;border-radius:10px}
 .adm-skip{position:absolute;inset-inline-start:12px;top:-60px;z-index:80;background:var(--navy);color:var(--yellow);padding:10px 16px;border-radius:10px;font-weight:700}
 .adm-skip:focus{top:12px}

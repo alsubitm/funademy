@@ -18,7 +18,7 @@ export default async function AdminPage() {
 
   const programs = await prisma.program.findMany({ 
     orderBy: { position: 'asc' },
-    select: { id: true, nameAr: true }
+    select: { id: true, nameAr: true, nameEn: true }
   });
   
   return <AdminDashboard programs={programs} />;

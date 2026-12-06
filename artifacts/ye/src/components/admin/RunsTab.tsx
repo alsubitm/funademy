@@ -6,6 +6,8 @@ import { adminListQuery, emptyPagination, useAdminList, useAdminSearch, pick, se
 import { AdminPaging } from './AdminPaging';
 import { TimetableBuilder } from './TimetableBuilder';
 import { MeetLinksButton } from './MeetLinksButton';
+import { NEW_RUN_DEFAULTS, showsLocationField } from '@/lib/run-defaults';
+import { programName } from '@/lib/run-label';
 
 const R_STATE = ['all', 'active', 'inactive'] as const;
 const R_SEATS = ['all', 'available', 'full'] as const;
@@ -49,13 +51,14 @@ export function RunsTab({ programs }: { programs: any[] }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [weekday, setWeekday] = useState('0');
-  const [time, setTime] = useState('17:00');
-  const [format, setFormat] = useState('in_person');
-  const [location, setLocation] = useState('');
-  const [capacity, setCapacity] = useState('12');
-  const [price, setPrice] = useState('1380');
+  // January 2027 is online only: new groups default to online, 8 seats, no venue.
+  const [time, setTime] = useState<string>(NEW_RUN_DEFAULTS.time);
+  const [format, setFormat] = useState<string>(NEW_RUN_DEFAULTS.format);
+  const [location, setLocation] = useState<string>(NEW_RUN_DEFAULTS.location);
+  const [capacity, setCapacity] = useState<string>(NEW_RUN_DEFAULTS.capacity);
+  const [price, setPrice] = useState<string>(NEW_RUN_DEFAULTS.monthlyPriceSar);
   // Suggested kit fee for online runs (owner decision Nov 2026: 570 SAR incl. VAT + SMSA delivery).
-  const [kitFee, setKitFee] = useState('570');
+  const [kitFee, setKitFee] = useState<string>(NEW_RUN_DEFAULTS.kitFeeSar);
   const [meetUrl, setMeetUrl] = useState('');
 
   // drill-down
@@ -286,12 +289,12 @@ export function RunsTab({ programs }: { programs: any[] }) {
         <button onClick={() => setOpenSession(null)} className="text-[#1C54CB] font-bold flex items-center gap-2">→ رجوع إلى الدفعة</button>
         <div className="bg-white p-6 rounded-[24px] border border-[#DFE5F2] shadow-[0_8px_30px_rgba(7,17,42,0.04)]">
           <h2 className="text-xl font-display font-bold text-[#101A38]">تحضير جلسة {fmtDate(openSession.date)}</h2>
-          <p className="text-sm text-[#5F6B92] mt-1">{openRun.program?.nameAr} · {WEEKDAYS_AR[openRun.weekday]} {openRun.time}</p>
+          <p className="text-sm text-[#5F6B92] mt-1"><bdi>{programName(openRun.program)}</bdi> · {WEEKDAYS_AR[openRun.weekday]} {openRun.time}</p>
           <form onSubmit={saveSessionLinks} className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-[#DFE5F2]">
             {openRun.format === 'online' && (
               <div>
                 <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رابط اجتماع خاص بهذه الجلسة (يتجاوز رابط الدفعة — اختياري)</label>
-                <input type="url" value={sMeet} onChange={(e) => setSMeet(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder={openRun.meetingUrl || 'https://zoom.us/j/...'} />
+                <input type="url" value={sMeet} onChange={(e) => setSMeet(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder={openRun.meetingUrl || NEW_RUN_DEFAULTS.meetingUrlPlaceholder} />
               </div>
             )}
             <div>
@@ -344,8 +347,8 @@ export function RunsTab({ programs }: { programs: any[] }) {
         <div className="bg-white p-6 rounded-[24px] border border-[#DFE5F2] shadow-[0_8px_30px_rgba(7,17,42,0.04)]">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <h2 className="text-2xl font-display font-bold text-[#101A38]">{openRun.program?.nameAr} — {openRun.titleAr || fmtDate(openRun.startDate)}</h2>
-              <p className="text-sm text-[#5F6B92] mt-1">{WEEKDAYS_AR[openRun.weekday]} {openRun.time} · {openRun.format === 'in_person' ? 'حضوري' : 'أونلاين'}{openRun.location ? ` · ${openRun.location}` : ''} · السعة {openRun.capacity} · {openRun.monthlyPriceSar} ر.س/شهر{openRun.format === 'online' ? ` · الطقم ${openRun.kitFeeSar ?? 0} ر.س` : ''}</p>
+              <h2 className="text-2xl font-display font-bold text-[#101A38]"><bdi>{programName(openRun.program)}</bdi> · {WEEKDAYS_AR[openRun.weekday]} {openRun.time}</h2>
+              <p className="text-sm text-[#5F6B92] mt-1">{openRun.titleAr ? `${openRun.titleAr} · ` : ''}{openRun.format === 'in_person' ? 'حضوري' : 'أونلاين عبر Google Meet'}{openRun.format === 'in_person' && openRun.location ? ` · ${openRun.location}` : ''} · السعة {openRun.capacity} · {openRun.monthlyPriceSar} ر.س/شهر{openRun.format === 'online' ? ` · الطقم ${openRun.kitFeeSar ?? 0} ر.س` : ''}</p>
             </div>
             <button onClick={() => (editing ? setEditing(false) : startEdit(openRun))} className="text-[#1C54CB] font-bold text-sm bg-[#F0F5FF] px-4 py-2 rounded-xl hover:bg-[#E0EBFF] transition-colors">
               {editing ? 'إلغاء' : 'تعديل الدفعة'}
@@ -369,10 +372,12 @@ export function RunsTab({ programs }: { programs: any[] }) {
                 <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">السعر الشهري (ر.س)</label>
                 <input type="number" value={ePrice} onChange={(e) => setEPrice(e.target.value)} className="input-hq font-mono text-center" min="0" required />
               </div>
-              <div>
-                <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">الموقع</label>
-                <input value={eLoc} onChange={(e) => setELoc(e.target.value)} className="input-hq" />
-              </div>
+              {showsLocationField(openRun.format) && (
+                <div>
+                  <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">الموقع</label>
+                  <input value={eLoc} onChange={(e) => setELoc(e.target.value)} className="input-hq" />
+                </div>
+              )}
               {openRun.format === 'online' && (
                 <div>
                   <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رسوم الطقم — مرة واحدة مع الشهر الأول (ر.س)</label>
@@ -381,8 +386,8 @@ export function RunsTab({ programs }: { programs: any[] }) {
               )}
               {openRun.format === 'online' && (
                 <div className="sm:col-span-2">
-                  <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رابط الاجتماع (Zoom/Meet)</label>
-                  <input type="url" value={eMeet} onChange={(e) => setEMeet(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder="https://zoom.us/j/..." />
+                  <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رابط الحصة (Google Meet)</label>
+                  <input type="url" value={eMeet} onChange={(e) => setEMeet(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder={NEW_RUN_DEFAULTS.meetingUrlPlaceholder} />
                 </div>
               )}
               <div className="flex items-end">
@@ -467,7 +472,7 @@ export function RunsTab({ programs }: { programs: any[] }) {
           <div className="lg:col-span-2">
             <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">البرنامج</label>
             <select value={programId} onChange={(e) => setProgramId(e.target.value)} className="input-hq">
-              {programs.map((p) => <option key={p.id} value={p.id}>{p.nameAr}</option>)}
+              {programs.map((p) => <option key={p.id} value={p.id}>{programName(p)}</option>)}
             </select>
           </div>
           <div className="lg:col-span-2">
@@ -494,9 +499,9 @@ export function RunsTab({ programs }: { programs: any[] }) {
           </div>
           <div>
             <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">النوع</label>
-            <select value={format} onChange={(e) => setFormat(e.target.value)} className="input-hq">
+            <select value={format} onChange={(e) => setFormat(e.target.value)} className="input-hq" data-testid="select-new-run-format">
+              <option value="online">أونلاين (Google Meet)</option>
               <option value="in_person">حضوري</option>
-              <option value="online">أونلاين</option>
             </select>
           </div>
           <div>
@@ -507,7 +512,7 @@ export function RunsTab({ programs }: { programs: any[] }) {
             <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">السعر الشهري (ر.س)</label>
             <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="input-hq font-mono text-center" min="0" required />
           </div>
-          {format === 'in_person' && (
+          {showsLocationField(format) && (
             <div className="lg:col-span-3">
               <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">الموقع (اختياري)</label>
               <input value={location} onChange={(e) => setLocation(e.target.value)} className="input-hq" placeholder="مثال: مدرسة أطياف، حي الصحافة..." />
@@ -522,8 +527,8 @@ export function RunsTab({ programs }: { programs: any[] }) {
           )}
           {format === 'online' && (
             <div className="lg:col-span-3">
-              <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رابط الاجتماع (Zoom/Meet — اختياري)</label>
-              <input type="url" value={meetUrl} onChange={(e) => setMeetUrl(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder="https://zoom.us/j/..." />
+              <label className="block text-[13px] font-bold text-[#5F6B92] mb-2">رابط الحصة (Google Meet — اختياري، أو من زر «روابط Meet للدفعات»)</label>
+              <input type="url" value={meetUrl} onChange={(e) => setMeetUrl(e.target.value)} className="input-hq font-mono text-sm" dir="ltr" placeholder={NEW_RUN_DEFAULTS.meetingUrlPlaceholder} />
             </div>
           )}
           <div className="lg:col-span-4 flex justify-end">
@@ -543,7 +548,7 @@ export function RunsTab({ programs }: { programs: any[] }) {
           <span>البرنامج</span>
           <select value={rProgram} onChange={(e) => setAdminParams({ rprogram: e.target.value })} data-testid="select-runs-program">
             <option value="all">كل البرامج</option>
-            {programs.map((p) => <option key={p.id} value={String(p.id)}>{p.nameAr}</option>)}
+            {programs.map((p) => <option key={p.id} value={String(p.id)}>{programName(p)}</option>)}
           </select>
         </label>
         <label className="adm-field">
@@ -575,7 +580,7 @@ export function RunsTab({ programs }: { programs: any[] }) {
             {visibleRuns.map((r) => (
               <tr key={r.id} data-testid={`row-run-${r.id}`} className={!r.active ? 'opacity-60 bg-[#F7FAFF]' : ''}>
                 <td data-label="البرنامج">
-                  <div className="font-display font-bold text-[15px]" style={{ color: r.program?.color || '#1C54CB' }}>{r.program?.nameAr}</div>
+                  <div className="font-display font-bold text-[15px]" style={{ color: r.program?.color || '#1C54CB' }}><bdi>{programName(r.program)}</bdi></div>
                   <div className="text-xs text-[#5F6B92] mt-0.5">{r.titleAr || '-'}</div>
                 </td>
                 <td data-label="الجدول" className="text-sm font-bold text-[#101A38]">{WEEKDAYS_AR[r.weekday]} <span className="font-mono">{r.time}</span></td>

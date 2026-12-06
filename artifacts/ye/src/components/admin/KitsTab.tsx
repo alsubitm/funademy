@@ -6,6 +6,7 @@ type Shipment = {
   id: number;
   studentName: string;
   programAr: string;
+  programEn?: string;
   kitCode: string;
   kitFeeSar: number;
   recipientName: string;
@@ -110,7 +111,7 @@ export function KitsTab() {
             <article key={s.id} className="bg-white border border-[#DFE5F2] rounded-2xl p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="font-bold text-[#101A38]">
-                  {s.studentName} — {s.programAr} <span className="font-mono text-xs text-[#5F6B92]">{s.kitCode}</span>
+                  {s.studentName} — <bdi>{s.programEn ?? s.programAr}</bdi> <span className="font-mono text-xs text-[#5F6B92]">{s.kitCode}</span>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
               </div>

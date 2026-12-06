@@ -46,7 +46,7 @@ export function AdminLogin() {
               <KiteMark size={50} dark full={false} className="relative z-10" />
             </div>
             <Wordmark lang="ar" className="text-3xl mb-2" style={{ color: '#fff', '--wm-fun': '#FFCA17', '--wm-ademy': '#fff' } as React.CSSProperties} />
-            <p className="text-[#9FC0FF] text-sm font-mono tracking-widest mt-1 uppercase">Mission Control</p>
+            <p className="text-[#9FC0FF] text-sm font-bold mt-1">لوحة الإدارة</p>
           </div>
           
           <form onSubmit={handleSubmit} className="space-y-6">

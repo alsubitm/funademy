@@ -1,17 +1,22 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { runWhen } from '@/lib/run-label';
 
 export type RunOption = {
   id: number;
   titleAr: string | null;
   time: string;
+  weekday?: number;
   startDate: string;
-  program: { id: number; nameAr: string };
+  program: { id: number; nameAr: string; nameEn?: string };
 };
 
-export function runLabel(r: RunOption) {
-  return `${r.program?.nameAr} — ${r.titleAr || r.time} · #${r.id}`;
+/** «Bricks Challenge · الأحد 17:00 · دفعة يناير ٢٠٢٧ · #12» (same naming as `runLabel()`). */
+export function runOptionLabel(r: RunOption) {
+  const name = r.program?.nameEn ?? r.program?.nameAr ?? '';
+  const when = r.weekday != null ? runWhen({ weekday: r.weekday, time: r.time }, 'ar') : r.time;
+  return `${[name, when, r.titleAr].filter(Boolean).join(' · ')} · #${r.id}`;
 }
 
 /** Parse a positive int4 ID from a URL param; anything else is ignored. */
@@ -141,8 +146,8 @@ export function RunPicker({ value, onChange }: { value: RunOption | null; onChan
         aria-activedescendant={open && runs[active] ? `${listId}-${runs[active].id}` : undefined}
         autoComplete="off"
         className="input-hq"
-        placeholder={value ? runLabel(value) : 'ابحث بالبرنامج أو العنوان أو الوقت أو #الرقم…'}
-        value={open ? query : value ? runLabel(value) : ''}
+        placeholder={value ? runOptionLabel(value) : 'ابحث بالبرنامج أو العنوان أو الوقت أو #الرقم…'}
+        value={open ? query : value ? runOptionLabel(value) : ''}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
@@ -164,7 +169,7 @@ export function RunPicker({ value, onChange }: { value: RunOption | null; onChan
                 onMouseEnter={() => setActive(i)}
                 className={`px-4 py-2.5 cursor-pointer text-sm font-bold ${i === active ? 'bg-[#F0F5FF] text-[#1C54CB]' : 'text-[#101A38]'}`}
               >
-                {runLabel(r)}
+                {runOptionLabel(r)}
               </li>
             ))}
           </ul>
