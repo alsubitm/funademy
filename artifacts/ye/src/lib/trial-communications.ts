@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { sendCalendarNotice } from '@/lib/google-calendar';
 import { siteUrl } from '@/lib/site-url';
+import { trialReminderDescription, trialReminderSummary } from '@/lib/trial-reminder';
 import { randomUUID } from 'crypto';
 
 const MAX_ATTEMPTS = 5;
@@ -71,12 +72,15 @@ export async function processDueTrialCommunications(now = new Date()) {
         startsAt: now,
         attendeeEmail,
         summary: isReminder
-          ? `تذكير بحصة ${item.booking.childFirstName} التجريبية — FunAdemy`
+          ? trialReminderSummary(item.booking.childFirstName)
           : `الخطوة التالية بعد حصة ${item.booking.childFirstName} — FunAdemy`,
+        // Riyadh date and time in Arabic (was a raw UTC timestamp).
         description: isReminder
-          ? `موعد الحصة: ${item.booking.trialStartsAt?.toISOString() ?? ''}\nرابط الدخول: ${
-              (await prisma.appointment.findFirst({ where: { bookingId: item.bookingId }, select: { meetUrl: true } }))?.meetUrl ?? ''
-            }`
+          ? trialReminderDescription({
+              startsAt: item.booking.trialStartsAt,
+              programName: item.booking.program.nameEn,
+              meetUrl: (await prisma.appointment.findFirst({ where: { bookingId: item.bookingId }, select: { meetUrl: true } }))?.meetUrl ?? null,
+            })
           : `سعدنا بحضور ${item.booking.childFirstName}. أكمل التسجيل والدفع من هنا:\n${enrollmentUrl}`,
       });
       await prisma.trialCommunication.updateMany({

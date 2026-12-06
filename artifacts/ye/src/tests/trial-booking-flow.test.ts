@@ -118,7 +118,8 @@ describe.each(['ar', 'en'] as const)('trial booking flow (%s)', (lang) => {
       6, 1, 'online', 1, null, details, family, { when: 'WHEN-RIYADH', meetUrl, emailInvite: false },
     ]);
     expect(html).toContain(d.successTitle);
-    expect(html).toContain(program[lang === 'ar' ? 'nameAr' : 'nameEn']);
+    // English e² programme names on Arabic pages too (owner decision, 6 Dec 2026).
+    expect(html).toContain(program.nameEn);
     expect(html).toContain('WHEN-RIYADH');
     expect(html).toContain(d.onlineTitle);
     if (meetUrl) expect(html).toContain(`href="${meetUrl}"`);

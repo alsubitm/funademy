@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { WEEKDAYS_AR } from '@/lib/constants';
 
-type Program = { id: number; nameAr: string; ageMin?: number; ageMax?: number };
+type Program = { id: number; nameAr: string; nameEn?: string; ageMin?: number; ageMax?: number };
 
 /**
  * Create a whole timetable of groups in one step: choose days and times, then
@@ -170,7 +170,7 @@ export function TimetableBuilder({ programs, onCreated }: { programs: Program[];
                   return (
                     <button key={p.id} type="button" aria-pressed={on} onClick={() => toggleProgram(s.key, p.id)}
                       className="px-3 py-1.5 rounded-full text-sm font-bold border" style={chip(on)}>
-                      {p.nameAr}{p.ageMin != null && p.ageMax != null ? ` (${p.ageMin}–${p.ageMax})` : ''}
+                      <bdi>{p.nameEn ?? p.nameAr}</bdi>{p.ageMin != null && p.ageMax != null ? ` (${p.ageMin}–${p.ageMax})` : ''}
                     </button>
                   );
                 })}

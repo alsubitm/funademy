@@ -31,7 +31,7 @@ export function KpisTab() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <div className="w-8 h-8 border-4 border-[#DFE5F2] border-t-[#1C54CB] rounded-full animate-spin"></div>
-      <div className="text-[#5F6B92] font-bold font-mono tracking-widest text-sm uppercase">LOADING...</div>
+      <div className="text-[#5F6B92] font-bold text-sm">جارٍ التحميل…</div>
     </div>
   );
 

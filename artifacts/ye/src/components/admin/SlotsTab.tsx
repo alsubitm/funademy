@@ -85,7 +85,7 @@ export function SlotsTab({ programs }: { programs: any[] }) {
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <div className="w-8 h-8 border-4 border-[#DFE5F2] border-t-[#1C54CB] rounded-full animate-spin"></div>
-      <div className="text-[#5F6B92] font-bold font-mono tracking-widest text-sm uppercase">LOADING...</div>
+      <div className="text-[#5F6B92] font-bold text-sm">جارٍ التحميل…</div>
     </div>
   );
 
@@ -113,7 +113,7 @@ export function SlotsTab({ programs }: { programs: any[] }) {
           <div className="lg:col-span-2">
             <label className="block text-[13px] font-bold text-[#5F6B92] mb-2 uppercase tracking-wide">البرنامج</label>
             <select value={programId} onChange={e => setProgramId(e.target.value)} className="input-hq">
-              {programs.map(p => <option key={p.id} value={p.id}>{p.nameAr}</option>)}
+              {programs.map(p => <option key={p.id} value={p.id}>{p.nameEn ?? p.nameAr}</option>)}
             </select>
           </div>
           <div>
@@ -169,7 +169,7 @@ export function SlotsTab({ programs }: { programs: any[] }) {
           <tbody>
             {slots.map(s => (
               <tr key={s.id} className={!s.active ? 'opacity-60 bg-[#F7FAFF]' : ''}>
-                <td data-label="البرنامج" className="font-display font-bold text-[15px] text-[#1C54CB]">{s.program?.nameAr}</td>
+                <td data-label="البرنامج" className="font-display font-bold text-[15px] text-[#1C54CB]"><bdi>{s.program?.nameEn ?? s.program?.nameAr}</bdi></td>
                 <td data-label="اليوم والوقت">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-[#101A38] bg-[#F7FAFF] px-2 py-1 rounded-md border border-[#DFE5F2]">{WEEKDAYS_AR[s.weekday]}</span>

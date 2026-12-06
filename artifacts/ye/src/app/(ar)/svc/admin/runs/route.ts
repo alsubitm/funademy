@@ -35,8 +35,8 @@ export async function GET(req: NextRequest) {
       where: { AND: [where, { id: page.id }] },
       take: page.take + 1,
       select: {
-        id: true, titleAr: true, time: true, startDate: true,
-        program: { select: { id: true, nameAr: true } },
+        id: true, titleAr: true, time: true, weekday: true, startDate: true,
+        program: { select: { id: true, nameAr: true, nameEn: true } },
       },
       orderBy: { id: 'desc' },
     });
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
       where: { AND: [where, { id: page.id }] },
       take: page.take,
       include: {
-        program: { select: { id: true, nameAr: true, color: true } },
+        program: { select: { id: true, nameAr: true, nameEn: true, color: true } },
         _count: { select: { sessions: true, enrollments: { where: { status: { in: ['active', 'pending'] } } } } },
       },
       orderBy: page.orderBy,

@@ -174,3 +174,5 @@
 
 .acct-form-row { display: grid; grid-template-columns: 1fr 140px; gap: 12px; }
 @media (max-width: 480px) { .acct-form-row { grid-template-columns: 1fr; } }
+/* Arabic never takes letter-spacing or the monospaced font. */
+.acct-pg .kick:lang(ar) { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }

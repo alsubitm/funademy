@@ -5,6 +5,9 @@ import type { Dashboard, Lang, Run, Session } from './types';
 import { dayKey, fmtDate } from './types';
 import { statusLabel, WINDMILL_STAGES, type Strings } from './strings';
 import { AttendanceEditor } from './AttendanceEditor';
+import { RunName } from '@/components/RunName';
+import { runLabel, runTitle, type RunLabelSource } from '@/lib/run-label';
+import { nextClass, relativeDay, startsIn } from './next-class';
 
 import type { NoteState } from './note-state';
 export type { NoteState } from './note-state';
@@ -43,6 +46,25 @@ function Empty({ title, body, id }: { title: string; body?: string; id: string }
   );
 }
 
+/** Dashboard run → shared label source («Bricks Challenge · الأحد 17:00»). */
+export const runSource = (r: Run): RunLabelSource => ({
+  program: { nameEn: r.program }, weekday: r.weekday, time: r.time, titleAr: r.titleAr, titleEn: r.titleEn,
+});
+export const runText = (r: Run, lang: Lang) => runLabel(runSource(r), lang);
+
+/** Online groups show their class link instead of a venue. */
+function RunPlace({ run, s }: { run: Run; s: Strings }) {
+  if (run.format !== 'online') return <span>{s.location}: {run.location ?? s.noLocation}</span>;
+  return (
+    <span data-testid={`text-run-link-${run.id}`}>
+      {s.classLink}:{' '}
+      {run.meetingUrl
+        ? <a href={run.meetingUrl} target="_blank" rel="noopener noreferrer" className="ip-link">{s.openMeet}</a>
+        : <span className="ip-warn-text">{s.noClassLink}</span>}
+    </span>
+  );
+}
+
 type Flat = { run: Run; session: Session };
 function flatten(runs: Run[]): Flat[] {
   return runs.flatMap((run) => run.sessions.map((session) => ({ run, session }))).sort((a, b) => a.session.date.localeCompare(b.session.date));
@@ -57,11 +79,11 @@ function SessionRow({ f, lang, s, right }: { f: Flat; lang: Lang; s: Strings; ri
         <b>{fmtDate(session.date, lang, { day: 'numeric' })}</b>
         <small>{fmtDate(session.date, lang, { month: 'short' })}</small>
       </div>
-      <div>
-        <div className="ip-sess-t">{run.title}</div>
+      <div style={{ minWidth: 0 }}>
+        <div className="ip-sess-t"><RunName run={runSource(run)} lang={lang} /></div>
         <div className="ip-sess-m">
-          <span dir="ltr">{run.program}</span> · {fmtDate(session.date, lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' })}
-          {run.location ? ` · ${run.location}` : ''}
+          {fmtDate(session.date, lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+          {run.format === 'online' ? ` · ${s.online}` : run.location ? ` · ${run.location}` : ''}
         </div>
       </div>
       {right ?? <span className="ip-pill" data-testid={`status-session-${session.id}`}>{statusLabel(s, session.status)}</span>}
@@ -69,7 +91,58 @@ function SessionRow({ f, lang, s, right }: { f: Flat; lang: Lang; s: Strings; ri
   );
 }
 
-export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: Lang; s: Strings; notes: Record<number, NoteState>; go: (t: string, runId?: number | null) => void }) {
+/** «حصتك القادمة»: today's (or the next) class with one big Join button and attendance. */
+export function NextClassCard({ data, lang, s, go, now = Date.now() }: {
+  data: Dashboard; lang: Lang; s: Strings; now?: number;
+  go: (t: string, runId?: number | null, sessionId?: number | null) => void;
+}) {
+  const next = nextClass(data.runs, now);
+  if (!next) {
+    return (
+      <section className="ip-card ip-next" data-testid="card-next-class-empty">
+        <h3>{s.nextClassTitle}</h3>
+        <p className="ip-next-meta">{s.noNextClass}</p>
+      </section>
+    );
+  }
+  const { run, session } = next;
+  const rel = relativeDay(session.date, now);
+  const countdown = startsIn(session.date, lang, now);
+  const title = runTitle(runSource(run), lang);
+  const isInstructor = data.viewer.role === 'instructor';
+  return (
+    <section className="ip-card ip-next" aria-labelledby="ip-next-title" data-testid="card-next-class">
+      <div className="ip-next-top">
+        <h3 id="ip-next-title">{s.nextClassTitle}</h3>
+        <span className={`ip-pill ${rel === 'today' ? 'gold' : ''}`} data-testid="text-next-class-day">
+          {rel === 'today' ? s.todayTag : rel === 'tomorrow' ? s.tomorrow : fmtDate(session.date, lang, { weekday: 'long', day: 'numeric', month: 'long' })}
+        </span>
+      </div>
+      <div className="ip-next-name" data-testid="text-next-class-name"><RunName run={runSource(run)} lang={lang} /></div>
+      <div className="ip-next-meta">
+        {fmtDate(session.date, lang, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+        {' · '}{s.studentsShort}: {run.students.length}
+        {title ? ` · ${title}` : ''}
+        {run.format === 'online' ? ` · ${s.online}` : run.location ? ` · ${run.location}` : ''}
+      </div>
+      {countdown && <div className="ip-next-count" role="status">{countdown}</div>}
+      <div className="ip-next-actions">
+        {session.joinUrl ? (
+          <a className="ip-btn gold ip-btn-lg" href={session.joinUrl} target="_blank" rel="noopener noreferrer" data-testid="link-next-class-join">
+            <Icon d={ICONS.live} size={20} />{s.joinClass}
+          </a>
+        ) : run.format === 'online' ? (
+          <p className="ip-next-nolink" role="status" data-testid="text-next-class-no-link">{s.noClassLink}</p>
+        ) : null}
+        <button className="ip-btn line ip-btn-lg" onClick={() => go('roster', run.id, isInstructor ? session.id : null)} data-testid="button-next-class-attendance">
+          <Icon d={ICONS.roster} size={18} />{isInstructor ? s.takeAttendance : s.openClass}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: Lang; s: Strings; notes: Record<number, NoteState>; go: (t: string, runId?: number | null, sessionId?: number | null) => void }) {
   const flat = flatten(data.runs);
   const upcoming = flat.filter((f) => isUpcoming(f.session.date) && f.session.status !== 'cancelled');
   const studentIds = new Set(data.runs.flatMap((r) => r.students.map((st) => st.id)));
@@ -82,8 +155,10 @@ export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: 
   ] as const;
   return (
     <section>
+      {/* Today first: on a phone the Join and attendance buttons fit on the first screen. */}
+      {data.runs.length > 0 && <NextClassCard data={data} lang={lang} s={s} go={go} />}
       <div className="ip-kick">{fmtDate(new Date().toISOString(), lang, { dateStyle: 'full' })}</div>
-      <h2 className="ip-h">{s.hello}, {data.viewer.name}</h2>
+      <h2 className="ip-h">{s.hello}{lang === 'ar' ? '،' : ','} {data.viewer.name}</h2>
       <p className="ip-lead">{s.nav.overview}</p>
       <div className="ip-stats">
         {stats.map(([label, v, id]) => (
@@ -104,12 +179,15 @@ export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: 
             <ul className="ip-list">
               {data.runs.map((r) => (
                 <li key={r.id} className="ip-sess ip-sess-run" data-testid={`card-run-summary-${r.id}`}>
-                  <div><div className="ip-sess-t">{r.title}</div><div className="ip-sess-m" dir="ltr" style={{ textAlign: 'start' }}>{r.program}</div></div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="ip-sess-t"><RunName run={runSource(r)} lang={lang} /></div>
+                    <div className="ip-sess-m">{[runTitle(runSource(r), lang), r.format === 'online' ? s.online : r.location].filter(Boolean).join(' · ')}</div>
+                  </div>
                   <span className="ip-pill gold">{r.students.length}/{r.capacity}</span>
                   <div className="ip-run-actions">
-                    <button className="ip-btn line sm" onClick={() => go('schedule', r.id)} aria-label={`${s.nav.schedule}: ${r.title}`} data-testid={`button-run-schedule-${r.id}`}>{s.nav.schedule}</button>
-                    <button className="ip-btn line sm" onClick={() => go('roster', r.id)} aria-label={`${s.nav.roster}: ${r.title}`} data-testid={`button-run-roster-${r.id}`}>{s.openClass}</button>
-                    <button className="ip-btn line sm" onClick={() => go('notes', r.id)} aria-label={`${s.nav.notes}: ${r.title}`} data-testid={`button-run-notes-${r.id}`}>{s.nav.notes}</button>
+                    <button className="ip-btn line sm" onClick={() => go('schedule', r.id)} aria-label={`${s.nav.schedule}: ${runText(r, lang)}`} data-testid={`button-run-schedule-${r.id}`}>{s.nav.schedule}</button>
+                    <button className="ip-btn line sm" onClick={() => go('roster', r.id)} aria-label={`${s.nav.roster}: ${runText(r, lang)}`} data-testid={`button-run-roster-${r.id}`}>{s.openClass}</button>
+                    <button className="ip-btn line sm" onClick={() => go('notes', r.id)} aria-label={`${s.nav.notes}: ${runText(r, lang)}`} data-testid={`button-run-notes-${r.id}`}>{s.nav.notes}</button>
                   </div>
                 </li>
               ))}
@@ -126,29 +204,29 @@ export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: 
 }
 
 type Ctx = { runCtx: number | null; onRun: (id: number | null) => void };
-function useFilters(runs: Run[], ctx: Ctx) {
+function useFilters(runs: Run[], ctx: Ctx, lang: Lang) {
   const [q, setQ] = useState('');
   const valid = ctx.runCtx !== null && runs.some((r) => r.id === ctx.runCtx);
   const runId = valid ? String(ctx.runCtx) : 'all';
   const missing = ctx.runCtx !== null && !valid;
   const setRunId = (v: string) => ctx.onRun(v === 'all' ? null : Number(v));
   const filtered = useMemo(() => runs.filter((r) => (runId === 'all' || String(r.id) === runId) &&
-    (!q.trim() || `${r.title} ${r.program} ${r.location ?? ''} ${r.students.map(st => st.firstName).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))), [runs, q, runId]);
+    (!q.trim() || `${runText(r, lang)} ${r.title} ${r.program} ${r.location ?? ''} ${r.students.map(st => st.firstName).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))), [runs, q, runId, lang]);
   const current = valid ? runs.find((r) => r.id === ctx.runCtx) ?? null : null;
   return { q, setQ, runId, setRunId, filtered, current, missing };
 }
-function FilterBar({ s, runs, f, children, prefix }: { s: Strings; runs: Run[]; f: ReturnType<typeof useFilters>; children?: React.ReactNode; prefix: string }) {
+function FilterBar({ s, lang, runs, f, children, prefix }: { s: Strings; lang: Lang; runs: Run[]; f: ReturnType<typeof useFilters>; children?: React.ReactNode; prefix: string }) {
   return (
     <div className="ip-filters">
       <input className="ip-input" type="search" placeholder={s.search} aria-label={s.search} value={f.q} onChange={(e) => f.setQ(e.target.value)} data-testid={`input-${prefix}-search`} />
       <select className="ip-select" aria-label={s.allRuns} value={f.runId} onChange={(e) => f.setRunId(e.target.value)} data-testid={`select-${prefix}-run`}>
         <option value="all">{s.allRuns}</option>
-        {runs.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+        {runs.map((r) => <option key={r.id} value={r.id}>{runText(r, lang)}</option>)}
       </select>
       {children}
       {f.current && (
         <div className="ip-ctx" role="status" data-testid={`status-${prefix}-class-context`}>
-          <span>{s.classContext}: <b>{f.current.title}</b></span>
+          <span>{s.classContext}: <b><RunName run={runSource(f.current)} lang={lang} /></b></span>
           <button className="ip-btn line sm" onClick={() => f.setRunId('all')} data-testid={`button-${prefix}-clear-class`}>{s.allRuns}</button>
         </div>
       )}
@@ -158,7 +236,7 @@ function FilterBar({ s, runs, f, children, prefix }: { s: Strings; runs: Run[]; 
 }
 
 export function Schedule({ data, lang, s, runCtx, onRun }: { data: Dashboard; lang: Lang; s: Strings } & Ctx) {
-  const f = useFilters(data.runs, { runCtx, onRun });
+  const f = useFilters(data.runs, { runCtx, onRun }, lang);
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const [day, setDay] = useState('');
   const list = flatten(f.filtered).filter((x) => (when === 'upcoming' ? isUpcoming(x.session.date) : !isUpcoming(x.session.date)) && (!day || dayKey(x.session.date) === day));
@@ -168,9 +246,9 @@ export function Schedule({ data, lang, s, runCtx, onRun }: { data: Dashboard; la
   return (
     <section>
       <h2 className="ip-h">{s.nav.schedule}</h2>
-      <p className="ip-lead">Asia/Riyadh</p>
+      <p className="ip-lead">{s.tzNote}</p>
       {data.runs.length === 0 ? <Empty id="schedule-runs" title={s.noRuns} body={s.noRunsLead} /> : (<>
-        <FilterBar s={s} runs={data.runs} f={f} prefix="schedule">
+        <FilterBar s={s} lang={lang} runs={data.runs} f={f} prefix="schedule">
           <select className="ip-select" aria-label={s.upcomingOnly} value={when} onChange={(e) => setWhen(e.target.value as 'upcoming' | 'past')} data-testid="select-schedule-when">
             <option value="upcoming">{s.upcomingOnly}</option><option value="past">{s.past}</option>
           </select>
@@ -188,25 +266,25 @@ export function Schedule({ data, lang, s, runCtx, onRun }: { data: Dashboard; la
   );
 }
 
-export function Roster({ data, lang, s, onAttendanceSaved, runCtx, onRun }: { data: Dashboard; lang: Lang; s: Strings; onAttendanceSaved: (sessionId: number, studentId: number, status: string) => void } & Ctx) {
-  const f = useFilters(data.runs, { runCtx, onRun });
+export function Roster({ data, lang, s, onAttendanceSaved, runCtx, onRun, sessionCtx = null }: { data: Dashboard; lang: Lang; s: Strings; onAttendanceSaved: (sessionId: number, studentId: number, status: string) => void; sessionCtx?: number | null } & Ctx) {
+  const f = useFilters(data.runs, { runCtx, onRun }, lang);
   return (
     <section>
       <h2 className="ip-h">{s.nav.roster}</h2>
       <p className="ip-lead">{s.attendanceRecorded}{data.viewer.role === 'admin' ? ` · ${s.readOnly}` : ''}</p>
       {data.runs.length === 0 ? <Empty id="roster-runs" title={s.noRuns} body={s.noRunsLead} /> : (<>
-        <FilterBar s={s} runs={data.runs} f={f} prefix="roster" />
+        <FilterBar s={s} lang={lang} runs={data.runs} f={f} prefix="roster" />
         {f.filtered.length === 0 ? <Empty id="roster" title={s.noSessions} /> : f.filtered.map((r) => {
           const done = [...r.sessions].filter((x) => x.attendance.length > 0).sort((a, b) => a.date.localeCompare(b.date));
           return (
             <article key={r.id} className="ip-card ip-run" data-testid={`card-run-${r.id}`}>
               <div className="ip-run-h">
-                <div>
-                  <h3>{r.title}</h3>
+                <div style={{ minWidth: 0 }}>
+                  <h3><RunName run={runSource(r)} lang={lang} /></h3>
                   <div className="ip-meta">
-                    <span dir="ltr">{r.program}</span>
+                    {runTitle(runSource(r), lang) && <span>{runTitle(runSource(r), lang)}</span>}
                     <span>{fmtDate(r.startDate, lang)} — {fmtDate(r.endDate, lang)}</span>
-                    <span>{s.location}: {r.location ?? s.noLocation}</span>
+                    <RunPlace run={r} s={s} />
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -217,7 +295,7 @@ export function Roster({ data, lang, s, onAttendanceSaved, runCtx, onRun }: { da
               {r.students.length === 0 ? <Empty id={`students-${r.id}`} title={s.noStudents} /> : (
                 <div className="ip-table-wrap">
                   <table className="ip-table">
-                    <thead><tr><th>{s.name}</th><th>{s.born}</th><th>{s.role}</th><th>{s.attendanceRecorded}</th></tr></thead>
+                    <thead><tr><th>{s.name}</th><th>{s.born}</th><th>{s.enrolStatus}</th><th>{s.attendanceRecorded}</th></tr></thead>
                     <tbody>
                       {r.students.map((st) => (
                         <tr key={st.id} data-testid={`row-student-${r.id}-${st.id}`}>
@@ -240,7 +318,8 @@ export function Roster({ data, lang, s, onAttendanceSaved, runCtx, onRun }: { da
                   </table>
                 </div>
               )}
-              {data.viewer.role === 'instructor' && <AttendanceEditor run={r} lang={lang} onSaved={onAttendanceSaved} />}
+              {data.viewer.role === 'instructor' && <AttendanceEditor run={r} lang={lang} onSaved={onAttendanceSaved}
+                initialSessionId={sessionCtx !== null && r.sessions.some((x) => x.id === sessionCtx) ? sessionCtx : null} />}
             </article>
           );
         })}
@@ -254,7 +333,7 @@ export function Notes({ data, lang, s, notes, setDraft, save, resolve, readOnly,
   setDraft: (id: number, v: string) => void; save: (id: number) => void;
   resolve: (id: number, useLatest: boolean) => void;
 } & Ctx) {
-  const f = useFilters(data.runs, { runCtx, onRun });
+  const f = useFilters(data.runs, { runCtx, onRun }, lang);
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const list = flatten(f.filtered).filter((x) => (when === 'upcoming' ? isUpcoming(x.session.date) : !isUpcoming(x.session.date)));
   if (when === 'past') list.reverse();
@@ -263,7 +342,7 @@ export function Notes({ data, lang, s, notes, setDraft, save, resolve, readOnly,
       <h2 className="ip-h">{s.nav.notes}</h2>
       <p className="ip-lead">{s.prepHint}</p>
       {data.runs.length === 0 ? <Empty id="notes-runs" title={s.noRuns} body={s.noRunsLead} /> : (<>
-        <FilterBar s={s} runs={data.runs} f={f} prefix="notes">
+        <FilterBar s={s} lang={lang} runs={data.runs} f={f} prefix="notes">
           <select className="ip-select" aria-label={s.upcomingOnly} value={when} onChange={(e) => setWhen(e.target.value as 'upcoming' | 'past')} data-testid="select-notes-when">
             <option value="upcoming">{s.upcomingOnly}</option><option value="past">{s.past}</option>
           </select>

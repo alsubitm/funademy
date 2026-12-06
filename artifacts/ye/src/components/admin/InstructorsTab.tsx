@@ -2,9 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { LiveSessions } from '@/components/instructor/LiveSessions';
+import { RunName } from '@/components/RunName';
+import { runLabel } from '@/lib/run-label';
 
 type Instructor = { id: number; name: string; email: string; active: boolean; courseRunIds: number[] };
-type RunOpt = { id: number; title: string; program: string };
+type RunOpt = {
+  id: number; title: string; program: string; label?: string;
+  titleAr?: string | null; weekday: number; time: string; format?: string; active?: boolean; startDate?: string;
+};
+const runSource = (r: RunOpt) => ({ program: { nameEn: r.program }, weekday: r.weekday, time: r.time, titleAr: r.titleAr ?? null });
+const fmtStart = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Riyadh' }) : '');
+/** Second line under a group name: title · online/in person · start date · switched off. */
+const runDetails = (r: RunOpt) => [
+  r.titleAr,
+  r.format === 'online' ? 'أونلاين' : r.format === 'in_person' ? 'حضوري' : '',
+  r.startDate ? `تبدأ ${fmtStart(r.startDate)}` : '',
+  r.active === false ? 'موقفة' : '',
+].filter(Boolean).join(' · ');
 type Form = { id: number | null; name: string; email: string; active: boolean; courseRunIds: number[]; password: string };
 
 const EMPTY: Form = { id: null, name: '', email: '', active: true, courseRunIds: [], password: '' };
@@ -64,7 +78,10 @@ export function InstructorsTab() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const runName = (id: number) => runs.find((r) => r.id === id)?.title ?? `#${id}`;
+  const runName = (id: number) => {
+    const r = runs.find((x) => x.id === id);
+    return r ? (r.label ?? runLabel(runSource(r), 'ar')) : `#${id}`;
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +124,7 @@ export function InstructorsTab() {
           <p className="text-[#5F6B92] mt-1">حسابات المدرّبين وإسناد الدفعات. لا يوجد تسجيل عام؛ الحسابات تُنشأ من هنا فقط.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/instructor" target="_blank" rel="noopener" className="px-5 py-3 rounded-xl border border-[#DFE5F2] bg-white font-bold text-[#1C54CB] hover:bg-[#F0F5FF]" data-testid="link-admin-instructor-panel">Instructor panel</a>
+          <a href="/instructor" target="_blank" rel="noopener" className="px-5 py-3 rounded-xl border border-[#DFE5F2] bg-white font-bold text-[#1C54CB] hover:bg-[#F0F5FF]" data-testid="link-admin-instructor-panel">لوحة المدرّب</a>
           <button onClick={() => { setForm({ ...EMPTY }); setFormErr(''); setNotice(''); }} className="px-5 py-3 rounded-xl bg-[#FFCA17] text-[#101A38] font-bold shadow-sm hover:brightness-95" data-testid="button-add-instructor">إضافة مدرّب</button>
         </div>
       </div>
@@ -136,11 +153,14 @@ export function InstructorsTab() {
           <fieldset>
             <legend className="text-sm font-bold text-[#5F6B92] mb-2">الدفعات المسندة</legend>
             {runs.length === 0 ? <p className="text-sm text-[#5F6B92]">لا توجد دفعات بعد. أنشئ دفعة من تبويب الدفعات.</p> : (
-              <div className="grid sm:grid-cols-2 gap-2 max-h-64 overflow-auto">
+              <div className="grid sm:grid-cols-2 gap-2 max-h-[60vh] overflow-auto" data-testid="list-instructor-runs">
                 {runs.map((r) => (
-                  <label key={r.id} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${form.courseRunIds.includes(r.id) ? 'border-[#1C54CB] bg-[#F0F5FF]' : 'border-[#DFE5F2]'}`}>
-                    <input type="checkbox" checked={form.courseRunIds.includes(r.id)} onChange={() => toggleRun(r.id)} className="mt-1" data-testid={`checkbox-run-${r.id}`} />
-                    <span><span className="font-bold text-[#101A38] block">{r.title}</span><span className="text-xs text-[#5F6B92]" dir="ltr">{r.program}</span></span>
+                  <label key={r.id} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer min-h-[56px] ${form.courseRunIds.includes(r.id) ? 'border-[#1C54CB] bg-[#F0F5FF]' : 'border-[#DFE5F2]'} ${r.active === false ? 'opacity-70' : ''}`}>
+                    <input type="checkbox" checked={form.courseRunIds.includes(r.id)} onChange={() => toggleRun(r.id)} className="mt-1 w-5 h-5 shrink-0" data-testid={`checkbox-run-${r.id}`} />
+                    <span className="min-w-0">
+                      <span className="font-bold text-[#101A38] block" data-testid={`text-run-label-${r.id}`}><RunName run={runSource(r)} lang="ar" /></span>
+                      <span className="text-xs text-[#5F6B92] block mt-0.5">{runDetails(r)}</span>
+                    </span>
                   </label>
                 ))}
               </div>
@@ -180,7 +200,13 @@ export function InstructorsTab() {
                 <div className="text-sm text-[#5F6B92]" dir="ltr" style={{ textAlign: 'right' }}>{i.email}</div>
                 <div className="flex flex-wrap gap-1 mt-2">
                   {i.courseRunIds.length === 0 ? <span className="text-xs text-[#B76E00]">لا دفعات مسندة</span> :
-                    i.courseRunIds.map((r) => <span key={r} className="text-xs px-2 py-1 rounded-lg bg-[#F0F5FF] text-[#1C54CB] font-bold">{runName(r)}</span>)}
+                    // Same order as the picker (the API sorts groups by day and time).
+                    [...i.courseRunIds].sort((a, b) => runs.findIndex((x) => x.id === a) - runs.findIndex((x) => x.id === b)).map((id) => {
+                      const r = runs.find((x) => x.id === id);
+                      return <span key={id} className="text-xs px-2 py-1 rounded-lg bg-[#F0F5FF] text-[#1C54CB] font-bold" title={r ? runDetails(r) : undefined}>
+                        {r ? <RunName run={runSource(r)} lang="ar" /> : runName(id)}
+                      </span>;
+                    })}
                 </div>
               </div>
               <div className="flex gap-2">

@@ -50,8 +50,8 @@ function CampaignTracking() {
   }
   if (!stats) {
     return (
-      <div className="bg-white p-8 rounded-[24px] border border-[#DFE5F2] text-center text-[#5F6B92] font-mono font-bold text-sm">
-        LOADING CAMPAIGN STATS...
+      <div className="bg-white p-8 rounded-[24px] border border-[#DFE5F2] text-center text-[#5F6B92] font-bold text-sm">
+        جارٍ تحميل إحصاءات الحملة…
       </div>
     );
   }
@@ -189,7 +189,7 @@ function BrickModeration() {
         ))}
       </div>
       {loading ? (
-        <div className="py-10 text-center text-[#5F6B92] font-mono font-bold text-sm">LOADING...</div>
+        <div className="py-10 text-center text-[#5F6B92] font-bold text-sm">جارٍ التحميل…</div>
       ) : bricks.length === 0 ? (
         <div className="py-10 text-center text-[#5F6B92] font-bold border-2 border-dashed border-[#DFE5F2] rounded-2xl">لا توجد مكعبات في هذه القائمة.</div>
       ) : (
@@ -263,7 +263,7 @@ export function BricksTab() {
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <div className="w-8 h-8 border-4 border-[#DFE5F2] border-t-[#1C54CB] rounded-full animate-spin"></div>
-      <div className="text-[#5F6B92] font-bold font-mono tracking-widest text-sm uppercase">LOADING...</div>
+      <div className="text-[#5F6B92] font-bold text-sm">جارٍ التحميل…</div>
     </div>
   );
 
