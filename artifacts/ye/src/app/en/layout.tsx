@@ -29,8 +29,6 @@ export const metadata: Metadata = {
     description:
       'Engineering, coding and robotics for kids with e² Young Engineers: live online classes anywhere in Saudi Arabia, from 3 January 2027. Book a free trial.',
   }, 'en'),
-  // Google AdSense site-ownership check only (no ad script is loaded).
-  other: { 'google-adsense-account': 'ca-pub-2170433211489805' },
 };
 
 export default function EnglishRootLayout({ children }: { children: React.ReactNode }) {
