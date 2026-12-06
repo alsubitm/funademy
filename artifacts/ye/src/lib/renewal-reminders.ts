@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { canRenewBefore, effectiveMonthlySar, payWindowOpensAt } from '@/lib/billing';
 import { riyadhDateKey } from '@/lib/riyadh-time';
 import { renewalSmsConfigured, sendRenewalReminderViaAuthentica } from '@/lib/smsAuthentica';
+import { getSiteSettings } from '@/lib/site-settings';
 
 /**
  * Automatic renewal reminder SMS (owner decision, 6 Dec 2026): 7 days before,
@@ -60,7 +61,9 @@ async function claimOnce(key: string, now: Date): Promise<boolean> {
 export type ReminderRun = { sent: number; failed: number; skipped?: 'not_configured' | 'quiet_hours' };
 
 export async function sendRenewalReminders(now: Date = new Date()): Promise<ReminderRun> {
-  if (!renewalSmsConfigured()) return { sent: 0, failed: 0, skipped: 'not_configured' };
+  // Template number from the owner panel (defaults to AUTHENTICA_RENEWAL_TEMPLATE_ID).
+  const templateId = (await getSiteSettings())['sms.renewalTemplateId'] || undefined;
+  if (!renewalSmsConfigured(templateId)) return { sent: 0, failed: 0, skipped: 'not_configured' };
   if (!withinSendingHours(now)) return { sent: 0, failed: 0, skipped: 'quiet_hours' };
 
   const candidates = await prisma.enrollment.findMany({
@@ -86,7 +89,7 @@ export async function sendRenewalReminders(now: Date = new Date()): Promise<Remi
     if (!stage) continue;
     if (!(await claimOnce(reminderKey(e.id, e.paidThrough, stage), now))) continue;
     const amount = effectiveMonthlySar(e.monthlyPriceSar, e.discountPct);
-    const result = await sendRenewalReminderViaAuthentica(e.student.family.phone, amount, stage);
+    const result = await sendRenewalReminderViaAuthentica(e.student.family.phone, amount, stage, templateId);
     if (result.ok) sent++;
     else {
       failed++;

@@ -7,6 +7,7 @@ import '@/app/(ar)/account/page.css';
 import './page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { SwitchGate } from '@/components/ContactBits';
 
 const _enrollBase = siteUrl();
 export const metadata = buildPageMetadata({
@@ -53,7 +54,9 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
             <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '32px' }}>{d.title}</h1>
             <p className="sub" style={{ margin: '8px auto 0' }}>{d.sub}</p>
           </div>
-          <EnrollFlow lang="ar" preselectProgramSlug={program} trialBookingId={trialBookingId} />
+          <SwitchGate kind="enroll" lang="ar">
+            <EnrollFlow lang="ar" preselectProgramSlug={program} trialBookingId={trialBookingId} />
+          </SwitchGate>
         </div>
       </main>
       <SiteFooter lang="ar" />

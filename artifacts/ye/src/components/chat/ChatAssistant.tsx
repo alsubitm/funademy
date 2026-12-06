@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { waLink } from '@/lib/constants';
 import type { ChatAction, ChatMessage, ChatSession, ChatSource } from './types';
+import { useContact } from '@/components/SiteSettingsProvider';
 
 type Lang = 'ar' | 'en';
 type JsonRecord = Record<string, unknown>;
@@ -346,6 +346,7 @@ function Avatar({ glow = false, size = 'md' }: { glow?: boolean; size?: 'sm' | '
 }
 
 export function ChatAssistant({ lang, mode = 'widget' }: { lang: Lang; mode?: 'widget' | 'page' }) {
+  const { waLink } = useContact();
   const t = copy[lang];
   const [open, setOpen] = useState(mode === 'page');
   const [consented, setConsented] = useState(false);
@@ -762,6 +763,7 @@ export function ChatAssistant({ lang, mode = 'widget' }: { lang: Lang; mode?: 'w
 }
 
 function Handoff({ lang, label, whatsapp, compact = false }: { lang: Lang; label: string; whatsapp: string; compact?: boolean }) {
+  const { waLink } = useContact();
   const message = lang === 'ar' ? 'مرحباً، أحتاج مساعدة من فريق فناديمي.' : 'Hello, I need help from the FunAdemy team.';
   return (
     <div className={compact ? 'chat-ui__handoff chat-ui__handoff--compact' : 'chat-ui__handoff'}>

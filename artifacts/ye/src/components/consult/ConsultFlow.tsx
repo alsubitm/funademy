@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { consultDict } from '@/app/(ar)/consult/dict';
-import { waLink, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
+import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
+import { useContact } from '@/components/SiteSettingsProvider';
 
 const RIYADH_OFFSET_MS = 3 * 60 * 60 * 1000;
 
@@ -19,6 +20,7 @@ function riyadhParts(iso: string) {
 }
 
 export function ConsultFlow({ lang }: { lang: 'ar' | 'en' }) {
+  const { waLink } = useContact();
   const d = consultDict[lang];
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
   const [slots, setSlots] = useState<string[] | null>(null);

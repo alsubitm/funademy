@@ -1,7 +1,7 @@
 'use client';
 
-import { waLink } from '@/lib/constants';
 import { track } from '@/lib/tracking';
+import { useContact } from '@/components/SiteSettingsProvider';
 
 type Props = {
   msg: string;
@@ -10,6 +10,7 @@ type Props = {
 };
 
 export function TrackedWaLink({ msg, className, children }: Props) {
+  const { waLink } = useContact();
   const link = waLink(msg);
 
   const handleClick = () => {

@@ -474,6 +474,33 @@ model StaffUser {
   @@map("ye_staff_users")
 }
 
+// Owner control panel (/owner, Dec 2026): site settings the owner changes
+// without Replit — offer & prices wording, banner, contact details, switches,
+// ad tracking IDs, SMS template numbers. Missing keys use the code defaults
+// in lib/site-settings.ts, so an empty table changes nothing.
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt
+  updatedBy String   @default("owner")
+
+  @@map("ye_site_settings")
+}
+
+// Every change made in the owner panel: what, before → after, who, when.
+model OwnerAuditLog {
+  id     Int      @id @default(autoincrement())
+  at     DateTime @default(now())
+  actor  String
+  action String // e.g. setting.update
+  target String // e.g. the setting key
+  before Json?
+  after  Json?
+
+  @@index([at])
+  @@map("ye_owner_audit_log")
+}
+
 model AdminAlert {
   key    String   @id
   sentAt DateTime @default(now()) @map("sent_at")

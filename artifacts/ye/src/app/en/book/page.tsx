@@ -13,6 +13,7 @@ import { bookDict } from '@/app/(ar)/book/dict';
 import '@/app/(ar)/book/page.css';
 import { siteUrl } from '@/lib/site-url';
 import { buildPageMetadata } from '@/lib/page-metadata';
+import { SwitchGate } from '@/components/ContactBits';
 
 const _bookBase = siteUrl();
 export const metadata = buildPageMetadata({
@@ -87,13 +88,15 @@ export default async function BookPageEn({ searchParams }: { searchParams: Promi
           </div>
 
           {availability ? (
-            <BookingFlow
-              programs={availability[0]}
-              slots={availability[1]}
-              lang="en"
-              preselectProgramSlug={programParam}
-              preselectAge={ageParam}
-            />
+            <SwitchGate kind="trial" lang="en">
+              <BookingFlow
+                programs={availability[0]}
+                slots={availability[1]}
+                lang="en"
+                preselectProgramSlug={programParam}
+                preselectAge={ageParam}
+              />
+            </SwitchGate>
           ) : (
             <div className="w-box" role="alert">
               <p style={{ textAlign: 'center', color: 'var(--mut)', padding: '32px 16px' }}>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { KiteMark, Wordmark } from '@/components/brand/FunAdemyMark';
 import { YELogo } from '@/components/brand/YELogo';
 import { dict } from '@/lib/i18n';
-import { PHONE_DISPLAY, WHATSAPP_NUMBER, EMAIL } from '@/lib/constants';
+import { EmailLink, WhatsAppPhoneLink } from '@/components/ContactBits';
 import { BRAND } from '@/lib/brand';
 import { SocialLinks } from '@/components/SocialLinks';
 
@@ -54,8 +54,8 @@ export function SiteFooter({ lang }: { lang: 'ar' | 'en' }) {
           <nav aria-labelledby="footer-contact">
             <h4 id="footer-contact">{ar ? 'تواصل معنا' : 'Contact'}</h4>
             <ul>
-              <li><a href={`https://wa.me/${WHATSAPP_NUMBER}`}>WhatsApp: {PHONE_DISPLAY}</a></li>
-              <li><a href={`mailto:${EMAIL}`}>Email: {EMAIL}</a></li>
+              <li><WhatsAppPhoneLink prefix="WhatsApp: " /></li>
+              <li><EmailLink prefix="Email: " /></li>
             </ul>
             <h4 style={{ marginTop: 18 }} id="footer-policies">{ar ? 'السياسات والامتثال' : 'Policies & Compliance'}</h4>
             <ul aria-labelledby="footer-policies">

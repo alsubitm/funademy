@@ -133,8 +133,14 @@ function purchaseAlreadySent(id: string): boolean {
   return false;
 }
 
+/** IDs from the owner panel, set by components/tracking/Tracking.tsx on the page. */
+let runtimeIds: TrackingIds | null = null;
+export function setTrackingIds(ids: TrackingIds | null) {
+  runtimeIds = ids;
+}
+
 /** Send one conversion to every loaded platform. Returns the platforms called. */
-export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds = TRACKING): string[] {
+export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds = runtimeIds ?? TRACKING): string[] {
   const w = win();
   if (!w || getConsent() !== 'granted') return [];
   const id = data.id != null ? String(data.id) : undefined;

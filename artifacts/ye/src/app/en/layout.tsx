@@ -1,7 +1,10 @@
 import { baloo, plexArabic, plexMono, spaceGrotesk, manrope, notoArabic } from '../fonts';
 import { siteUrl } from '@/lib/site-url';
 import { buildSocialMetadata } from '@/lib/page-metadata';
-import { PHONE_DISPLAY } from '@/lib/constants';
+import { getSiteSettings, publicSettings } from '@/lib/site-settings';
+import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
+import { SiteNoticeBar } from '@/components/ContactBits';
+import { trackingIdsFromSettings } from '@/lib/tracking-settings';
 import '../globals.css';
 import '../v3.css';
 import type { Metadata, Viewport } from 'next';
@@ -31,8 +34,15 @@ export const metadata: Metadata = {
   }, 'en'),
 };
 
-export default function EnglishRootLayout({ children }: { children: React.ReactNode }) {
+// Pages refresh at least every 5 minutes so owner-panel changes always reach
+// every server instance (saving also refreshes them at once on its instance).
+export const revalidate = 300;
+
+export default async function EnglishRootLayout({ children }: { children: React.ReactNode }) {
   const base = siteUrl();
+  // Owner-panel settings (never throws; code defaults when the DB is unreachable).
+  const settings = await getSiteSettings();
+  const shared = publicSettings(settings);
 
   const orgSchema = {
     '@context': 'https://schema.org',
@@ -50,7 +60,7 @@ export default function EnglishRootLayout({ children }: { children: React.ReactN
         contactPoint: {
           '@type': 'ContactPoint',
           contactType: 'customer service',
-          telephone: PHONE_DISPLAY,
+          telephone: settings['contact.phoneDisplay'],
           areaServed: 'SA',
           availableLanguage: ['Arabic', 'English'],
         },
@@ -70,7 +80,7 @@ export default function EnglishRootLayout({ children }: { children: React.ReactN
         '@type': 'LocalBusiness',
         '@id': `${base}/#localbusiness`,
         name: 'FunAdemy — e² Young Engineers Riyadh',
-        telephone: PHONE_DISPLAY,
+        telephone: settings['contact.phoneDisplay'],
         url: base,
         image: `${base}/brand/ye-logo.svg`,
         address: {
@@ -124,9 +134,12 @@ export default function EnglishRootLayout({ children }: { children: React.ReactN
         />
       </head>
       <body>
-        {children}
-        <PublicChatMount lang="en" />
-        <Tracking lang="en" />
+        <SiteSettingsProvider value={shared}>
+          <SiteNoticeBar lang="en" />
+          {children}
+          <PublicChatMount lang="en" />
+          <Tracking lang="en" ids={trackingIdsFromSettings(settings)} />
+        </SiteSettingsProvider>
       </body>
     </html>
   );

@@ -38,6 +38,7 @@ const PUBLIC_ROOTS = ['app', 'components'];
  */
 const EXCLUDED_PREFIXES = [
   'app/admin', // admin dashboard (internal)
+  'app/owner', // owner control panel (internal)
   'app/portal', // family portal (logged-in area)
   'app/account', // account management (logged-in area)
   'app/learn', // kids learning platform (own design system)
@@ -45,6 +46,7 @@ const EXCLUDED_PREFIXES = [
   'app/en/portal',
   'app/en/account',
   'components/admin', // admin dashboard components (internal)
+  'components/owner', // owner control panel components (internal, owner only)
   'components/portal', // family portal components (logged-in area)
   'components/account', // account area components (logged-in area)
   'components/instructor', // private teaching workspace with its own .ip layout

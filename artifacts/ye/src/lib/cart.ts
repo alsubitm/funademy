@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { prisma } from '@/lib/db';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
 import { effectiveMonthlySar } from '@/lib/billing';
+import { getSiteSettings } from '@/lib/site-settings';
 
 /**
  * Enrollment cart — items live in a signed httpOnly cookie tied to the family
@@ -64,6 +65,7 @@ export async function readCart(familyId: number): Promise<CartItem[]> {
   }
 }
 
+/** Code default; the live value comes from the owner panel (offer.siblingDiscountPct). */
 export const SIBLING_DISCOUNT_PCT = 10;
 
 export type PricedItem = {
@@ -146,6 +148,7 @@ export async function firstChildId(familyId: number): Promise<number | null> {
  * and price them. Invalid items are dropped. Discount: see firstChildId().
  */
 export async function priceCart(familyId: number, items: CartItem[]): Promise<PricedCart> {
+  const siblingPct = (await getSiteSettings())['offer.siblingDiscountPct'];
   const currentYear = new Date().getFullYear();
   const [family, students, runs, trialBookings, kitHeld, activeFirstChild] = await Promise.all([
     prisma.family.findUnique({ where: { id: familyId }, select: { phone: true } }),
@@ -195,7 +198,7 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
   const fullPriceChild = activeFirstChild ?? valid[0]?.s.id;
 
   const priced: PricedItem[] = valid.map(({ s, r, trialBookingId }) => {
-    const discountPct = s.id === fullPriceChild ? 0 : SIBLING_DISCOUNT_PCT;
+    const discountPct = s.id === fullPriceChild ? 0 : siblingPct;
     // Sibling discount applies to the class fee only; the kit is charged in full,
     // once per child per programme (also within this cart).
     const kitKey = `${s.id}:${r.programId}`;

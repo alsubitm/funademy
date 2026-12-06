@@ -115,16 +115,18 @@ export async function sendOtpCapAlertViaAuthentica(
  */
 const numericTemplate = (raw: string | undefined) => (raw && /^\d+$/.test(raw) ? Number(raw) : undefined);
 
-export function renewalSmsConfigured(): boolean {
-  return authenticaConfigured() && numericTemplate(process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID) !== undefined;
+/** `templateId` comes from the owner panel (site settings); it defaults to the env var. */
+export function renewalSmsConfigured(templateId: string | undefined = process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID): boolean {
+  return authenticaConfigured() && numericTemplate(templateId) !== undefined;
 }
 
 export async function sendRenewalReminderViaAuthentica(
   phone: string,
   amountSar: number,
   stage: 'd7' | 'd3' | 'd0',
+  upcomingTemplateId: string | undefined = process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID,
 ): Promise<AuthenticaSendResult> {
-  const upcoming = numericTemplate(process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID);
+  const upcoming = numericTemplate(upcomingTemplateId);
   if (upcoming === undefined) return { ok: false };
   const templateId = stage === 'd0'
     ? numericTemplate(process.env.AUTHENTICA_RENEWAL_DUE_TEMPLATE_ID) ?? upcoming

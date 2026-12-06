@@ -9,6 +9,7 @@ import { originFromRequest } from '@/lib/request-origin';
 import { createPaymentReturnState } from '@/lib/payment-return-state';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
 import { createKitShipmentInTx, parseDeliveryAddress, type DeliveryAddress } from '@/lib/kit-delivery';
+import { getSiteSettings } from '@/lib/site-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const familyId = await getFamilyId();
   if (!familyId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  // Owner panel switch: new enrollments paused (monthly renewals are a separate route and continue).
+  if (!(await getSiteSettings())['switch.enrollmentOpen']) {
+    return NextResponse.json({ error: 'enrollment_closed' }, { status: 409 });
+  }
 
   let body: Record<string, unknown>;
   try {

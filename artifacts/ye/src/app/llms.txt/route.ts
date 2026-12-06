@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { siteUrl } from '@/lib/site-url';
 import { CATALOG, FIELDS } from '@/lib/catalog';
+import { offerNumbers } from '@/lib/offer-copy';
+import { getSiteSettings } from '@/lib/site-settings';
 
 // Request-time rendering with the production env + database — the publish
 // build runs in the workspace env, which would bake dev-database content
@@ -18,6 +20,8 @@ const FALLBACK_PROGRAM_SLUGS = [
 ];
 
 export async function GET() {
+  // Prices and the sibling discount follow the owner panel.
+  const offer = offerNumbers(await getSiteSettings());
   const base = siteUrl();
 
   const programs = await prisma.program
@@ -82,7 +86,7 @@ export async function GET() {
 Key facts:
 - Arabic is the site's primary language (right-to-left). Every public page has an English mirror under /en (for example ${base}/en/programs/...).
 - Programs run live online (any city in Saudi Arabia; each child's kit is delivered by SMSA), in three fields: The World Around Us (العالم من حولنا), Mechanical Engineering (الهندسة الميكانيكية), and Coding & Robotics (البرمجة والروبوتات).
-- Prices are in Saudi Riyal (SAR) and include VAT: 1,380 SAR per child per month; the first month is 1,950 SAR including the kit; 10% sibling discount on class fees. Enrollment and payment happen online at ${base}/enroll.
+- Prices are in Saudi Riyal (SAR) and include VAT: ${(offer.priceSar).toLocaleString('en-US')} SAR per child per month; the first month is ${(offer.priceSar + offer.kitSar).toLocaleString('en-US')} SAR including the kit; ${offer.siblingPct}% sibling discount on class fees. Enrollment and payment happen online at ${base}/enroll.
 - Part 1 runs from 3 January to early June 2027 (one lesson a week); Part 2 completes each programme from September 2027. The kit is charged once per child per programme.
 - Refunds: full class-fee refund within 7 days of paying or any time before the child's first class (whichever is later); after that the month's class fee is not refundable; the kit fee is refunded only if the kit is returned complete and in good condition.
 - The parent portal, kids' learning area and admin dashboard require login and are private — they are excluded from crawling in robots.txt.
