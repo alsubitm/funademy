@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
+import { paymentMethodLabel } from '@/lib/payment-methods';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,9 +50,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         refunded: 'This payment has been fully refunded to the original payment method',
         vatNote: 'All amounts include 15% VAT. This is a payment receipt, not a tax invoice; the tax invoice is issued separately.',
       };
-  const providers: Record<string, string> = {
-    moyasar_mada: 'Mada', moyasar_applepay: 'Apple Pay', moyasar_stcpay: 'STC Pay', tamara: 'Tamara',
-  };
   const fd = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   // The kit (online enrollments) is shown as its own line; totalSar includes it.
@@ -102,7 +100,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       <b>${t.receipt}</b><span dir="ltr">#${payment.id} · ${t.kind[payment.kind] ?? payment.kind}</span>
       <b>${t.date}</b><span dir="ltr">${fd(payment.createdAt)}</span>
       <b>${t.payer}</b><span>${esc(payment.family.parentName)}</span>
-      <b>${t.provider}</b><span>${providers[payment.provider] ?? esc(payment.provider)}</span>
+      <b>${t.provider}</b><span>${esc(paymentMethodLabel(payment.provider, lang))}</span>
       <b>${t.reference}</b><span dir="ltr">${esc(payment.reference)}</span>
     </div>
     <table>
