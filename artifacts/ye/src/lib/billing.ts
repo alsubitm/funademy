@@ -50,3 +50,84 @@ export function subscriptionState(paidThrough: Date | null, now = new Date()): S
   if (paidThrough <= soon) return 'due_soon';
   return 'paid';
 }
+
+// ————————— Renewals: pay window, grace, pause (owner decisions, 6 Dec 2026) —————————
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The portal offers the renew / pay button from this many days before paidThrough. */
+export const PAY_WINDOW_DAYS = 7;
+/** Days after paidThrough during which classes continue while the family renews. */
+export const GRACE_DAYS = 7;
+/** After the automatic pause, the child's seat is kept this many more days, then released. */
+export const SEAT_HOLD_DAYS = 7;
+
+const addDays = (d: Date, days: number) => new Date(d.getTime() + days * DAY_MS);
+
+/** When the renew / pay button appears: PAY_WINDOW_DAYS before the month ends. */
+export function payWindowOpensAt(paidThrough: Date): Date {
+  return addDays(paidThrough, -PAY_WINDOW_DAYS);
+}
+
+/** End of the grace days: from this moment an unpaid child is paused automatically. */
+export function graceEndsAt(paidThrough: Date): Date {
+  return addDays(paidThrough, GRACE_DAYS);
+}
+
+/** After the pause the seat is kept SEAT_HOLD_DAYS more days, then released to others. */
+export function seatReleaseAt(paidThrough: Date): Date {
+  return addDays(graceEndsAt(paidThrough), SEAT_HOLD_DAYS);
+}
+
+type EnrollmentStatusLike = 'pending' | 'active' | 'paused' | 'cancelled' | (string & {});
+
+/**
+ * Whether a family may pay for the next month right now. The portal button and
+ * the renew route use this same rule: from PAY_WINDOW_DAYS before paidThrough,
+ * during grace, and while paused. (The group's end is checked separately with
+ * canRenewBefore.)
+ */
+export function canPayRenewalNow(paidThrough: Date | null, status: EnrollmentStatusLike, now: Date = new Date()): boolean {
+  if (status === 'paused') return true;
+  if (status !== 'active') return false;
+  if (!paidThrough) return true;
+  return now >= payWindowOpensAt(paidThrough);
+}
+
+export type RenewalPhase = 'paid' | 'due_soon' | 'grace' | 'paused' | 'none';
+
+/**
+ * Where an enrollment stands in the renewal cycle:
+ *  - paid      more than PAY_WINDOW_DAYS left;
+ *  - due_soon  inside the pay window, before paidThrough;
+ *  - grace     paidThrough passed, still within GRACE_DAYS (classes continue);
+ *  - paused    status paused, or grace over (the pause job runs every ~10 min);
+ *  - none      never paid.
+ */
+export function renewalPhase(paidThrough: Date | null, status: EnrollmentStatusLike, now: Date = new Date()): RenewalPhase {
+  if (status === 'paused') return 'paused';
+  if (!paidThrough) return 'none';
+  if (now >= graceEndsAt(paidThrough)) return 'paused';
+  if (now >= paidThrough) return 'grace';
+  if (now >= payWindowOpensAt(paidThrough)) return 'due_soon';
+  return 'paid';
+}
+
+/**
+ * Start of the month a renewal pays for:
+ *  - paying early (paidThrough still ahead): continues from paidThrough;
+ *  - paying during the grace days: also continues from paidThrough, so the
+ *    grace days count as part of the new month (no free or lost days);
+ *  - paying while paused (or after grace): starts on the payment day; the
+ *    paused days without classes are not charged.
+ */
+export function renewalPeriodStart(paidThrough: Date | null, status: EnrollmentStatusLike, now: Date = new Date()): Date {
+  if (!paidThrough) return new Date(now);
+  if (paidThrough > now) return new Date(paidThrough);
+  if (status === 'active' && now < graceEndsAt(paidThrough)) return new Date(paidThrough);
+  return new Date(now);
+}
+
+/** Whole days since paidThrough (0 on the due day, negative before it). */
+export function daysOverdue(paidThrough: Date, now: Date = new Date()): number {
+  return Math.floor((now.getTime() - paidThrough.getTime()) / DAY_MS);
+}

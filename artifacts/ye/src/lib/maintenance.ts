@@ -1,7 +1,7 @@
 /**
  * Background maintenance: chat and abuse-log retention, the stale-payment
- * sweep (releases seats held by unpaid checkouts), the NELC outbox flush and
- * trial reminder/follow-up delivery.
+ * sweep (releases seats held by unpaid checkouts), renewal grace/pause and
+ * reminder SMS, the NELC outbox flush and trial reminder/follow-up delivery.
  *
  * Two triggers share runMaintenanceOnce():
  *  - the in-process timer started by instrumentation.ts, which only fires
@@ -78,6 +78,17 @@ const JOBS: ReadonlyArray<{ name: string; run: () => Promise<unknown> }> = [
         console.log(`[payments] periodic sweep: settled=${settled} expired=${expired} errors=${errors}`);
       }
     },
+  },
+  // Renewals: pause children 7 days after an unpaid month, release the seat
+  // 7 days later (enrollment-lapse), and send the 7/3/0-day reminder SMS
+  // (renewal-reminders; off without the Authentica key and template).
+  {
+    name: 'enrollment-lapse',
+    run: async () => (await import('@/lib/enrollment-lapse')).runEnrollmentLapse(),
+  },
+  {
+    name: 'renewal-reminders',
+    run: async () => (await import('@/lib/renewal-reminders')).sendRenewalReminders(),
   },
   // NELC production outbox: retry pending real-learner statements. No-op
   // outside the published deployment or without production LRS secrets.
