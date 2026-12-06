@@ -120,6 +120,7 @@ describe('portal while paused', () => {
     expect(html).toContain('نحتفظ بالمقعد حتى');
     expect(html).toContain('المبلغ: ١٣٨٠ ريال');
     expect(html).toContain('data-testid="text-portal-paused"');
+    expect(html).not.toContain('لا توجد جلسات قادمة حالياً'); // the pause note replaces "no classes yet"
     const buttons = [...html.matchAll(new RegExp(`<button data-renew="${enrollmentId}"[^>]*>([^<]*)</button>`, 'g'))].map((m) => m[1]);
     expect(buttons).toEqual(['جدّد لإعادة التفعيل', 'جدّد لإعادة التفعيل']);
     expect(html).not.toContain(MEET);

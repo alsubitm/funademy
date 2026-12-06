@@ -155,6 +155,9 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
   const allUpcoming = [...upcoming.map((s) => ({ ...s, isMakeup: false })), ...makeupUpcoming]
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  // A child paused for not renewing (not a pause by staff while still paid).
+  const pausedLapsed = enrollments.some((e) => e.status === 'paused' && !(e.paidThrough && e.paidThrough > now));
+
   // Nearest upcoming session (regular or approved makeup) for the hero card.
   const next = allUpcoming[0];
   const nextJoinUrl = next ? joinUrlFor(next) : null;
@@ -246,7 +249,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
               <p className="ptl-link-soon" role="status" data-testid="text-portal-link-soon">{LINK_SOON[lang]}</p>
             ) : null}
           </div>
-        ) : (
+        ) : pausedLapsed ? null : (
           <p className="ptl-next-empty">
             {d.nextNone}
             {enrollments.length === 0 && (
@@ -255,7 +258,7 @@ async function PortalViewContent({ lang, familyId, selectedChild, payNotice }: {
           </p>
         )}
         {/* A paused child has no classes or class link until the family renews. */}
-        {enrollments.some((e) => e.status === 'paused' && !(e.paidThrough && e.paidThrough > now)) && (
+        {pausedLapsed && (
           <p className="ptl-paused-note" role="status" data-testid="text-portal-paused">
             {d.pausedNext} <a href="#ptl-renew">{d.pausedRenewLink}</a>
           </p>
