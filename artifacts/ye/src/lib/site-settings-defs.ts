@@ -71,6 +71,7 @@ export const SETTING_DEFS = {
   // ——— Switches ———
   'switch.trialBookingOpen': { group: 'switches', label: 'استقبال حجوزات الحصة التجريبية', help: 'عند الإيقاف تظهر للزوار رسالة بدلاً من نموذج الحجز.', kind: 'bool', public: true, default: () => true },
   'switch.enrollmentOpen': { group: 'switches', label: 'التسجيل والدفع للأسر الجديدة', help: 'عند الإيقاف لا يمكن بدء تسجيل جديد. التجديدات الشهرية تستمر.', kind: 'bool', public: true, default: () => true },
+  'home.showReviews': { group: 'switches', label: 'إظهار آراء الأهالي في الصفحة الرئيسية', help: 'تُعرض الآراء المنشورة من تبويب «النصوص». اعرض فقط كلمات أهالٍ حقيقيين وبموافقتهم.', kind: 'bool', public: true, default: () => false },
   'notice.show': { group: 'switches', label: 'إظهار تنبيه عام للزوار', help: 'مثلاً: إجازة العيد، أو تغيير مواعيد.', kind: 'bool', public: true, default: () => false },
   'notice.ar': { group: 'switches', label: 'نص التنبيه (عربي)', kind: 'text', max: 200, public: true, default: () => '' },
   'notice.en': { group: 'switches', label: 'Notice text (English)', kind: 'text', max: 200, public: true, default: () => '' },
