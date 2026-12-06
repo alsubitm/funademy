@@ -57,8 +57,8 @@ describe('progress run selector options', () => {
     expect(status).toBe(200);
     expect(body.runs).toHaveLength(20);
     expect(body.nextCursor).toBeTruthy();
-    expect(Object.keys(body.runs[0]).sort()).toEqual(['id', 'program', 'startDate', 'time', 'titleAr']);
-    expect(body.runs[0].program).toEqual({ id: programId, nameAr: `برنامج ${tag}` });
+    expect(Object.keys(body.runs[0]).sort()).toEqual(['id', 'program', 'startDate', 'time', 'titleAr', 'weekday']);
+    expect(body.runs[0].program).toEqual({ id: programId, nameAr: `برنامج ${tag}`, nameEn: tag });
     expect(body.runs.map((r: any) => r.id)).not.toContain(oldestId);
   });
 

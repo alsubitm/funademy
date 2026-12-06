@@ -583,8 +583,8 @@ export function RunsTab({ programs }: { programs: any[] }) {
                   <div className="font-display font-bold text-[15px]" style={{ color: r.program?.color || '#1C54CB' }}><bdi>{programName(r.program)}</bdi></div>
                   <div className="text-xs text-[#5F6B92] mt-0.5">{r.titleAr || '-'}</div>
                 </td>
-                <td data-label="الجدول" className="text-sm font-bold text-[#101A38]">{WEEKDAYS_AR[r.weekday]} <span className="font-mono">{r.time}</span></td>
-                <td data-label="الفترة" className="font-mono text-xs text-[#5F6B92]" dir="ltr">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</td>
+                <td data-label="الجدول" className="text-sm font-bold text-[#101A38]"><span className="whitespace-nowrap">{WEEKDAYS_AR[r.weekday]} <span className="font-mono">{r.time}</span></span></td>
+                <td data-label="الفترة" className="font-mono text-xs text-[#5F6B92]"><span dir="ltr">{fmtDate(r.startDate)} → {fmtDate(r.endDate)}</span></td>
                 <td data-label="المسجلون" className="font-mono text-sm font-bold text-[#1C54CB]">{r._count?.enrollments ?? 0}</td>
                 <td data-label="المقاعد" className="font-mono text-sm font-bold text-[#101A38]">{r.capacity - r.seatsLeft}/{r.capacity}</td>
                 <td data-label="السعر" className="font-mono text-sm font-bold text-[#101A38]">{r.monthlyPriceSar}</td>

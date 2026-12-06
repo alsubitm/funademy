@@ -155,10 +155,11 @@ export function Overview({ data, lang, s, notes, go }: { data: Dashboard; lang: 
   ] as const;
   return (
     <section>
+      {/* Today first: on a phone the Join and attendance buttons fit on the first screen. */}
+      {data.runs.length > 0 && <NextClassCard data={data} lang={lang} s={s} go={go} />}
       <div className="ip-kick">{fmtDate(new Date().toISOString(), lang, { dateStyle: 'full' })}</div>
       <h2 className="ip-h">{s.hello}{lang === 'ar' ? '،' : ','} {data.viewer.name}</h2>
       <p className="ip-lead">{s.nav.overview}</p>
-      {data.runs.length > 0 && <NextClassCard data={data} lang={lang} s={s} go={go} />}
       <div className="ip-stats">
         {stats.map(([label, v, id]) => (
           <div className="ip-stat" key={id}><b data-testid={`stat-${id}`}>{v}</b><span>{label}</span></div>

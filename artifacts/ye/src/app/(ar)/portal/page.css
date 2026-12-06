@@ -82,15 +82,17 @@
 
 .ptl-sess .loc { display: block; font-size: 12px; color: var(--mut); font-weight: 500; margin-top: 2px; }
 
-/* Upcoming classes: date + text share the row; a Join button wraps below
-   instead of squeezing the text into one word per line on a phone. */
-.ptl-up { flex-wrap: wrap; }
-.ptl-up .p { flex: 1 1 200px; min-width: 0; }
+/* Class rows (upcoming, attendance, recordings, make-ups): chips and buttons
+   wrap below the text instead of squeezing it into one word per line. */
+.ptl-pg .ptl-sess { flex-wrap: wrap; }
+.ptl-pg .ptl-sess .p { flex: 1 1 160px; min-width: 0; }
+.ptl-pg .ptl-sess .p bdi { overflow-wrap: normal; }
+.ptl-pg .ptl-up .p { flex-basis: 200px; }
 @media (max-width: 560px) {
-  .ptl-up { gap: 6px 12px; padding: 12px 0; }
-  .ptl-up .d { min-width: 0; flex: 0 0 100%; }
-  .ptl-up .p { flex: 1 1 100%; }
-  .ptl-up .ptl-live { flex: 1 1 100%; text-align: center; padding: 10px 14px; font-size: 14px; }
+  .ptl-pg .ptl-up { gap: 6px 12px; padding: 12px 0; }
+  .ptl-pg .ptl-up .d { min-width: 0; flex: 0 0 100%; }
+  .ptl-pg .ptl-up .p { flex: 1 1 100%; }
+  .ptl-pg .ptl-up .ptl-live { flex: 1 1 100%; text-align: center; padding: 10px 14px; font-size: 14px; }
 }
 
 /* One big Join button on the next-class card. */
