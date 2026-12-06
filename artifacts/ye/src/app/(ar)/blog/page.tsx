@@ -12,8 +12,8 @@ export function generateMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
-    title: 'المدونة | تعليم STEM وهندسة الأطفال بالرياض',
-    description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في الرياض. أفكار وأنشطة لتنمية مهارات أطفالك مع FunAdemy.',
+    title: 'المدونة | تعليم STEM وهندسة الأطفال',
+    description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة. أفكار وأنشطة لتنمية مهارات أطفالك مع FunAdemy.',
     alternates: {
       canonical: `${base}/blog`,
       languages: {
@@ -25,14 +25,14 @@ export function generateMetadata(): Metadata {
     openGraph: {
       type: 'website',
       locale: 'ar_SA',
-      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال بالرياض',
-      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في الرياض.',
+      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
+      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة.',
       images: [{ url: ogImage, width: 1200, height: 630, alt: 'FunAdemy Blog' }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال بالرياض',
-      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في الرياض.',
+      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
+      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة.',
       images: [ogImage],
     },
   }, 'ar');
