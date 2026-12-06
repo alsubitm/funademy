@@ -1,4 +1,4 @@
-import { isAdminRequest } from '@/lib/auth';
+import { canManageTeam, getAdminSession } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { AdminLogin } from '@/components/admin/AdminLogin';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
@@ -10,9 +10,9 @@ export const metadata = {
 };
 
 export default async function AdminPage() {
-  const isAdmin = await isAdminRequest();
-  
-  if (!isAdmin) {
+  const session = await getAdminSession();
+
+  if (!session) {
     return <AdminLogin />;
   }
 
@@ -21,5 +21,10 @@ export default async function AdminPage() {
     select: { id: true, nameAr: true, nameEn: true }
   });
   
-  return <AdminDashboard programs={programs} />;
+  return (
+    <AdminDashboard
+      programs={programs}
+      me={{ kind: session.kind, name: session.name, staffId: session.staffId, canManageTeam: canManageTeam(session) }}
+    />
+  );
 }
