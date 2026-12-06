@@ -1,31 +1,112 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { PaymentTxStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '../guard';
 import { refundPayment, type PaymentProvider, PAYMENT_PROVIDERS } from '@/lib/payments';
+import { csvCell } from '@/lib/csv';
+import { riyadhMonthRange } from '@/lib/riyadh-time';
+import { returnSeatInTx } from '@/lib/enrollment-seat';
+import { isManualProvider, paymentMethodLabel } from '@/lib/payment-methods';
 
 export const dynamic = 'force-dynamic';
 
-/** GET — recent payments with family + line details for the admin panel. */
-export async function GET() {
+const STATUSES: PaymentTxStatus[] = ['initiated', 'paid', 'failed', 'expired', 'refunding', 'refunded'];
+const LIST_LIMIT = 200;
+const CSV_LIMIT = 10_000;
+const CSV_HEADER = 'id,created_at_riyadh,kind,status,method,reference,parent_name,phone,children,programs,class_fee_sar,kit_sar,discount_sar,total_sar,manual,simulated';
+
+type PaymentWithLines = Awaited<ReturnType<typeof readPayments>>[number];
+
+function readPayments(where: Prisma.PaymentWhereInput, take: number) {
+  return prisma.payment.findMany({
+    where,
+    include: { family: { select: { parentName: true, phone: true } }, items: true },
+    orderBy: { createdAt: 'desc' },
+    take,
+  });
+}
+
+/** Class fee and kit shown apart: the kit is a one-time line inside totalSar. */
+const split = (p: PaymentWithLines) => {
+  const kitSar = p.items.reduce((n, i) => n + i.kitFeeSar, 0);
+  return { kitSar, classSar: p.totalSar - kitSar };
+};
+
+function csvRow(p: PaymentWithLines): string {
+  const { kitSar, classSar } = split(p);
+  const riyadh = new Date(p.createdAt.getTime() + 3 * 3600_000).toISOString().replace('Z', '+03:00');
+  return [
+    p.id, riyadh, p.kind, p.status, paymentMethodLabel(p.provider), p.reference, p.family.parentName, p.family.phone,
+    p.items.map((i) => i.studentName).join(' / '), [...new Set(p.items.map((i) => i.programEn))].join(' / '),
+    classSar, kitSar, p.discountSar, p.totalSar, isManualProvider(p.provider) ? 'yes' : 'no', p.simulated ? 'yes' : 'no',
+  ].map(csvCell).join(',');
+}
+
+/**
+ * GET ?status=&month=YYYY-MM[&format=csv] — payments for the admin panel,
+ * newest first, filtered by status and Riyadh calendar month. Totals cover
+ * the whole filter (paid money only), with the class fee and kit apart. The
+ * CSV exports every matching payment (up to 10,000), with the same filters.
+ */
+export async function GET(req: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  const payments = await prisma.payment.findMany({
-    include: { family: { select: { parentName: true, phone: true } }, items: true },
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-  });
+  const status = req.nextUrl.searchParams.get('status') || null;
+  const month = req.nextUrl.searchParams.get('month') || null;
+  if (status && !STATUSES.includes(status as PaymentTxStatus)) return NextResponse.json({ error: 'invalid_status' }, { status: 400 });
+  const range = month ? riyadhMonthRange(month) : null;
+  if (month && !range) return NextResponse.json({ error: 'invalid_month' }, { status: 400 });
+  const where: Prisma.PaymentWhereInput = {
+    ...(status ? { status: status as PaymentTxStatus } : {}),
+    ...(range ? { createdAt: { gte: range.start, lt: range.end } } : {}),
+  };
+
+  if (req.nextUrl.searchParams.get('format') === 'csv') {
+    const rows = await readPayments(where, CSV_LIMIT);
+    const name = `ye-payments${month ? `-${month}` : ''}${status ? `-${status}` : ''}.csv`;
+    // BOM so spreadsheet apps read the Arabic names as UTF-8.
+    return new NextResponse(`﻿${CSV_HEADER}${rows.map((p) => `\n${csvRow(p)}`).join('')}\n`, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${name}"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const [payments, paidLines, paidAgg, count] = await Promise.all([
+    readPayments(where, LIST_LIMIT),
+    prisma.paymentItem.aggregate({ where: { payment: { ...where, status: 'paid' } }, _sum: { kitFeeSar: true } }),
+    prisma.payment.aggregate({ where: { ...where, status: 'paid' }, _sum: { totalSar: true }, _count: { _all: true } }),
+    prisma.payment.count({ where }),
+  ]);
+  const paidTotal = paidAgg._sum.totalSar ?? 0;
+  const paidKit = paidLines._sum.kitFeeSar ?? 0;
 
   return NextResponse.json({
+    totals: {
+      count,
+      shown: payments.length,
+      paidCount: paidAgg._count._all,
+      paidTotalSar: paidTotal,
+      paidKitSar: paidKit,
+      paidClassSar: paidTotal - paidKit,
+    },
     payments: payments.map((p) => ({
       id: p.id,
       kind: p.kind,
       provider: p.provider,
+      method: paymentMethodLabel(p.provider),
+      manual: isManualProvider(p.provider),
       reference: p.reference,
       status: p.status,
       totalSar: p.totalSar,
+      ...split(p),
+      discountSar: p.discountSar,
       simulated: p.simulated,
       createdAt: p.createdAt,
+      familyId: p.familyId,
       parentName: p.family.parentName,
       phone: p.family.phone,
       students: p.items.map((i) => i.studentName),
@@ -139,7 +220,7 @@ export async function POST(req: NextRequest) {
       const enr = await tx.enrollment.findUnique({ where: { id: item.enrollmentId } });
       if (!enr || enr.status === 'cancelled') continue;
 
-      const wasHoldingSeat = enr.status === 'active' || enr.status === 'pending' || enr.status === 'paused';
+      // A paused enrollment whose seat was already released holds no seat.
       // Shrink paidThrough: a first-enrollment refund voids coverage entirely;
       // a renewal refund rolls coverage back to the start of the refunded period.
       const newPaidThrough = payment.kind === 'renewal' ? item.periodStart : null;
@@ -147,12 +228,7 @@ export async function POST(req: NextRequest) {
         where: { id: enr.id },
         data: { status: 'cancelled', paidThrough: newPaidThrough },
       });
-      if (wasHoldingSeat) {
-        await tx.courseRun.update({
-          where: { id: enr.courseRunId },
-          data: { seatsLeft: { increment: 1 } },
-        });
-      }
+      await returnSeatInTx(tx, enr);
       cancelledEnrollments++;
     }
   });

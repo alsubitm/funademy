@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
   sweepStalePayments: vi.fn(async () => ({ settled: 0, expired: 0, errors: 0 })),
   flushOutboxServer: vi.fn(async () => undefined),
   processDueTrialCommunications: vi.fn(async () => ({ sent: 0, failed: 0 })),
+  runEnrollmentLapse: vi.fn(async () => ({ paused: 0, released: 0 })),
+  sendRenewalReminders: vi.fn(async () => ({ sent: 0, failed: 0 })),
 }));
 
 vi.mock('next/server', async (importOriginal) => {
@@ -38,6 +40,8 @@ vi.mock('@/lib/chat-retention', () => ({ purgeExpiredChat: h.purgeExpiredChat })
 vi.mock('@/lib/abuse-retention', () => ({ sweepAbuseRetention: h.sweepAbuseRetention }));
 vi.mock('@/lib/pay-core', () => ({ sweepStalePayments: h.sweepStalePayments }));
 vi.mock('@/lib/xapiOutbox', () => ({ flushOutboxServer: h.flushOutboxServer }));
+vi.mock('@/lib/enrollment-lapse', () => ({ runEnrollmentLapse: h.runEnrollmentLapse }));
+vi.mock('@/lib/renewal-reminders', () => ({ sendRenewalReminders: h.sendRenewalReminders }));
 vi.mock('@/lib/trial-communications', () => ({
   processDueTrialCommunications: h.processDueTrialCommunications,
 }));
@@ -50,7 +54,10 @@ import { maintenanceRateKey, runMaintenanceOnce } from '@/lib/maintenance';
 import { INTERNAL_SWEEP_HEADER, internalSweepToken } from '@/lib/internal-sweep';
 
 const SRC = path.resolve(__dirname, '..');
-const jobs = () => [h.purgeExpiredChat, h.sweepAbuseRetention, h.sweepStalePayments, h.flushOutboxServer];
+const jobs = () => [
+  h.purgeExpiredChat, h.sweepAbuseRetention, h.sweepStalePayments, h.runEnrollmentLapse, h.sendRenewalReminders,
+  h.flushOutboxServer,
+];
 
 /** Run the after() tasks the way Next does once the response is sent. */
 async function runScheduled() {
@@ -268,8 +275,10 @@ describe('instrumentation bundling guard', () => {
     expect(dynamicImports('lib/maintenance.ts').sort()).toEqual([
       '@/lib/abuse-retention',
       '@/lib/chat-retention',
+      '@/lib/enrollment-lapse',
       '@/lib/pay-core',
       '@/lib/rate-window',
+      '@/lib/renewal-reminders',
       '@/lib/xapiOutbox',
     ]);
   });

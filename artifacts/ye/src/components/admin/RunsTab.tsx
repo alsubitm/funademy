@@ -8,6 +8,7 @@ import { TimetableBuilder } from './TimetableBuilder';
 import { MeetLinksButton } from './MeetLinksButton';
 import { NEW_RUN_DEFAULTS, showsLocationField } from '@/lib/run-defaults';
 import { programName } from '@/lib/run-label';
+import { kitStatusLabel } from '@/lib/kit-labels';
 
 const R_STATE = ['all', 'active', 'inactive'] as const;
 const R_SEATS = ['all', 'available', 'full'] as const;
@@ -20,6 +21,13 @@ const ATT_OPTIONS = [
   { value: 'late', label: 'تأخر', cls: 'bg-[rgba(255,202,23,0.2)] text-[#8a6d00] border-[rgba(255,202,23,0.4)]' },
   { value: 'excused', label: 'بعذر', cls: 'bg-[#F0F5FF] text-[#5F6B92] border-[#DFE5F2]' },
 ];
+
+/** Renewal state next to "paid until" (grace = classes continue for 7 days after paidThrough). */
+const PHASE_BADGE: Record<string, { label: string; cls: string }> = {
+  due_soon: { label: 'التجديد خلال ٧ أيام', cls: 'bg-[rgba(255,202,23,0.2)] text-[#8a6d00]' },
+  grace: { label: 'أيام السماح', cls: 'bg-[rgba(211,144,27,0.15)] text-[#9a6a0e]' },
+  paused: { label: 'موقوف', cls: 'bg-[#FDECEC] text-[#B3261E]' },
+};
 
 const NO_ID_BADGE = (
   <span className="text-[10px] font-body font-bold text-[#9a2c2c] bg-[rgba(220,53,69,0.12)] border border-[rgba(220,53,69,0.25)] rounded-full px-2 py-0.5 whitespace-nowrap" title="حضور هذا الطفل لا يصل إلى سجل نيلك الرسمي حتى يُدخل رقم هويته">
@@ -403,7 +411,7 @@ export function RunsTab({ programs }: { programs: any[] }) {
           <div className="p-5 border-b border-[#DFE5F2] font-display font-bold text-[#101A38]">الطلاب المسجلون ({roster.length})</div>
           <div className="overflow-x-auto">
           <table className="data-table">
-            <thead><tr><th>الطالب</th><th>رقم الهوية</th><th>ولي الأمر</th><th>الهاتف</th><th>الاشتراك</th><th>الحالة</th></tr></thead>
+            <thead><tr><th>الطالب</th><th>رقم الهوية</th><th>ولي الأمر</th><th>الهاتف</th><th>الاشتراك</th><th>مدفوع حتى</th><th>الطقم</th><th>الحالة</th></tr></thead>
             <tbody>
               {roster.map((r) => (
                 <tr key={r.enrollmentId}>
@@ -415,10 +423,23 @@ export function RunsTab({ programs }: { programs: any[] }) {
                     {Math.round(r.monthlyPriceSar * (100 - r.discountPct)) / 100} ر.س
                     {r.discountPct > 0 && <span className="text-[10px] text-[#8a6d00] bg-[rgba(255,202,23,0.2)] rounded-full px-2 py-0.5 mr-1">-{r.discountPct}٪</span>}
                   </td>
-                  <td data-label="الحالة"><span className={`status-badge ${r.status === 'active' ? 'enrolled' : 'new'}`}>{r.status === 'active' ? 'نشط' : r.status === 'paused' ? 'موقوف' : 'معلق'}</span></td>
+                  <td data-label="مدفوع حتى" data-testid={`roster-paid-${r.enrollmentId}`}>
+                    <span className="font-mono text-sm font-bold text-[#101A38]" dir="ltr">{r.paidThrough ? fmtDate(r.paidThrough) : '—'}</span>
+                    {PHASE_BADGE[r.phase] && <span className={`block w-fit mt-1 text-[11px] font-bold rounded-full px-2 py-0.5 ${PHASE_BADGE[r.phase].cls}`}>{PHASE_BADGE[r.phase].label}</span>}
+                  </td>
+                  <td data-label="الطقم" data-testid={`roster-kit-${r.enrollmentId}`} className="text-sm font-bold text-[#5F6B92]">
+                    {kitStatusLabel(r.kit?.status)}
+                    {r.kit?.trackingNumber && <span className="block font-mono text-[11px]" dir="ltr">{r.kit.trackingNumber}</span>}
+                  </td>
+                  <td data-label="الحالة">
+                    <span className={`status-badge ${r.status === 'active' ? 'enrolled' : 'new'}`}>{r.status === 'active' ? 'نشط' : r.status === 'paused' ? (r.seatReleased ? 'موقوف · المقعد مُحرَّر' : 'موقوف') : 'معلق'}</span>
+                    {r.familyId && (
+                      <button type="button" className="adm-link block mt-1 text-xs" onClick={() => setAdminParams({ tab: 'families', fam: String(r.familyId), fq: null }, 'push')}>ملف العائلة</button>
+                    )}
+                  </td>
                 </tr>
               ))}
-              {roster.length === 0 && <tr><td colSpan={6} className="text-center py-12 text-[#5F6B92] font-bold">لا يوجد مسجلون بعد.</td></tr>}
+              {roster.length === 0 && <tr><td colSpan={8} className="text-center py-12 text-[#5F6B92] font-bold">لا يوجد مسجلون بعد.</td></tr>}
             </tbody>
           </table>
           </div>

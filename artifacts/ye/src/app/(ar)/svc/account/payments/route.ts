@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
-import { subscriptionState } from '@/lib/billing';
+import { canPayRenewalNow, canRenewBefore, renewalPhase, subscriptionState } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ export async function GET() {
       take: 50,
     }),
     prisma.enrollment.findMany({
-      where: { student: { familyId }, status: { in: ['active', 'pending'] } },
+      where: { student: { familyId }, status: { in: ['active', 'pending', 'paused'] } },
       include: { student: true, courseRun: { include: { program: true } } },
       orderBy: { createdAt: 'asc' },
     }),
@@ -54,7 +54,11 @@ export async function GET() {
       monthlyPriceSar: e.monthlyPriceSar,
       discountPct: e.discountPct,
       paidThrough: e.paidThrough,
+      status: e.status,
       state: subscriptionState(e.paidThrough),
+      phase: renewalPhase(e.paidThrough, e.status),
+      // Same rule as the portal button and the renew route.
+      canPayNow: canRenewBefore(e.courseRun.endDate, e.paidThrough) && canPayRenewalNow(e.paidThrough, e.status),
     })),
   });
 }

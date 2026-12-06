@@ -5,7 +5,7 @@ import type { Lang, Run } from './types';
 import { dayKey, fmtDate } from './types';
 import { statusLabel, t } from './strings';
 
-type Row = { id: number; firstName: string; makeup: boolean; status: string | null; version: string | null };
+type Row = { id: number; firstName: string; makeup: boolean; paused?: boolean; status: string | null; version: string | null };
 
 /**
  * Most recent classes first (today on top), then the future ones, so the
@@ -109,7 +109,7 @@ export function AttendanceEditor({ run, lang, onSaved, initialSessionId = null }
     <div role={failed ? 'alert' : 'status'} aria-live="polite" className={`ip-att-status${failed ? ' bad' : ''}`} data-testid={`status-attendance-${run.id}`} data-state={loading ? 'loading' : busy !== null ? 'saving' : failed ? 'error' : message ? 'saved' : 'idle'}>{loading ? (ar ? 'جارٍ التحميل…' : 'Loading…') : busy !== null ? s.saving : message}</div>
     {!loading && sessionId && !rows.length && !failed && <p>{s.noStudents}</p>}
     {rows.map(row => <div className="ip-save-row" key={row.id} data-testid={`attendance-student-${row.id}`}>
-      <b>{row.firstName}{row.makeup ? (ar ? ' · تعويض' : ' · Makeup') : ''}</b>
+      <b>{row.firstName}{row.makeup ? (ar ? ' · تعويض' : ' · Makeup') : ''}{row.paused ? <span className="ip-pill bad" style={{ marginInlineStart: 6 }} data-testid={`attendance-paused-${row.id}`}>{statusLabel(s, 'paused')}</span> : null}</b>
       <span>{row.status ? statusLabel(s, row.status) : s.noAttendance}</span>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {(['present', 'absent', 'late', 'excused'] as const).map(status =>

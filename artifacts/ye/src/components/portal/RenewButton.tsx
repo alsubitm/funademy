@@ -24,6 +24,9 @@ const T = {
     sim: 'وضع تجريبي — لن يُخصم مبلغ حقيقي',
     live: 'سيتم تحويلك إلى صفحة الدفع الآمنة',
     none: 'الدفع الإلكتروني غير متاح حالياً — تواصل معنا لإتمام التجديد',
+    tooEarly: 'يمكن الدفع قبل نهاية الشهر بـ٧ أيام فقط — اشتراكك مدفوع حالياً.',
+    noSeat: 'لا يوجد مقعد متاح حالياً في هذه المجموعة — تواصل معنا وسنساعدك.',
+    review: 'وصلت دفعتك وتراجعها الإدارة — تواصل معنا ولا تدفع مرة أخرى.',
   },
   en: {
     renew: 'Renew / Pay',
@@ -36,6 +39,9 @@ const T = {
     sim: 'Simulation mode — no real charge',
     live: 'You will be redirected to a secure payment page',
     none: 'Online payment is temporarily unavailable — contact us to renew',
+    tooEarly: 'You can pay from 7 days before the month ends — your subscription is paid for now.',
+    noSeat: 'There is no free seat in this group right now — contact us and we will help.',
+    review: 'Your payment arrived and is being reviewed — contact us and do not pay again.',
   },
 };
 
@@ -45,10 +51,13 @@ export function RenewButton({
   amountSar,
   live = { moyasar: false, tamara: false },
   available = { moyasar: true, tamara: true },
+  label,
 }: {
   lang: Lang;
   enrollmentId: number;
   amountSar: number;
+  /** Button text, e.g. «جدّد لإعادة التفعيل» for a paused child. */
+  label?: string;
   live?: { moyasar: boolean; tamara: boolean };
   /** Methods that may be OFFERED (production hides non-live providers). */
   available?: { moyasar: boolean; tamara: boolean };
@@ -59,18 +68,29 @@ export function RenewButton({
   const offered = PROVIDERS.filter((p) => (p.id === 'tamara' ? available.tamara : available.moyasar));
   const [provider, setProvider] = useState(offered[0]?.id ?? PROVIDERS[0].id);
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'fail'>('idle');
+  const [failure, setFailure] = useState<string | null>(null);
 
   const providerLive = provider === 'tamara' ? live.tamara : live.moyasar;
 
   async function pay() {
     setState('working');
+    setFailure(null);
     try {
       const res = await fetch('/svc/account/renew', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enrollmentId, provider, lang }),
       });
-      if (!res.ok) throw new Error('failed');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFailure(
+          data.error === 'too_early' ? t.tooEarly
+            : data.error === 'no_seat' ? t.noSeat
+              : data.error === 'payment_received_review' || data.error === 'payment_pending_reconciliation' ? t.review
+                : null,
+        );
+        throw new Error('failed');
+      }
       const data = await res.json();
       if (data.redirectUrl) {
         // LIVE payment — continue on the provider's secure page.
@@ -87,7 +107,7 @@ export function RenewButton({
   if (!open) {
     return (
       <button className="ptl-renew-btn" onClick={() => { setOpen(true); setState('idle'); }}>
-        {t.renew}
+        {label ?? t.renew}
       </button>
     );
   }
@@ -119,7 +139,7 @@ export function RenewButton({
             ))}
           </div>
           <div className="sim">{providerLive ? t.live : t.sim}</div>
-          {state === 'fail' && <div className="err">{t.fail}</div>}
+          {state === 'fail' && <div className="err">{failure ?? t.fail}</div>}
           <div className="acts">
             <button className="go" onClick={pay} disabled={state === 'working'}>
               {state === 'working' ? t.working : t.pay(amountSar)}

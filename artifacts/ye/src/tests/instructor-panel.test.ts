@@ -81,7 +81,7 @@ describe('instructor access and teaching data', () => {
     teacher();
     expect((await list()).status).toBe(401);
     expect((await create(request({}))).status).toBe(401);
-    expect((await payments()).status).toBe(401);
+    expect((await payments(new NextRequest('http://localhost/svc/admin/payments'))).status).toBe(401);
     expect((await refund(new NextRequest(request({ id: 1 })))).status).toBe(401);
     expect((await bookings(new NextRequest('http://localhost/svc/admin/bookings'))).status).toBe(401);
   });

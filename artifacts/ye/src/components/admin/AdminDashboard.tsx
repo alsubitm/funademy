@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAdminSearch, pick, setAdminParams } from './useAdminQuery';
 
-export const ADMIN_TABS = ['kpis', 'runs', 'instructors', 'payments', 'kits', 'progress', 'makeup', 'bookings', 'slots', 'content', 'blog', 'bricks', 'curriculum', 'nelc', 'support'] as const;
+export const ADMIN_TABS = ['kpis', 'runs', 'instructors', 'payments', 'renewals', 'families', 'kits', 'progress', 'makeup', 'bookings', 'slots', 'content', 'blog', 'bricks', 'curriculum', 'nelc', 'support'] as const;
 import { BookingsTab } from './BookingsTab';
 import { SlotsTab } from './SlotsTab';
 import { ContentTab } from './ContentTab';
@@ -14,6 +14,8 @@ import { ProgressTab } from './ProgressTab';
 import { KpisTab } from './KpisTab';
 import { MakeupTab } from './MakeupTab';
 import { PaymentsTab } from './PaymentsTab';
+import { RenewalsTab } from './RenewalsTab';
+import { FamiliesTab } from './FamiliesTab';
 import { KitsTab } from './KitsTab';
 import { KiteMark, Wordmark } from '@/components/brand/FunAdemyMark';
 import CurriculumTab from './CurriculumTab';
@@ -39,7 +41,8 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
   const selectTab = (id: string) => {
     setDrawer(false);
     if (id !== activeTab) {
-      setAdminParams({ tab: id === 'bookings' ? null : id }, 'push');
+      // The menu opens العائلات on its search, not on the last family profile.
+      setAdminParams({ tab: id === 'bookings' ? null : id, ...(id === 'families' ? { fam: null } : {}) }, 'push');
       window.scrollTo({ top: 0 });
     }
   };
@@ -69,6 +72,16 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
       id: 'payments',
       label: 'المدفوعات',
       icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+    },
+    {
+      id: 'renewals',
+      label: 'التجديدات',
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="12" x2="15" y2="14"/></svg>
+    },
+    {
+      id: 'families',
+      label: 'العائلات',
+      icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M8 14a3 3 0 0 1 6 0"/><circle cx="11" cy="9" r="2"/></svg>
     },
     {
       id: 'kits',
@@ -128,7 +141,7 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
   ];
 
   const groups: { id: string; label: string; ids: string[] }[] = [
-    { id: 'ops', label: 'العمليات', ids: ['bookings', 'runs', 'makeup', 'payments', 'kits', 'instructors'] },
+    { id: 'ops', label: 'العمليات', ids: ['bookings', 'renewals', 'families', 'runs', 'makeup', 'payments', 'kits', 'instructors'] },
     { id: 'learning', label: 'التعلّم', ids: ['progress', 'curriculum', 'nelc', 'content'] },
     { id: 'site', label: 'الموقع والتقارير', ids: ['kpis', 'slots', 'blog', 'bricks', 'support'] },
   ];
@@ -212,6 +225,8 @@ export function AdminDashboard({ programs }: { programs: any[] }) {
           {activeTab === 'runs' && <RunsTab programs={programs} />}
           {activeTab === 'instructors' && <InstructorsTab />}
           {activeTab === 'payments' && <PaymentsTab />}
+          {activeTab === 'renewals' && <RenewalsTab />}
+          {activeTab === 'families' && <FamiliesTab />}
           {activeTab === 'kits' && <KitsTab />}
           {activeTab === 'progress' && <ProgressTab />}
           {activeTab === 'makeup' && <MakeupTab />}
