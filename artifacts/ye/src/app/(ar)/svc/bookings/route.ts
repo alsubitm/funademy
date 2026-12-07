@@ -4,6 +4,7 @@ import { createTrialBooking } from '@/lib/chat-booking';
 import { formatRiyadh } from '@/lib/appointments';
 import { getFamilyId } from '@/lib/family-auth';
 import { formatTrialWhen } from '@/lib/trial-when';
+import { requestContext, scheduleTikTokEvent } from '@/lib/tiktok-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,5 +98,7 @@ export async function POST(req: NextRequest) {
         contactChannel: outcome.booking.contactChannel,
       }
     : null;
+  // Server-side copy of the browser's "lead" (same event id, consent-gated, hashed contact).
+  scheduleTikTokEvent({ kind: 'lead', id: outcome.booking.id, familyId, phone, email }, requestContext(req));
   return NextResponse.json({ id: outcome.booking.id, appointment, trial }, { status: 201 });
 }

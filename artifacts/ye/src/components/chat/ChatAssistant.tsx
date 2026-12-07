@@ -4,6 +4,7 @@ import Link from 'next/link';
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatAction, ChatMessage, ChatSession, ChatSource } from './types';
 import { useContact } from '@/components/SiteSettingsProvider';
+import { trackEvent } from '@/lib/analytics';
 
 type Lang = 'ar' | 'en';
 type JsonRecord = Record<string, unknown>;
@@ -473,6 +474,7 @@ export function ChatAssistant({ lang, mode = 'widget' }: { lang: Lang; mode?: 'w
         body: JSON.stringify({ reason: 'human_requested' }),
       });
       setEscalated(true);
+      trackEvent('chat_handoff_requested', { lang });
       window.open(waLink(lang === 'ar' ? 'مرحباً، سجلت طلب متابعة عبر المساعد.' : 'Hello, I recorded a follow-up request through the assistant.'), '_blank', 'noopener,noreferrer');
     } catch { setError(t.error); } finally { setEscalating(false); }
   };
@@ -559,6 +561,7 @@ export function ChatAssistant({ lang, mode = 'widget' }: { lang: Lang; mode?: 'w
         if (!created) throw new Error('Missing conversation');
         activeId = created.id;
         setSessionId(activeId);
+        trackEvent('chat_started', { lang });
         setHasAccount(isRecord(createdPayload) && createdPayload.hasFamilyAccount === true);
       }
       const streamed = await streamMessage(activeId, clean, lang, attempt.key, controller.signal, activity);

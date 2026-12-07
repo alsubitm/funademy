@@ -10,6 +10,7 @@ import { createPaymentReturnState } from '@/lib/payment-return-state';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
 import { createKitShipmentInTx, parseDeliveryAddress, type DeliveryAddress } from '@/lib/kit-delivery';
 import { getSiteSettings } from '@/lib/site-settings';
+import { requestContext, scheduleTikTokEvent } from '@/lib/tiktok-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -293,9 +294,20 @@ export async function GET(req: NextRequest) {
   }), { operation: 'checkout-status-read' });
   if (!payment) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
+  const paid = payment.status === 'paid' && !payment.enrollmentIssue;
+  // Server-side copy of the browser's "purchase" when the parent lands back on
+  // the site (same event id `purchase-<paymentId>`, so repeats are merged by TikTok).
+  if (paid && !payment.simulated) {
+    const valueSar = payment.totalSar;
+    scheduleTikTokEvent(async () => {
+      const family = await prisma.family.findUnique({ where: { id: familyId }, select: { phone: true, email: true } });
+      return { kind: 'purchase', id: paymentId, familyId, phone: family?.phone, email: family?.email, valueSar };
+    }, requestContext(req));
+  }
+
   return NextResponse.json({
     status: payment.status,
-    paid: payment.status === 'paid' && !payment.enrollmentIssue,
+    paid,
     enrollmentUnconfirmed: Boolean(payment.enrollmentIssue),
     simulated: payment.simulated,
     reference: payment.reference,

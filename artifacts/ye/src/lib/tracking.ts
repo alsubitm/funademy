@@ -12,15 +12,17 @@
  * the landing page so a later acceptance still credits the right campaign.
  */
 import { TRACKING, type TrackingIds } from '@/config/tracking';
+import { trackEvent, type AnalyticsData } from '@/lib/analytics';
 
 export type Consent = 'granted' | 'denied';
 export type TrackEvent = 'lead' | 'begin_checkout' | 'purchase' | 'contact';
-export type TrackData = { id?: string | number; value?: number; program?: string; format?: string };
+export type TrackData = { id?: string | number; value?: number; program?: string; format?: string; location?: string; items?: number };
 
 export const CONSENT_KEY = 'fa_consent';
 export const CONSENT_EVENT = 'fa-consent-change';
 export const ATTR_KEY = 'fa_attr';
 const PURCHASE_SENT_KEY = 'fa_purchase_sent';
+const PURCHASE_COUNTED_KEY = 'fa_purchase_counted';
 const ATTR_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
@@ -53,11 +55,34 @@ export function getConsent(): Consent | null {
   return v === 'granted' || v === 'denied' ? v : null;
 }
 
+/**
+ * Mirrors the cookie choice (and a remembered TikTok click id) into first-party
+ * cookies so the server can honour it for server-side events (lib/tiktok-events.ts).
+ * Cleared on "No thanks" or a reset.
+ */
+export function syncServerConsent(): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const granted = getConsent() === 'granted';
+    const age = 180 * 24 * 60 * 60;
+    document.cookie = granted
+      ? `${CONSENT_KEY}=granted; path=/; max-age=${age}; SameSite=Lax; Secure`
+      : `${CONSENT_KEY}=; path=/; max-age=0; SameSite=Lax; Secure`;
+    const ttclid = granted ? getAttribution()?.ttclid : undefined;
+    document.cookie = ttclid && /^[A-Za-z0-9._-]{1,200}$/.test(ttclid)
+      ? `fa_ttclid=${ttclid}; path=/; max-age=${90 * 24 * 60 * 60}; SameSite=Lax; Secure`
+      : 'fa_ttclid=; path=/; max-age=0; SameSite=Lax; Secure';
+  } catch {
+    /* cookies blocked */
+  }
+}
+
 export function setConsent(value: Consent | null) {
   const s = store();
   if (!s) return;
   if (value) s.setItem(CONSENT_KEY, value);
   else s.removeItem(CONSENT_KEY);
+  syncServerConsent();
   try {
     win()?.dispatchEvent?.(new Event(CONSENT_EVENT));
   } catch {
@@ -133,6 +158,32 @@ function purchaseAlreadySent(id: string): boolean {
   return false;
 }
 
+/**
+ * Anonymous site analytics (Replit), independent of the ad-cookie choice.
+ * Same four conversions, under plain names; no ids or personal details.
+ */
+function countConversion(event: TrackEvent, data: TrackData): void {
+  const name = { lead: 'trial_booked', begin_checkout: 'checkout_started', purchase: 'enrollment_paid', contact: 'whatsapp_tap' }[event];
+  if (event === 'purchase') {
+    const id = data.id != null ? String(data.id) : '';
+    const s = store();
+    if (!id || !s) return;
+    const counted = (s.getItem(PURCHASE_COUNTED_KEY) ?? '').split(',').filter(Boolean);
+    if (counted.includes(id)) return;
+    s.setItem(PURCHASE_COUNTED_KEY, [...counted.slice(-19), id].join(','));
+  }
+  const props: AnalyticsData = {};
+  if (typeof data.value === 'number' && Number.isFinite(data.value)) props.value_sar = Math.max(0, Math.round(data.value));
+  if (data.program) props.program = data.program.slice(0, 60);
+  if (data.format) props.format = data.format.slice(0, 30);
+  if (data.location) props.location = data.location.slice(0, 40);
+  if (typeof data.items === 'number') props.children = data.items;
+  const utm = getAttribution();
+  if (utm?.utm_source) props.utm_source = utm.utm_source.slice(0, 60);
+  if (utm?.utm_campaign) props.utm_campaign = utm.utm_campaign.slice(0, 60);
+  trackEvent(name, Object.keys(props).length ? props : undefined);
+}
+
 /** IDs from the owner panel, set by components/tracking/Tracking.tsx on the page. */
 let runtimeIds: TrackingIds | null = null;
 export function setTrackingIds(ids: TrackingIds | null) {
@@ -142,7 +193,9 @@ export function setTrackingIds(ids: TrackingIds | null) {
 /** Send one conversion to every loaded platform. Returns the platforms called. */
 export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds = runtimeIds ?? TRACKING): string[] {
   const w = win();
-  if (!w || getConsent() !== 'granted') return [];
+  if (!w) return [];
+  countConversion(event, data);
+  if (getConsent() !== 'granted') return [];
   const id = data.id != null ? String(data.id) : undefined;
   if (event === 'purchase') {
     if (!id || purchaseAlreadySent(id)) return [];

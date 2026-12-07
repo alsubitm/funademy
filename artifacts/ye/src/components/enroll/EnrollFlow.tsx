@@ -179,7 +179,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   async function checkout() {
     setBusy(true);
     setError(null);
-    track('begin_checkout', { value: cart.totalSar });
+    track('begin_checkout', { value: cart.totalSar, items: cart.items.length });
     try {
       const res = await fetch('/svc/enroll/checkout', {
         method: 'POST',

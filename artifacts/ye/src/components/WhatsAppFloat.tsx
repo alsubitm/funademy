@@ -9,7 +9,7 @@ export function WhatsAppFloat({ lang }: { lang: 'ar' | 'en' }) {
   const link = waLink(msg);
 
   const handleClick = () => {
-    track('contact');
+    track('contact', { location: 'floating_button' });
     fetch('/svc/clicks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

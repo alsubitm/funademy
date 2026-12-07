@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useLearningLocale } from '@/components/learning/locale';
+import { trackEvent } from '@/lib/analytics';
 import { hasEnglishOptions, optionLabel } from '@/lib/learning-options';
 import { englishReadiness, lessonVideo } from '@/lib/learning-readiness';
 import { safeHttpUrl, toYoutubeEmbed, toVimeoEmbed } from '@/lib/lesson-video';
@@ -178,6 +179,7 @@ export default function KidLessonPage() {
         const data = await r.json();
         setReward(data);
         setStage('reward');
+        trackEvent('lesson_completed', { score: Number(data.score) || 0 });
         sessionStorage.removeItem(storageKey);
         window.dispatchEvent(new CustomEvent('funademy:child-progress', {
           detail: {

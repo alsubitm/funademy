@@ -14,7 +14,7 @@ const RAW = {
   /** Snapchat Ads Manager → Events Manager → Pixel ID (a UUID). */
   snapPixelId: process.env.NEXT_PUBLIC_SNAP_PIXEL_ID ?? '',
   /** TikTok Ads Manager → Tools → Events → Web events → Pixel ID (e.g. C1A2B3…). */
-  tiktokPixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? '',
+  tiktokPixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? 'DCB987RC77UA64125AP0', // owner, 7 Dec 2026
   /** Google Analytics → Admin → Data streams → Web → Measurement ID (G-…). */
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? 'G-7CX42JC7NH', // owner, 6 Dec 2026
   /** Google Ads → Goals → Conversions → tag setup: conversion ID (AW-…). */
