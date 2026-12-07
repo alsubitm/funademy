@@ -113,7 +113,6 @@ export function ClientBricks({ initialCount, lang }: { initialCount: number; lan
   };
 
   const displayCount = lang === 'ar' ? arabicDigits(count) : count;
-  const opened = wall.find((b) => b.id === openBrick) ?? null;
 
   return (
     <div className="brick-wall-sec" id="wall">
@@ -148,16 +147,23 @@ export function ClientBricks({ initialCount, lang }: { initialCount: number; lan
                   className={`wallbrick ${openBrick === b.id ? 'open' : ''}`}
                   style={{ background: b.color }}
                   aria-label={b.authorName}
+                  aria-expanded={openBrick === b.id}
+                  aria-controls={`${formId}-brick-message-${b.id}`}
                   onClick={() => setOpenBrick(openBrick === b.id ? null : b.id)}
                 />
               ))}
             </div>
-            {opened && (
-              <div className="wallbrick-msg">
-                <div className="who">🧱 {opened.authorName}</div>
-                {opened.message}
+            {wall.map((b) => (
+              <div
+                key={b.id}
+                id={`${formId}-brick-message-${b.id}`}
+                className="wallbrick-msg"
+                hidden={openBrick !== b.id}
+              >
+                <div className="who">🧱 {b.authorName}</div>
+                {b.message}
               </div>
-            )}
+            ))}
           </>
         )}
 

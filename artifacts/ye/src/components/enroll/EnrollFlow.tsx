@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { track } from '@/lib/tracking';
 import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
@@ -49,6 +49,7 @@ type Done = { reference: string; totalSar: number; discountSar: number; items: D
 const fmt = (lang: Lang, v: number | string) => (lang === 'ar' ? arabicDigits(v) : String(v));
 
 export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lang: Lang; preselectProgramSlug?: string; trialBookingId?: number }) {
+  const childHeadingId = useId();
   const d = enrollDict[lang];
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
   const accountHref = lang === 'ar' ? '/account' : '/en/account';
@@ -300,10 +301,10 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       {/* Left: pick child + run */}
       <div className="enr-box">
         {error && <div className="acct-err" role="alert">{errMsg(error)}</div>}
-        <h3>{d.chooseChild}</h3>
-        <div className="enr-kids">
+        <h3 id={childHeadingId}>{d.chooseChild}</h3>
+        <div className="enr-kids" role="group" aria-labelledby={childHeadingId}>
           {students.map((s) => (
-            <button key={s.id} className={`enr-kid ${childId === s.id ? 'sel' : ''}`} onClick={() => setChildId(s.id)}>
+            <button key={s.id} type="button" aria-pressed={childId === s.id} className={`enr-kid ${childId === s.id ? 'sel' : ''}`} onClick={() => setChildId(s.id)}>
               {s.firstName}
               <small>{d.ageNote(year - s.birthYear)}</small>
             </button>

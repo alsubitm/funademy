@@ -13,7 +13,7 @@ import { ProgramDetail } from '@/app/(ar)/programs/[slug]/ProgramDetail';
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await props.params;
   const program = await getProgramDetail(slug);
-  if (!program) return {};
+  if (program === null) return {};
   const base = siteUrl();
   const ogImage = ogImageUrl(program.coverImageUrl);
   return buildPageMetadata({
@@ -55,7 +55,7 @@ export default async function ProgramPageEn(props: { params: Promise<{ slug: str
   const { slug } = await props.params;
   const stored = await getProgramDetail(slug);
 
-  if (!stored) notFound();
+  if (stored === null) notFound();
   const program = { ...stored };
   const [slots, pricingRuns, allProgs] = await Promise.all([
     safeQuery(() => withTrialSeats(program.slots), program.slots, 'program:trialSeats'),
