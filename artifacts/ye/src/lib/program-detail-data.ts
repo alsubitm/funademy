@@ -2,13 +2,17 @@ import { cache } from 'react';
 import { prisma } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
 
-/** React request memoization shares the same row between metadata and body. */
-export const getProgramDetail = cache((slug: string) => safeQuery(
-  () => prisma.program.findUnique({
+/**
+ * Share the lookup between metadata and body, including failures.
+ * Only a successful query may return null: let database errors propagate so
+ * Next.js can retain a good ISR page instead of replacing it with a 404.
+ */
+export const getProgramDetail = cache((slug: string) =>
+  prisma.program.findUnique({
     where: { slug },
     include: { slots: { where: { active: true }, orderBy: [{ weekday: 'asc' }, { time: 'asc' }] } },
-  }), null, 'program:detail',
-));
+  }),
+);
 
 export function getProgramSiblings() {
   return safeQuery(() => prisma.program.findMany({
