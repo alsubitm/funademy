@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { TRACKING, sanitizeTrackingIds, trackingEnabled, type TrackingIds } from '@/config/tracking';
 import {
-  CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, setTrackingIds, trackPageView, type Consent,
+  CONSENT_EVENT, captureAttribution, getAttribution, getConsent, metaClickCookie, setConsent, setTrackingIds, syncServerConsent, trackPageView, type Consent,
 } from '@/lib/tracking';
 import { googleTagScripts, pixelScripts, type PixelScript } from '@/lib/tracking-scripts';
 import './tracking.css';
@@ -46,6 +46,8 @@ export function Tracking({ lang, ids }: { lang: 'ar' | 'en'; ids?: TrackingIds }
 
   useEffect(() => {
     captureAttribution();
+    // Visitors who accepted before server events existed, or arrived from a new ad click.
+    syncServerConsent();
     setLocal(getConsent());
     const onChange = () => setLocal(getConsent());
     window.addEventListener(CONSENT_EVENT, onChange);
@@ -58,6 +60,7 @@ export function Tracking({ lang, ids }: { lang: 'ar' | 'en'; ids?: TrackingIds }
       return;
     }
     captureAttribution();
+    syncServerConsent();
     trackPageView();
   }, [pathname]);
 
