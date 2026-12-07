@@ -171,6 +171,14 @@ model Booking {
   assignedTo       String          @default("فريق القبول")
   trialAttendance  TrialAttendance @default(pending)
   attendedAt       DateTime?
+  // How the family found us (lib/booking-source.ts): google_ads, tiktok_ads,
+  // google_search, instagram, direct… Null for bookings made before Dec 2026
+  // or through the chat assistant.
+  adSource         String?
+  adCampaign       String?
+  // Ad click id (gclid/gbraid/wbraid/ttclid/ScCid/fbclid), only when the visitor
+  // accepted the cookie notice: lets real enrollments be reported to the ad platform.
+  adClickId        String?
   createdAt        DateTime        @default(now())
   communications   TrialCommunication[]
   conversionItem   PaymentItem?    @relation("TrialConversion")
@@ -179,6 +187,7 @@ model Booking {
   @@index([followUpAt])
   @@index([status, id])
   @@index([programId, id])
+  @@index([createdAt, adSource])
   @@index([childFirstName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([parentName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin)

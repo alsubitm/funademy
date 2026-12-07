@@ -6,6 +6,7 @@ import { CATALOG } from '@/lib/catalog';
 import { classroomLocation, classroomMapUrl, isCityOnlyLocation } from '@/lib/classroom-location';
 import { trialSeatsLeftAt } from '@/lib/trial-capacity';
 import { getSiteSettings } from '@/lib/site-settings';
+import type { BookingSource } from '@/lib/booking-source';
 
 type TrialInput = {
   programId: number; slotId: number; parentName: string; phone: string; email: string | null;
@@ -13,6 +14,8 @@ type TrialInput = {
   studentId?: number;
   neighborhood?: string;
   trialStartsAt?: Date;
+  /** Which ad or website brought the family (site booking form only). */
+  source?: BookingSource | null;
 };
 
 /** Creates the durable trial request first. Calendar failure intentionally does
@@ -72,6 +75,7 @@ export async function createTrialBooking(input: TrialInput) {
             programId: input.programId, slotId: input.slotId, parentName: input.parentName, phone: input.phone, email,
             childFirstName: input.childFirstName, childBirthYear: input.childBirthYear, neighborhood: input.neighborhood || 'riyadh',
             contactChannel: email ? 'email' : 'phone', contactConsentAt: new Date(), trialStartsAt, reminderAt, followUpAt,
+            adSource: input.source?.source ?? null, adCampaign: input.source?.campaign ?? null, adClickId: input.source?.clickId ?? null,
             ...(email
               ? { communications: { create: [{ kind: 'reminder', dueAt: reminderAt }, { kind: 'follow_up', dueAt: followUpAt }] } }
               : {}),

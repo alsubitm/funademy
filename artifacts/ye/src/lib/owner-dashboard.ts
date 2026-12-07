@@ -5,6 +5,8 @@
  */
 import { prisma } from '@/lib/db';
 import { renewalPhase } from '@/lib/billing';
+import { paidTrial } from '@/lib/admin-list-query';
+import { PAID_SOURCES, sourceLabel } from '@/lib/booking-source';
 
 const RIYADH_OFFSET_MS = 3 * 60 * 60 * 1000;
 
@@ -32,7 +34,34 @@ export type OwnerDashboard = {
   kitsToShip: number;
   openSupport: number;
   trialToEnrolledPctThisMonth: number | null;
+  /** Trial bookings of the last 30 days by where the family came from (most first). */
+  sources: SourceRow[];
 };
+
+export type SourceRow = { source: string | null; label: string; paid: boolean; bookings: number; attended: number; enrolled: number };
+
+/** Bookings, trials attended and paid enrollments of the last 30 days, per source. */
+export async function bookingSources(now: Date = new Date()): Promise<SourceRow[]> {
+  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const recent = { createdAt: { gte: since } };
+  const [all, attended, enrolled] = await Promise.all([
+    prisma.booking.groupBy({ by: ['adSource'], where: recent, _count: { _all: true } }),
+    prisma.booking.groupBy({ by: ['adSource'], where: { ...recent, trialAttendance: 'present' }, _count: { _all: true } }),
+    prisma.booking.groupBy({ by: ['adSource'], where: { AND: [recent, paidTrial] }, _count: { _all: true } }),
+  ]);
+  const count = (rows: { adSource: string | null; _count: { _all: number } }[], source: string | null) =>
+    rows.find((r) => r.adSource === source)?._count._all ?? 0;
+  return all
+    .map((r) => ({
+      source: r.adSource,
+      label: sourceLabel(r.adSource),
+      paid: PAID_SOURCES.has(r.adSource ?? ''),
+      bookings: r._count._all,
+      attended: count(attended, r.adSource),
+      enrolled: count(enrolled, r.adSource),
+    }))
+    .sort((a, b) => b.bookings - a.bookings || a.label.localeCompare(b.label));
+}
 
 async function period(from: Date): Promise<PeriodNumbers> {
   const [paid, refunded, trialBookings, trialsAttended, newFamilies] = await Promise.all([
@@ -54,7 +83,7 @@ async function period(from: Date): Promise<PeriodNumbers> {
 
 export async function ownerDashboard(now: Date = new Date()): Promise<OwnerDashboard> {
   const starts = riyadhPeriodStarts(now);
-  const [today, week, month, enrollments, runs, kitsToShip, openSupport, monthBookings, monthEnrolled] = await Promise.all([
+  const [today, week, month, enrollments, runs, kitsToShip, openSupport, monthBookings, monthEnrolled, sources] = await Promise.all([
     period(starts.today),
     period(starts.week),
     period(starts.month),
@@ -67,6 +96,7 @@ export async function ownerDashboard(now: Date = new Date()): Promise<OwnerDashb
     prisma.chatEscalation.count({ where: { status: 'open' } }),
     prisma.booking.count({ where: { createdAt: { gte: starts.month } } }),
     prisma.booking.count({ where: { createdAt: { gte: starts.month }, status: 'enrolled' } }),
+    bookingSources(now),
   ]);
 
   const active = enrollments.filter((e) => e.status === 'active');
@@ -93,5 +123,6 @@ export async function ownerDashboard(now: Date = new Date()): Promise<OwnerDashb
     kitsToShip,
     openSupport,
     trialToEnrolledPctThisMonth: monthBookings ? Math.round((monthEnrolled / monthBookings) * 100) : null,
+    sources,
   };
 }

@@ -42,7 +42,7 @@ describe('large booking CSV export', () => {
     expect(takes.length).toBeGreaterThanOrEqual(3);
     expect(takes.every((take) => take === 500)).toBe(true);
     const lines = csv.split('\n');
-    expect(lines[0].split(',')).toHaveLength(17);
+    expect(lines[0].split(',')).toHaveLength(20); // … status, source, campaign, ad_click_id
     expect(lines).toHaveLength((await prisma.booking.count()) + 1);
     const ids = lines.slice(1).map((line) => Number(JSON.parse(line.split(',')[0])));
     expect(new Set(ids).size).toBe(ids.length);

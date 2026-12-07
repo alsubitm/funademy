@@ -14,7 +14,7 @@ type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 /** Rows fetched per CSV query; the export holds at most one chunk in memory. */
 const CSV_CHUNK_SIZE = 500;
-const CSV_HEADER = 'id,created_at,parent_name,phone,email,contact_channel,contact_consent_at,child_first_name,child_birth_year,program,trial_starts_at,attendance,next_action,next_action_at,assigned_to,converted,status';
+const CSV_HEADER = 'id,created_at,parent_name,phone,email,contact_channel,contact_consent_at,child_first_name,child_birth_year,program,trial_starts_at,attendance,next_action,next_action_at,assigned_to,converted,status,source,campaign,ad_click_id';
 
 async function withPipeline(bookings: BookingRow[], now: Date) {
   const appointments = await prisma.appointment.findMany({
@@ -93,6 +93,9 @@ function csvRow(b: Awaited<ReturnType<typeof withPipeline>>[number]): string {
     b.assignedTo,
     b.converted,
     b.status,
+    b.adSource ?? '',
+    b.adCampaign ?? '',
+    b.adClickId ?? '',
   ].map(csvCell).join(',');
 }
 
