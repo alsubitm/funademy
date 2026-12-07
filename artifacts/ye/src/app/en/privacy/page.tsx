@@ -70,8 +70,11 @@ export default function PrivacyPageEn() {
         learn which of our ads brought families to us. They record page visits and events such as booking a free trial,
         completing an enrollment (with the amount paid) or tapping WhatsApp. We do not send them your name or
         your child&apos;s details. For TikTok only, when you book or pay, our server sends your phone number and email
-        converted into an unreadable code (a SHA-256 hash) so TikTok can match the booking to its ad. If you choose &ldquo;No thanks&rdquo;, the Meta, Snapchat and TikTok tools never load, and Google&apos;s tag (Google Analytics) runs only in its privacy mode: no cookies and no ad data, just anonymous signals. We keep only the details of the ad
-        campaign you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
+        converted into an unreadable code (a SHA-256 hash) so TikTok can match the booking to its ad. If you choose &ldquo;No thanks&rdquo;, the Meta, Snapchat and TikTok tools never load, and Google&apos;s tag (Google Analytics) runs only in its privacy mode: no cookies and no ad data, just anonymous signals (including an anonymous signal when a free trial is booked). We keep only the details of the ad
+        campaign or website you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
+        When you book a free trial, we save with the booking how you found us (for example &ldquo;Google ad&rdquo;, &ldquo;Google search&rdquo; or
+        &ldquo;Instagram&rdquo;) and the campaign name, so we can see which ads actually help families; the ad&apos;s click reference is saved
+        with the booking only if you agreed to the cookie notice.
       </p>
       <p>
         We also count page visits and anonymous steps (such as booking a free trial or completing a payment) with a

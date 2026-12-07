@@ -1,7 +1,8 @@
 /**
  * Ad measurement (Meta, Snapchat, TikTok, Google), Dec 2026:
  * - ids are validated before they reach an inline script;
- * - nothing is sent before the visitor accepts the cookie notice;
+ * - Meta/Snapchat/TikTok get nothing before the visitor accepts the cookie
+ *   notice; Google's Consent Mode tag gets cookieless conversion pings;
  * - conversions: lead (trial booked), begin_checkout, purchase (deduped), contact;
  * - campaign tags are remembered on the device for 90 days.
  */
@@ -120,16 +121,21 @@ describe('tracking ids', () => {
 });
 
 describe('consent', () => {
-  it('sends nothing until the visitor accepts, and nothing after "No thanks"', () => {
+  it('before acceptance, and after "No thanks", only Google\'s Consent Mode tag hears a conversion (cookieless)', () => {
     expect(getConsent()).toBeNull();
-    expect(track('lead', { id: 1 }, IDS)).toEqual([]);
+    expect(track('lead', { id: 1 }, IDS)).toEqual(['ga4']);
     setConsent('denied');
-    expect(track('lead', { id: 1 }, IDS)).toEqual([]);
+    expect(track('lead', { id: 2 }, IDS)).toEqual(['ga4']);
     trackPageView();
+    // Meta, Snapchat and TikTok get nothing; their pixels never load without consent.
     expect(w.fbq).not.toHaveBeenCalled();
     expect(w.snaptr).not.toHaveBeenCalled();
     expect(w.ttq.track).not.toHaveBeenCalled();
-    expect(w.gtag).not.toHaveBeenCalled();
+    expect(w.ttq.page).not.toHaveBeenCalled();
+    // GA4 runs in denied mode from the first page: no cookies, no ad identifiers.
+    expect(w.gtag).toHaveBeenCalledWith('event', 'generate_lead', {});
+    // The Google Ads tag itself loads only after acceptance.
+    expect(w.gtag).not.toHaveBeenCalledWith('event', 'conversion', expect.anything());
     expect(w.dispatchEvent).toHaveBeenCalled();
   });
 

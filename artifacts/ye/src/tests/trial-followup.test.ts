@@ -135,11 +135,16 @@ describe('trial follow-up pipeline', () => {
   });
 
   it('persists consent and schedules reminder + post-class follow-up', async () => {
-    const response = await bookingPOST(req('/svc/bookings', 'POST', validBody()));
+    const response = await bookingPOST(req('/svc/bookings', 'POST', {
+      ...validBody(),
+      // Which ad brought the family (lib/booking-source.ts): saved with the booking.
+      attribution: { source: 'google_ads', campaign: 'Search - Trial <b>', clickId: 'Cj0KCQ-abc_123' },
+    }));
     expect(response.status).toBe(201);
     bookingId = (await response.json()).id;
 
     const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    expect(booking).toMatchObject({ adSource: 'google_ads', adCampaign: 'Search - Trial b', adClickId: 'Cj0KCQ-abc_123' });
     expect(booking.email).toBe('trial@example.com');
     expect(booking.contactChannel).toBe('email');
     expect(booking.contactConsentAt).toBeInstanceOf(Date);

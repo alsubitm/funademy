@@ -40,11 +40,11 @@ describe('site analytics events', () => {
   it('counts conversions under plain names without needing ad consent', () => {
     storage.setItem(ATTR_KEY, JSON.stringify({ utm_source: 'tiktok', utm_campaign: 'jan', at: Date.now() }));
     expect(track('lead', { id: 55, program: 'galileo', format: 'online' })).toEqual([]); // no ad pixels
-    expect(umami.track).toHaveBeenCalledWith('trial_booked', { program: 'galileo', format: 'online', utm_source: 'tiktok', utm_campaign: 'jan' });
+    expect(umami.track).toHaveBeenCalledWith('trial_booked', { program: 'galileo', format: 'online', source: 'tiktok', utm_source: 'tiktok', utm_campaign: 'jan' });
     track('begin_checkout', { value: 1950.4, items: 2 });
     expect(umami.track).toHaveBeenLastCalledWith('checkout_started', expect.objectContaining({ value_sar: 1950, children: 2 }));
     track('contact', { location: 'floating_button' });
-    expect(umami.track).toHaveBeenLastCalledWith('whatsapp_tap', { location: 'floating_button', utm_source: 'tiktok', utm_campaign: 'jan' });
+    expect(umami.track).toHaveBeenLastCalledWith('whatsapp_tap', { location: 'floating_button', source: 'tiktok', utm_source: 'tiktok', utm_campaign: 'jan' });
   });
 
   it('counts each payment once and never sends the payment or booking id', () => {
@@ -54,6 +54,6 @@ describe('site analytics events', () => {
     const paid = umami.track.mock.calls.filter((c) => c[0] === 'enrollment_paid');
     expect(paid).toHaveLength(1);
     expect(JSON.stringify(umami.track.mock.calls)).not.toContain('"9"');
-    expect(paid[0][1]).toEqual({ value_sar: 900 });
+    expect(paid[0][1]).toEqual({ value_sar: 900, source: 'direct' });
   });
 });

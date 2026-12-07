@@ -67,7 +67,7 @@ describe('admin booking export', () => {
     for (const value of [stored.parentName, stored.childFirstName, stored.phone, stored.email, stored.program.nameEn, stored.assignedTo]) {
       expect(csv).toContain(csvCell(value));
     }
-    expect(csv.split('\n')[0].split(',')).toHaveLength(17);
+    expect(csv.split('\n')[0].split(',')).toHaveLength(20); // … status, source, campaign, ad_click_id
   });
 
   it('leaves JSON and stored values unchanged', async () => {

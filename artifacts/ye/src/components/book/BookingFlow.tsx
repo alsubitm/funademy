@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { track } from '@/lib/tracking';
+import { adSource, getAttribution, getConsent, track } from '@/lib/tracking';
 import { bookDict } from '@/app/(ar)/book/dict';
 import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
@@ -40,6 +40,15 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMPTY_DETAILS: Details = { parentName: '', childFirstName: '', childBirthYear: '', email: '', contactConsent: false };
 
 /** Online slots never need a venue; in-person ones need a confirmed venue (not just "Riyadh"). */
+/**
+ * How the family found us, saved with the booking so the owner sees which ads
+ * bring real bookings. The ad click id goes only with cookie consent.
+ */
+function bookingAttribution() {
+  const { source, campaign, clickId } = adSource(getAttribution());
+  return { source, ...(campaign ? { campaign } : {}), ...(clickId && getConsent() === 'granted' ? { clickId } : {}) };
+}
+
 const isBookable = (s: Slot) => s.seatsLeft > 0 && !(s.format === 'in_person' && isCityOnlyLocation(s.location));
 
 const toFamily = (me: { phone?: string; parentName?: string; students?: Family['students'] }): Family => ({
@@ -179,6 +188,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
             neighborhood: 'riyadh',
             email: email || undefined,
             contactConsent: details.contactConsent,
+            attribution: bookingAttribution(),
           }),
         });
         const data = await res.json().catch(() => null);

@@ -6,6 +6,7 @@ import { AdminPaging } from './AdminPaging';
 import { formatTrialWhen } from '@/lib/trial-when';
 import { trialWhatsAppUrl } from '@/lib/whatsapp';
 import { ONLINE_PLACE } from '@/lib/class-place';
+import { PAID_SOURCES, sourceLabel } from '@/lib/booking-source';
 
 /** Trial time in Riyadh, in Arabic: «الثلاثاء، ٨ ديسمبر ٢٠٢٦ — ٥:٠٠ م». */
 const fmtTrial = (value: string | null) => (value ? formatTrialWhen(new Date(value), 'ar') : '—');
@@ -195,6 +196,11 @@ export function BookingsTab() {
                     ) : <span className="text-[#9A5B00] font-bold">لم يُنشأ رابط Meet بعد</span>}
                   </div>
                 )}
+                <div className="mt-1" data-testid={`text-booking-source-${b.id}`}>
+                  <b>المصدر:</b>{' '}
+                  <span className={PAID_SOURCES.has(b.adSource) ? 'font-bold text-[#6B3FD1]' : ''}>{sourceLabel(b.adSource)}</span>
+                  {b.adCampaign && <span className="text-[#5F6B92]"> · <bdi>{b.adCampaign}</bdi></span>}
+                </div>
                 <div className="mt-1"><b>الخطوة القادمة:</b> {b.nextAction}</div>
                 <div className="mt-1 text-[#5F6B92]">{fmtDate(b.nextActionAt)}</div>
                 {b.communications?.length > 0 && (

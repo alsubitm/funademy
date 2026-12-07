@@ -6,8 +6,11 @@
  *  - purchase       → an enrollment payment was confirmed (deduplicated by payment id)
  *  - contact        → a WhatsApp button was tapped
  *
- * Nothing is sent unless the visitor accepted the cookie notice (PDPL):
- * the pixels themselves load only after consent (components/tracking).
+ * Meta, Snapchat and TikTok get nothing unless the visitor accepted the
+ * cookie notice (PDPL): their pixels load only after consent. Google's tag runs
+ * in Consent Mode from the first page: before acceptance (or after "No thanks")
+ * it sends cookieless, identifier-free pings only, so a booking is still
+ * counted (and modelled) in Google Ads without any cookie.
  * Campaign tags (utm_*) and ad click ids are remembered on the device from
  * the landing page so a later acceptance still credits the right campaign.
  */
@@ -26,13 +29,14 @@ const PURCHASE_COUNTED_KEY = 'fa_purchase_counted';
 const ATTR_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
-const CLICK_KEYS = ['fbclid', 'gclid', 'ttclid', 'ScCid'] as const;
-export type Attribution = Partial<Record<(typeof UTM_KEYS)[number] | (typeof CLICK_KEYS)[number], string>> & { at?: number };
+// gbraid/wbraid: Google's click ids on iPhone (Apple privacy rules) instead of gclid.
+const CLICK_KEYS = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid', 'ScCid'] as const;
+export type Attribution = Partial<Record<(typeof UTM_KEYS)[number] | (typeof CLICK_KEYS)[number], string>> & { ref?: string; at?: number };
 
 type AnyFn = (...args: unknown[]) => unknown;
 type TrackWindow = {
   localStorage?: Storage;
-  location?: { search: string };
+  location?: { search: string; pathname?: string };
   dispatchEvent?: (e: Event) => boolean;
   fbq?: AnyFn;
   snaptr?: AnyFn;
@@ -101,15 +105,49 @@ export function parseAttribution(search: string): Attribution {
   return out;
 }
 
+/** The site's own hosts: a referrer from these is not a new visit. */
+const OWN_HOST = /(^|\.)funademy\.io$|^localhost$|\.replit\.(dev|app)$/;
+
+/** Host of an external referrer (another website that linked here), or ''. */
+export function externalReferrer(referrer: string | undefined): string {
+  try {
+    const host = new URL(String(referrer ?? '')).hostname.toLowerCase();
+    return host && !OWN_HOST.test(host) ? host.slice(0, 80) : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * document.referrer keeps the first page's referrer for the whole visit
+ * (client-side navigation never changes it), so it is read once per page load:
+ * otherwise a later page would overwrite the ad click just remembered.
+ */
+let referrerRead = false;
+/** Signed-in and payment pages: never a landing page. */
+const NON_LANDING = /^(\/en)?\/(enroll|account|portal|learn|admin|instructor|owner|nelc)(\/|$)/;
+
 /**
  * Remember the latest campaign visit on this device (last non-direct touch,
  * 90 days). Called on every page load; a visit without tags keeps the old one.
+ * A visit from another website without tags (for example Google search or an
+ * Instagram bio link) is remembered by its referrer host.
  */
 export function captureAttribution(now = Date.now()): Attribution | null {
   const w = win();
   const s = store();
   if (!w?.location || !s) return null;
-  const fresh = parseAttribution(w.location.search);
+  const fresh: Attribution = parseAttribution(w.location.search);
+  if (!referrerRead) {
+    referrerRead = true;
+    // Only on public pages and only when nothing is remembered yet: a return
+    // from the payment page (bank / Moyasar referrer) or a later search visit
+    // must not replace the ad click that brought the family.
+    const publicPage = !NON_LANDING.test(w.location.pathname ?? '/');
+    const ref = Object.keys(fresh).length === 0 && publicPage && !getAttribution(now) && typeof document !== 'undefined'
+      ? externalReferrer(document.referrer) : '';
+    if (ref) fresh.ref = ref;
+  }
   if (Object.keys(fresh).length > 0) {
     const value = { ...fresh, at: now };
     s.setItem(ATTR_KEY, JSON.stringify(value));
@@ -128,6 +166,50 @@ export function getAttribution(now = Date.now()): Attribution | null {
   } catch {
     return null;
   }
+}
+
+/** Where a visit came from, in a few plain words (no personal data). */
+export type AdSource = { source: string; campaign?: string; clickId?: string };
+
+const SOURCE_RE = /^[a-z0-9][a-z0-9_.-]{0,39}$/;
+
+/** Plain channel name for a referrer host. */
+export function referrerSource(host: string): string {
+  const rules: [RegExp, string][] = [
+    [/(^|\.)google\./, 'google_search'],
+    [/(^|\.)bing\.com$/, 'bing_search'],
+    [/(^|\.)(yahoo|duckduckgo|yandex)\./, 'other_search'],
+    [/(^|\.)instagram\.com$/, 'instagram'],
+    [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'],
+    [/(^|\.)tiktok\.com$/, 'tiktok'],
+    [/(^|\.)snapchat\.com$/, 'snapchat'],
+    [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'x'],
+    [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
+    [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'],
+    [/(^|\.)linkedin\.com$/, 'linkedin'],
+  ];
+  return rules.find(([re]) => re.test(host))?.[1] ?? 'other_website';
+}
+
+/**
+ * Channel of the remembered visit: an ad click id wins (it proves a paid
+ * click), then the campaign tag, else "direct". fbclid alone is also added to
+ * ordinary (unpaid) Facebook/Instagram links, so it reads "facebook_instagram".
+ */
+export function adSource(attr: Attribution | null): AdSource {
+  if (!attr) return { source: 'direct' };
+  const campaign = attr.utm_campaign?.replace(/[<>"'`\\]/g, '').slice(0, 80) || undefined;
+  const clickId = attr.gclid ?? attr.gbraid ?? attr.wbraid ?? attr.ttclid ?? attr.ScCid ?? attr.fbclid;
+  let source = 'direct';
+  if (attr.gclid || attr.gbraid || attr.wbraid) source = 'google_ads';
+  else if (attr.ttclid) source = 'tiktok_ads';
+  else if (attr.ScCid) source = 'snapchat_ads';
+  else if (attr.utm_source) {
+    const tag = attr.utm_source.trim().toLowerCase().replace(/\s+/g, '_');
+    source = SOURCE_RE.test(tag) ? tag : 'other';
+  } else if (attr.fbclid) source = 'facebook_instagram';
+  else if (attr.ref) source = referrerSource(attr.ref);
+  return { source, ...(campaign ? { campaign } : {}), ...(clickId ? { clickId } : {}) };
 }
 
 /**
@@ -179,6 +261,7 @@ function countConversion(event: TrackEvent, data: TrackData): void {
   if (data.location) props.location = data.location.slice(0, 40);
   if (typeof data.items === 'number') props.children = data.items;
   const utm = getAttribution();
+  props.source = adSource(utm).source;
   if (utm?.utm_source) props.utm_source = utm.utm_source.slice(0, 60);
   if (utm?.utm_campaign) props.utm_campaign = utm.utm_campaign.slice(0, 60);
   trackEvent(name, Object.keys(props).length ? props : undefined);
@@ -195,7 +278,7 @@ export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds 
   const w = win();
   if (!w) return [];
   countConversion(event, data);
-  if (getConsent() !== 'granted') return [];
+  const consented = getConsent() === 'granted';
   const id = data.id != null ? String(data.id) : undefined;
   if (event === 'purchase') {
     if (!id || purchaseAlreadySent(id)) return [];
@@ -213,12 +296,13 @@ export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds 
     }
   };
 
-  if (w.fbq) {
+  // Without acceptance only Google's Consent Mode tag hears about it (cookieless).
+  if (consented && w.fbq) {
     const fbq = w.fbq;
     const metaName = { lead: 'Lead', begin_checkout: 'InitiateCheckout', purchase: 'Purchase', contact: 'Contact' }[event];
     safe('meta', () => fbq('track', metaName, { ...money, ...extra }, id ? { eventID: `${event}-${id}` } : undefined));
   }
-  if (w.snaptr && event !== 'contact') {
+  if (consented && w.snaptr && event !== 'contact') {
     const snaptr = w.snaptr;
     const snapName = { lead: 'SIGN_UP', begin_checkout: 'START_CHECKOUT', purchase: 'PURCHASE' }[event];
     safe('snap', () => snaptr('track', snapName, {
@@ -226,7 +310,7 @@ export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds 
       ...(id ? { transaction_id: id } : {}),
     }));
   }
-  if (w.ttq?.track) {
+  if (consented && w.ttq?.track) {
     const ttq = w.ttq;
     const ttName = { lead: 'SubmitForm', begin_checkout: 'InitiateCheckout', purchase: 'CompletePayment', contact: 'Contact' }[event];
     safe('tiktok', () => ttq.track(ttName, { ...money, ...(event === 'purchase' ? { content_type: 'product' } : {}) }, id ? { event_id: `${event}-${id}` } : undefined));
@@ -236,7 +320,8 @@ export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds 
     const gaName = { lead: 'generate_lead', begin_checkout: 'begin_checkout', purchase: 'purchase', contact: 'whatsapp_click' }[event];
     if (ids.ga4Id) safe('ga4', () => gtag('event', gaName, { ...money, ...extra, ...(event === 'purchase' && id ? { transaction_id: id } : {}) }));
     const label = event === 'lead' ? ids.googleAdsLeadLabel : event === 'purchase' ? ids.googleAdsPurchaseLabel : '';
-    if (ids.googleAdsId && label) {
+    // The Google Ads tag itself loads only after acceptance (tracking-scripts.ts).
+    if (consented && ids.googleAdsId && label) {
       safe('google_ads', () => gtag('event', 'conversion', {
         send_to: `${ids.googleAdsId}/${label}`, ...money, ...(event === 'purchase' && id ? { transaction_id: id } : {}),
       }));
