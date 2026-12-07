@@ -14,7 +14,7 @@ export function TrackedWaLink({ msg, className, children }: Props) {
   const link = waLink(msg);
 
   const handleClick = () => {
-    track('contact');
+    track('contact', { location: 'contact_page' });
     fetch('/svc/clicks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

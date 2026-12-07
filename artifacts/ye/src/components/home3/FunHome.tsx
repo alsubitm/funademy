@@ -85,7 +85,7 @@ export function FunHome({ lang, texts = {}, reviews = [], images = {} }: { lang:
       ? `Hello FunAdemy,\n\nI’m getting in touch as a: ${type}\nI’m interested in: ${intr}\n\n${body}\n\nThank you!`
       : `مرحبًا FunAdemy،\n\nأتواصل بصفتي: ${type}\nأهتم بمعرفة المزيد عن: ${intr}\n\n${body}\n\nشكرًا لكم!`;
     // WhatsApp reaches the team directly and works on phones without an email app.
-    track('contact');
+    track('contact', { location: 'home_message_form' });
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`${subject}\n\n${text}`)}`, '_blank', 'noopener');
     setDrafted(true);
   };
@@ -236,7 +236,7 @@ export function FunHome({ lang, texts = {}, reviews = [], images = {} }: { lang:
               <h2><span>{t('contactTitle1')}</span><br /><span>{t('contactTitle2')}</span><span aria-hidden="true">↗</span></h2>
               <p>{t('contactBody')}</p>
               <a className="contact-email" href={`mailto:${EMAIL}`} dir="ltr">{EMAIL}</a>
-              <div className="contact-links"><a href={`tel:+${WHATSAPP_NUMBER}`} dir="ltr">{PHONE_DISPLAY}</a><span>·</span><a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener" onClick={() => track('contact')}>{t('whatsapp')}</a></div>
+              <div className="contact-links"><a href={`tel:+${WHATSAPP_NUMBER}`} dir="ltr">{PHONE_DISPLAY}</a><span>·</span><a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener" onClick={() => track('contact', { location: 'home_contact' })}>{t('whatsapp')}</a></div>
             </div>
             <form className="enquiry-form" onSubmit={submit}>
               <h3>{t('formTitle')}</h3>

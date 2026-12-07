@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useId } from 'react';
 import { watanonaDict } from './dictionary';
 import { arabicDigits } from '@/lib/constants';
+import { trackEvent } from '@/lib/analytics';
 
 // Brand palette only (blue / gold / cyan / sand) — mirrors svc/bricks BRICK_COLORS.
 const BRICK_COLORS = ['#1C54CB', '#FFCA17', '#22DAFF', '#E5AE4A'];
@@ -91,6 +92,7 @@ export function ClientBricks({ initialCount, lang }: { initialCount: number; lan
       }
 
       if (res.ok) {
+        trackEvent('campaign_brick_added', { with_message: Boolean(hasMsg) });
         setCount(data.count);
         setRemaining(data.remainingToday);
         const newId = ++brickId.current;

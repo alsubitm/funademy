@@ -73,6 +73,11 @@ export default function PrivacyPageEn() {
         converted into an unreadable code (a SHA-256 hash) so TikTok can match the booking to its ad. If you choose &ldquo;No thanks&rdquo;, the Meta, Snapchat and TikTok tools never load, and Google&apos;s tag (Google Analytics) runs only in its privacy mode: no cookies and no ad data, just anonymous signals. We keep only the details of the ad
         campaign you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
       </p>
+      <p>
+        We also count page visits and anonymous steps (such as booking a free trial or completing a payment) with a
+        statistics tool from our hosting platform, Replit. It uses no cookies and stores no name, phone number or child
+        details, so it runs without the ad consent.
+      </p>
       <CookieChoiceButton lang="en" />
       <h2>Children's data protection</h2>
       <p>

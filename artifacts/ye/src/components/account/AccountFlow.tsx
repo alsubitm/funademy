@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { accountDict } from '@/app/(ar)/account/dict';
 import { arabicDigits } from '@/lib/constants';
+import { trackEvent } from '@/lib/analytics';
 
 type Lang = 'ar' | 'en';
 type Student = { id: number; firstName: string; birthYear: number; nationalId: string | null };
@@ -116,6 +117,7 @@ export function AccountFlow({ lang, onAuthenticated, presetParentName, verifyOnl
         return;
       }
       setCode('');
+      trackEvent('family_signed_in', { new_family: isNew });
       await refresh();
     } catch {
       setError('generic');
