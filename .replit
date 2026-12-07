@@ -37,3 +37,6 @@ channel = "stable-25_05"
 
 [userenv.shared]
 NELC_LRS_ENDPOINT = "https://lrs.nelc.gov.sa/lrs-license-stg/xapi/statements"
+
+[userenv.development]
+TIKTOK_TEST_EVENT_CODE = "TEST38677"
