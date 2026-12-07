@@ -18,7 +18,7 @@
  */
 import { createHash } from 'node:crypto';
 import { after, type NextRequest } from 'next/server';
-import { sanitizeTrackingIds } from '@/config/tracking';
+import { sanitizeTrackingIds, tiktokPixelIds } from '@/config/tracking';
 import { getSiteSettings } from '@/lib/site-settings';
 import { trackingIdsFromSettings } from '@/lib/tracking-settings';
 import { clientIp } from '@/lib/rate-limit';
@@ -101,26 +101,40 @@ export function buildPayload(pixelId: string, e: ServerEvent, ctx: RequestContex
   };
 }
 
-async function pixelId(): Promise<string> {
+async function configuredPixels(): Promise<string[]> {
   try {
-    return trackingIdsFromSettings(await getSiteSettings()).tiktokPixelId;
+    return tiktokPixelIds(trackingIdsFromSettings(await getSiteSettings()));
   } catch {
-    return '';
+    return [];
   }
 }
 
 /**
- * Sends one server event. Returns what happened (for tests and logs only).
- * Callers should not await the network: use `void sendTikTokEvent(...)`.
+ * Sends one server event to every configured TikTok pixel (the owner runs two).
+ * 'sent' only when each pixel accepted it.
  */
 export async function sendTikTokEvent(
+  e: ServerEvent,
+  ctx: RequestContext,
+  opts: { fetchImpl?: typeof fetch; pixels?: string[]; token?: string; testCode?: string } = {},
+): Promise<'sent' | 'no_consent' | 'not_configured' | 'failed'> {
+  if (!ctx.consent) return 'no_consent';
+  const pixels = opts.pixels ?? (await configuredPixels());
+  if (pixels.length === 0) return 'not_configured';
+  const results = await Promise.all(pixels.map((pixel) => sendToPixel(e, ctx, { ...opts, pixel })));
+  if (results.every((r) => r === 'sent')) return 'sent';
+  return results.includes('failed') ? 'failed' : 'not_configured';
+}
+
+/** Sends one server event to one pixel. Never throws. */
+export async function sendToPixel(
   e: ServerEvent,
   ctx: RequestContext,
   opts: { fetchImpl?: typeof fetch; pixel?: string; token?: string; testCode?: string } = {},
 ): Promise<'sent' | 'no_consent' | 'not_configured' | 'failed'> {
   if (!ctx.consent) return 'no_consent';
   const token = opts.token ?? process.env.TIKTOK_ACCESS_TOKEN ?? '';
-  const pixel = sanitizeTrackingIds({ tiktokPixelId: opts.pixel ?? (await pixelId()) }).tiktokPixelId;
+  const pixel = sanitizeTrackingIds({ tiktokPixelId: opts.pixel }).tiktokPixelId;
   if (!token || !pixel) return 'not_configured';
   const testCode = opts.testCode ?? (process.env.TIKTOK_TEST_EVENT_CODE || undefined);
   try {
@@ -132,7 +146,7 @@ export async function sendTikTokEvent(
     });
     const body = (await res.json().catch(() => null)) as { code?: number; message?: string } | null;
     if (!res.ok || body?.code !== 0) {
-      console.error('[tiktok-events] rejected', e.kind, res.status, body?.code, body?.message);
+      console.error('[tiktok-events] rejected', e.kind, pixel, res.status, body?.code, body?.message);
       return 'failed';
     }
     return 'sent';
