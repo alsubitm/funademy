@@ -25,12 +25,11 @@ describe('TikTok server events', () => {
 
   it('uses the browser event ids so TikTok counts each conversion once', () => {
     const lead = buildPayload(PIXEL, { kind: 'lead', id: 12, familyId: 7, phone: '0551234567' }, CTX, 1_700_000_000_000);
-    expect(lead.event_source_id).toBe(PIXEL);
-    expect(lead.data[0]).toMatchObject({ event: 'SubmitForm', event_id: 'lead-12', event_time: 1_700_000_000 });
-    expect(lead.data[0].user).toMatchObject({ ttclid: 'click_1', ttp: 'ttp.abc', ip: '203.0.113.9', user_agent: 'UA' });
+    expect(lead).toMatchObject({ pixel_code: PIXEL, event: 'SubmitForm', event_id: 'lead-12', timestamp: new Date(1_700_000_000_000).toISOString() });
+    expect(lead.context).toMatchObject({ ad: { callback: 'click_1' }, ip: '203.0.113.9', user_agent: 'UA', user: { ttp: 'ttp.abc', phone_number: sha('+966551234567') } });
     const buy = buildPayload(PIXEL, { kind: 'purchase', id: 99, familyId: 7, valueSar: 1950 }, CTX, Date.now(), 'TEST38677');
     expect(buy.test_event_code).toBe('TEST38677');
-    expect(buy.data[0]).toMatchObject({ event: 'CompletePayment', event_id: 'purchase-99', properties: { currency: 'SAR', value: 1950 } });
+    expect(buy).toMatchObject({ event: 'CompletePayment', event_id: 'purchase-99', properties: { currency: 'SAR', value: 1950 } });
     // Plain contact details never leave the server.
     const raw = JSON.stringify(buildPayload(PIXEL, { kind: 'lead', id: 1, familyId: 7, phone: '0551234567', email: 'a@b.co' }, CTX));
     expect(raw).not.toContain('0551234567');

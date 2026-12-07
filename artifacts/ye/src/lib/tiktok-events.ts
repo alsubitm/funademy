@@ -23,7 +23,10 @@ import { getSiteSettings } from '@/lib/site-settings';
 import { trackingIdsFromSettings } from '@/lib/tracking-settings';
 import { clientIp } from '@/lib/rate-limit';
 
-export const TIKTOK_EVENTS_URL = 'https://business-api.tiktok.com/open_api/v1.3/event/track/';
+// Pixel-scoped Events API endpoint. Tokens generated from a pixel's Settings
+// page work here; the newer /event/track/ endpoint rejected them (40001,
+// "No permission to operate event source id") for this account, Dec 2026.
+export const TIKTOK_EVENTS_URL = 'https://business-api.tiktok.com/open_api/v1.3/pixel/track/';
 export const CONSENT_COOKIE = 'fa_consent';
 export const TTCLID_COOKIE = 'fa_ttclid';
 
@@ -72,30 +75,29 @@ export function requestContext(req: NextRequest): RequestContext {
 }
 
 export function buildPayload(pixelId: string, e: ServerEvent, ctx: RequestContext, now = Date.now(), testCode?: string) {
-  const name = e.kind === 'lead' ? 'SubmitForm' : 'CompletePayment';
+  const u = hashedUser(e);
   return {
-    event_source: 'web',
-    event_source_id: pixelId,
+    pixel_code: pixelId,
+    event: e.kind === 'lead' ? 'SubmitForm' : 'CompletePayment',
+    event_id: `${e.kind}-${e.id}`,
+    timestamp: new Date(now).toISOString(),
     ...(testCode ? { test_event_code: testCode } : {}),
-    data: [
-      {
-        event: name,
-        event_time: Math.floor(now / 1000),
-        event_id: `${e.kind}-${e.id}`,
-        user: {
-          ...hashedUser(e),
-          ...(ctx.ttclid ? { ttclid: ctx.ttclid } : {}),
-          ...(ctx.ttp ? { ttp: ctx.ttp } : {}),
-          ...(ctx.ip ? { ip: ctx.ip } : {}),
-          ...(ctx.userAgent ? { user_agent: ctx.userAgent } : {}),
-        },
-        ...(ctx.url ? { page: { url: ctx.url } } : {}),
-        properties:
-          e.kind === 'purchase'
-            ? { currency: 'SAR', value: Math.max(0, e.valueSar), content_type: 'product' }
-            : {},
+    context: {
+      ...(ctx.ttclid ? { ad: { callback: ctx.ttclid } } : {}),
+      ...(ctx.url ? { page: { url: ctx.url } } : {}),
+      user: {
+        external_id: u.external_id,
+        ...(u.phone ? { phone_number: u.phone } : {}),
+        ...(u.email ? { email: u.email } : {}),
+        ...(ctx.ttp ? { ttp: ctx.ttp } : {}),
       },
-    ],
+      ...(ctx.userAgent ? { user_agent: ctx.userAgent } : {}),
+      ...(ctx.ip ? { ip: ctx.ip } : {}),
+    },
+    properties:
+      e.kind === 'purchase'
+        ? { currency: 'SAR', value: Math.max(0, e.valueSar), content_type: 'product' }
+        : {},
   };
 }
 
