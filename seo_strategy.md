@@ -1,7 +1,7 @@
 # SEO Strategy — FunAdemy · e² Young Engineers Riyadh
 
 ## Site Overview
-Arabic-first (RTL) education platform for e² Young Engineers Riyadh franchise, with a full English mirror under `/en`. Targets families in Riyadh, Saudi Arabia looking for STEM programs (LEGO®-based engineering) for children aged 4–18.
+Arabic-first (RTL) education platform for e² Young Engineers Riyadh franchise, with a full English mirror under `/en`. Targets families across Saudi Arabia looking for live online STEM programs (LEGO®-based engineering) for children aged 4–18; the franchise is based in Riyadh. Current source promotes the January 2027 online intake and kit delivery nationwide.
 
 ## Rendering Mode
 **Next.js 15 App Router with ISR/SSR** (`artifacts/ye`) — pages are server-rendered; full HTML is returned to crawlers. Public marketing pages are indexable.
@@ -29,8 +29,8 @@ Arabic-first (RTL) education platform for e² Young Engineers Riyadh franchise, 
 - `/windmill/` (`artifacts/windmill`) — classroom Virtual Engineering Lab tool, intentionally `noindex, nofollow`
 
 ## Target Audience
-- Arabic-speaking parents in Riyadh, Saudi Arabia searching for after-school STEM programs
-- English-speaking expat families in Riyadh
+- Arabic-speaking parents across Saudi Arabia searching for live online STEM programs
+- English-speaking expat families in Riyadh and elsewhere in Saudi Arabia
 - Schools and institutions researching e² Young Engineers programs
 
 ## Primary Keywords
