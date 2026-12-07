@@ -5,6 +5,7 @@ import { formatRiyadh } from '@/lib/appointments';
 import { getFamilyId } from '@/lib/family-auth';
 import { formatTrialWhen } from '@/lib/trial-when';
 import { requestContext, scheduleTikTokEvent } from '@/lib/tiktok-events';
+import { parseBookingSource } from '@/lib/booking-source';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,8 @@ export async function POST(req: NextRequest) {
   // channel is derived server-side; a client-sent contactChannel is ignored.
   const email = String(b.email ?? '').trim() || null;
   const contactConsent = b.contactConsent === true;
+  // Which ad or website brought the family; an invalid value is simply dropped.
+  const source = parseBookingSource(b.attribution);
   if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
@@ -68,6 +71,7 @@ export async function POST(req: NextRequest) {
       childFirstName,
       childBirthYear,
       neighborhood,
+      source,
     });
   } catch (e) {
     const code = e instanceof Error ? e.message : 'booking_failed';

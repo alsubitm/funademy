@@ -18,6 +18,7 @@ type Dashboard = {
   kitsToShip: number;
   openSupport: number;
   trialToEnrolledPctThisMonth: number | null;
+  sources: { source: string | null; label: string; paid: boolean; bookings: number; attended: number; enrolled: number }[];
 };
 type Setting = {
   key: string; group: string; label: string; help: string | null; kind: string; min: number | null; max: number | null;
@@ -143,6 +144,37 @@ function DashboardView() {
           <Stat label="المقاعد المشغولة" value={`${d.seats.filledPct}٪`} sub={`${d.seats.filled} من ${d.seats.total} · ${d.seats.activeGroups} مجموعة`} testid="stat-seats" />
           <Stat label="التحويل من التجربة" value={d.trialToEnrolledPctThisMonth === null ? '—' : `${d.trialToEnrolledPctThisMonth}٪`} sub="هذا الشهر" testid="stat-conversion" />
         </div>
+      </section>
+
+      <section aria-labelledby="sec-sources">
+        <h2 id="sec-sources" className="font-display font-bold text-[#101A38] mb-1">من أين جاءت الحجوزات — آخر ٣٠ يوماً</h2>
+        <p className="text-xs text-[#5F6B92] mb-3">مسجّل في الموقع نفسه لكل حجز، حتى لو رفض الزائر ملفات تعريف الارتباط. الإعلانات المدفوعة بالبنفسجي.</p>
+        {(d.sources ?? []).length === 0 ? (
+          <p className="bg-white rounded-2xl border border-[#E4DCFA] p-4 text-sm text-[#5F6B92]" data-testid="text-sources-empty">لا توجد حجوزات تجربة في آخر ٣٠ يوماً.</p>
+        ) : (
+          <div className="bg-white rounded-2xl border border-[#E4DCFA] overflow-x-auto">
+            <table className="w-full text-sm" data-testid="table-sources">
+              <thead>
+                <tr className="text-[#5F6B92] text-xs">
+                  <th scope="col" className="text-start p-3">المصدر</th>
+                  <th scope="col" className="p-3">حجوزات</th>
+                  <th scope="col" className="p-3">حضروا</th>
+                  <th scope="col" className="p-3">سجّلوا ودفعوا</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.sources.map((r) => (
+                  <tr key={r.source ?? 'none'} className="border-t border-[#F0EBFF]" data-testid={`row-source-${r.source ?? 'none'}`}>
+                    <th scope="row" className={`text-start p-3 ${r.paid ? 'text-[#6B3FD1] font-bold' : 'font-normal text-[#101A38]'}`}>{r.label}</th>
+                    <td className="p-3 text-center font-bold">{r.bookings}</td>
+                    <td className="p-3 text-center">{r.attended}</td>
+                    <td className="p-3 text-center text-[#178A5B] font-bold">{r.enrolled}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="sec-todo">
