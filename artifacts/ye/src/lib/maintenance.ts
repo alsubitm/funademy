@@ -70,6 +70,14 @@ const JOBS: ReadonlyArray<{ name: string; run: () => Promise<unknown> }> = [
       return sealAllLegacyNationalIds(prisma);
     },
   },
+  // The blog's first articles, once per database (never re-added after staff edit or delete them).
+  {
+    name: 'blog-starter-articles',
+    run: async () => {
+      const [{ prisma }, { seedStarterArticles }] = await Promise.all([import('@/lib/db'), import('@/lib/starter-articles-seed')]);
+      return seedStarterArticles(prisma);
+    },
+  },
   {
     name: 'chat-retention',
     run: async () => (await import('@/lib/chat-retention')).purgeExpiredChat(),

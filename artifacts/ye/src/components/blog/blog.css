@@ -118,3 +118,12 @@
   color: var(--ink, #101a38);
   margin-bottom: 24px;
 }
+
+/* Article headings, lists and links (ArticleBody) */
+.b-body h2 { font-size: 22px; line-height: 1.5; margin: 30px 0 10px; color: var(--ink, #101a38); }
+.b-body h3 { font-size: 18px; line-height: 1.5; margin: 22px 0 8px; color: var(--ink, #101a38); }
+.b-body ul, .b-body ol { margin: 8px 0 18px; padding-inline-start: 22px; }
+.b-body ul { list-style: disc; }
+.b-body ol { list-style: decimal; }
+.b-body li { margin: 6px 0; line-height: 1.9; font-size: 16px; color: #33405c; }
+.b-body a { color: var(--blue, #1c54cb); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

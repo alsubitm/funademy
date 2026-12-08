@@ -3,6 +3,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
+import { ArticleBody } from './ArticleBody';
 import './blog.css';
 
 type Post = {
@@ -25,27 +26,6 @@ type RelatedPost = {
   coverEmoji: string;
   publishedAt: Date;
 };
-
-/** Renders simple markdown-ish content: blank-line paragraphs + **bold**. */
-function Paragraphs({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/\n\s*\n/).map((para, i) => {
-        const parts = para.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
-        return (
-          <p key={i}>
-            {parts.map((part, j) =>
-              part.startsWith('**') && part.endsWith('**')
-                ? <strong key={j}>{part.slice(2, -2)}</strong>
-                : part.split('\n').flatMap((line, k, arr) =>
-                    k < arr.length - 1 ? [line, <br key={`${j}-${k}`} />] : [line])
-            )}
-          </p>
-        );
-      })}
-    </>
-  );
-}
 
 export function BlogArticle({
   post,
@@ -97,7 +77,7 @@ export function BlogArticle({
           </div>
           <h1 dir={contentIsAr ? 'rtl' : 'ltr'}>{ar ? post.titleAr : title}</h1>
           <div className="b-body" dir={contentIsAr ? 'rtl' : 'ltr'}>
-            <Paragraphs text={content} />
+            <ArticleBody text={content} />
           </div>
 
           {/* Contextual CTA — links to booking flow */}
