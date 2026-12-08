@@ -282,11 +282,13 @@ describe('instrumentation bundling guard', () => {
       '@/lib/abuse-retention',
       '@/lib/chat-retention',
       '@/lib/db',
+      '@/lib/db',
       '@/lib/enrollment-lapse',
       '@/lib/national-id-migrate',
       '@/lib/pay-core',
       '@/lib/rate-window',
       '@/lib/renewal-reminders',
+      '@/lib/starter-articles-seed',
       '@/lib/xapiOutbox',
     ]);
   });

@@ -13,7 +13,7 @@ function baseMetadata(): Metadata {
   const base = siteUrl();
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
-    title: 'المدونة | تعليم STEM وهندسة الأطفال',
+    title: 'مدونة الأهالي: البرمجة والروبوتات للأطفال',
     description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال: متى يبدأ الطفل، وكيف يتعلم من البيت، وما الذي يناسب عمره.',
     alternates: {
       canonical: `${base}/blog`,
@@ -26,13 +26,13 @@ function baseMetadata(): Metadata {
     openGraph: {
       type: 'website',
       locale: 'ar_SA',
-      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
+      title: 'مدونة FunAdemy: البرمجة والروبوتات للأطفال',
       description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال.',
       images: [{ url: ogImage, width: 1200, height: 630, alt: 'FunAdemy Blog' }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
+      title: 'مدونة FunAdemy: البرمجة والروبوتات للأطفال',
       description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال.',
       images: [ogImage],
     },
