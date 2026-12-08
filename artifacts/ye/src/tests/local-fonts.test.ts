@@ -13,9 +13,16 @@ describe('self-hosted publishing fonts', () => {
     }
     const loader = readFileSync(path.join(src, 'app/fonts.ts'), 'utf8');
     expect(loader).toContain("from 'next/font/local'");
-    for (const [, file] of loader.matchAll(/['"]\.\.\/fonts\/([^'"]+\.ttf)['"]/g)) {
+    // The site serves compressed WOFF2 builds (scripts/build-web-fonts.sh), each
+    // made from a bundled OFL TTF source.
+    const served = [...loader.matchAll(/['"]\.\.\/fonts\/([^'"]+)['"]/g)].map(([, file]) => file);
+    expect(served.length).toBeGreaterThan(0);
+    for (const file of served) {
+      expect(file).toMatch(/\.woff2$/);
       const bytes = readFileSync(path.join(src, 'fonts', file));
-      expect(bytes.subarray(0, 4).toString('hex')).toBe('00010000');
+      expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOF2');
+      const source = readFileSync(path.join(src, 'fonts', file.replace(/\.woff2$/, '.ttf')));
+      expect(source.subarray(0, 4).toString('hex')).toBe('00010000');
     }
   });
   it('retains checked font assets and license provenance', () => {

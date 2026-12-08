@@ -157,8 +157,10 @@ export function FunHome({ lang, texts = {}, reviews = [], images = {} }: { lang:
             <svg className="hero-squiggle" viewBox="0 0 116 51" aria-hidden="true"><path d="M4 22q12-27 24 0t24 0t24 0t24 0m-4-10 7 17 9-16" /></svg>
             <div className="photo-backplate" aria-hidden="true" />
             <figure className="hero-photo">
+              {/* The built-in picture has smaller copies for phones; an owner upload is served as is. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={images['home.hero'] ?? '/v3/casual-hero.webp'} fetchPriority="high" width={1024} height={1024} alt={t('heroAlt')} />
+              <img src={images['home.hero'] ?? '/v3/casual-hero.webp'} fetchPriority="high" width={1024} height={1024} alt={t('heroAlt')}
+                {...((images['home.hero'] ?? '/v3/casual-hero.webp') !== '/v3/casual-hero.webp' ? {} : { srcSet: '/v3/casual-hero-480.webp 480w, /v3/casual-hero-720.webp 720w, /v3/casual-hero.webp 1024w', sizes: '(max-width: 650px) 88vw, (max-width: 1150px) 44vw, 560px' })} />
               <figcaption><span className="photo-index">01 /</span> <span>{t('photoCaption')}</span><span aria-hidden="true">↗</span></figcaption>
             </figure>
             <div className="curiosity-seal" aria-hidden="true"><span>{t('sealTop')}</span><b>✦</b><span>{t('sealBottom')}</span></div>

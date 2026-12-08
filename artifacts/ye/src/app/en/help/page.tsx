@@ -11,7 +11,7 @@ export const metadata: Metadata = buildPageMetadata({
   description: 'Chat with the FunAdemy assistant about programs, schedules and booking, or continue with our team on WhatsApp.',
   alternates: {
     canonical: `${siteUrl()}/en/help`,
-    languages: { 'ar-SA': `${siteUrl()}/help`, 'en-SA': `${siteUrl()}/en/help` },
+    languages: { 'x-default': `${siteUrl()}/help`, 'ar-SA': `${siteUrl()}/help`, 'en-SA': `${siteUrl()}/en/help` },
   },
 }, 'en');
 

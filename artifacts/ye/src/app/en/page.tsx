@@ -7,9 +7,9 @@ import { withSeo } from '@/lib/site-seo';
 function baseMetadata(): Metadata {
   const base = siteUrl();
   return buildPageMetadata({
-    title: { absolute: 'FunAdemy | Live online engineering classes for kids in Saudi Arabia' },
+    title: { absolute: 'Coding & Robotics Classes for Kids Online in Saudi Arabia | FunAdemy' },
     description:
-      'FunAdemy is preparing a live, tutor-led online course for January 2027: small-group engineering, coding and robotics adventures for families across Saudi Arabia. See the enrolment page for current groups and prices.',
+      'Live online coding, robotics and engineering classes for kids aged 4–18 across Saudi Arabia, in small groups with a kit delivered home. Book a free trial.',
     alternates: {
       canonical: `${base}/en`,
       languages: {

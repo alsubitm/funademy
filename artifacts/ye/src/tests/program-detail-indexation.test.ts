@@ -81,9 +81,10 @@ for (const [language, page, metadata] of [
         taglineAr: 'تعلم', taglineEn: 'Learn', slots: [],
       });
       const props = { params: Promise.resolve({ slug: 'existing' }) };
-      expect(await metadata(props)).toMatchObject({
-        title: language === 'Arabic' ? 'برنامج برنامج' : 'Program',
-      });
+      // Google titles name the programme, its subject and "online" (lib/program-seo.ts).
+      const meta = await metadata(props);
+      expect(String(meta.title)).toMatch(/^Program: /);
+      expect(String(meta.title)).toContain(language === 'Arabic' ? 'أونلاين' : 'online');
       expect(await page(props)).toBeTruthy();
       expect(notFound).not.toHaveBeenCalled();
     });

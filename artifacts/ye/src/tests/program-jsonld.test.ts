@@ -1,83 +1,52 @@
 /**
- * Program Course JSON-LD structured data — slot-schedule and courseMode guards.
- *
- * Verifies that both AR and EN program page files:
- * 1. Use `slot.format` (not `program.format`) for each per-slot CourseInstance.courseMode.
- * 2. Include a `courseSchedule` block with `byDay` (Schema.org URI) and `startTime`
- *    drawn from slot fields — so crawlers can read actual schedule data.
- * 3. Emit `hasCourseInstance` on the Course schema — required for Google Course
- *    rich results.
- *
- * Why source-scan rather than render: the pages are async Server Components that
- * depend on a live DB (via prisma / safeQuery). Mocking the full Next.js + Prisma
- * stack is disproportionate for structural assertions. Source-scan tests have
- * proven reliable for this project (see globals-css-guard.test.ts).
+ * Programme Course JSON-LD (lib/program-schema.ts), Dec 2026:
+ * - each open group (CourseRun) is an ONLINE CourseInstance with its start
+ *   date and weekly schedule (byDay URI, startTime, lesson length);
+ * - no fake Riyadh street address for online groups;
+ * - the course carries one Offer with the monthly fee in SAR;
+ * - both programme pages use it.
  */
-
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import path from 'path';
+import { programSchema } from '@/lib/program-schema';
 
 const SRC = path.resolve(__dirname, '..');
-
-const PROGRAM_PAGES = [
-  'app/(ar)/programs/[slug]/page.tsx',
-  'app/en/programs/[slug]/page.tsx',
-] as const;
-
-describe('Course JSON-LD: hasCourseInstance is emitted', () => {
-  for (const rel of PROGRAM_PAGES) {
-    it(`${rel} includes hasCourseInstance`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      expect(src).toContain('hasCourseInstance');
-    });
-  }
+const BASE = 'https://funademy.io';
+const program = { slug: 'robotoys', nameEn: 'RoboToys', descAr: 'وصف', descEn: 'Description', ageMin: 9, ageMax: 12 };
+const run = (id: number, weekday: number, time: string, monthlyPriceSar: number, format: 'online' | 'in_person' = 'online') => ({
+  id, titleAr: 'مجموعة', titleEn: 'Group', startDate: new Date('2027-01-03T00:00:00Z'), weekday, time,
+  format, location: 'أونلاين', monthlyPriceSar, kitFeeSar: 570,
 });
 
-describe('Course JSON-LD: courseMode uses slot.format, not program.format', () => {
-  for (const rel of PROGRAM_PAGES) {
-    it(`${rel} derives courseMode from slot.format`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      // The per-slot mapping must use slot.format for courseMode
-      expect(src).toContain("slot.format === 'online'");
-    });
+describe('Course JSON-LD', () => {
+  it('lists every open group as an online instance with its weekly schedule', () => {
+    const graph = programSchema(program, [run(1, 0, '17:00', 1380), run(2, 2, '19:00', 1380)] as never, 'ar', BASE)['@graph'];
+    const course = graph[0] as Record<string, any>;
+    expect(course['@type']).toBe('Course');
+    expect(course.provider['@id']).toBe(`${BASE}/#organization`);
+    expect(course.hasCourseInstance).toHaveLength(2);
+    const first = course.hasCourseInstance[0];
+    expect(first.courseMode).toBe('online');
+    expect(first.location).toEqual({ '@type': 'VirtualLocation', url: `${BASE}/book` });
+    expect(first.startDate).toBe('2027-01-03');
+    expect(first.courseSchedule).toMatchObject({ repeatFrequency: 'P1W', byDay: 'https://schema.org/Sunday', startTime: '17:00', duration: 'PT90M' });
+    expect(JSON.stringify(course)).not.toContain('PostalAddress');
+    expect(course.offers).toMatchObject({ '@type': 'Offer', category: 'Subscription', price: 1380, priceCurrency: 'SAR' });
+  });
 
-    it(`${rel} slot.map callback uses slot.format, not program.format`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      // Extract the slot.map callback: from "program.slots.map(slot" to the
-      // closing "}))". The source reads: program.slots.map(slot => ({...}))
-      const mapStart = src.indexOf('program.slots.map(slot');
-      expect(mapStart).toBeGreaterThan(-1);
-      // "}))": closes slot => ({...}) then .map(...)
-      const mapEnd = src.indexOf('}))' , mapStart);
-      expect(mapEnd).toBeGreaterThan(mapStart);
-      const mapBlock = src.slice(mapStart, mapEnd);
-      expect(mapBlock).toContain('slot.format');
-      // The fallback array (no slots) legitimately uses program.format — it
-      // must not appear inside the per-slot .map() callback, only after it.
-      expect(mapBlock).not.toContain('program.format');
-    });
-  }
-});
+  it('uses English names and links on the English page, and omits the offer when no group is open', () => {
+    const graph = programSchema(program, [], 'en', BASE)['@graph'] as Record<string, any>[];
+    expect(graph[0].url).toBe(`${BASE}/en/programs/robotoys`);
+    expect(graph[0].description).toBe('Description');
+    expect(graph[0].offers).toBeUndefined();
+    expect(graph[0].hasCourseInstance).toEqual([]);
+    expect(graph[1].itemListElement.map((i: { name: string }) => i.name)).toEqual(['Home', 'Programs', 'RoboToys']);
+  });
 
-describe('Course JSON-LD: courseSchedule carries byDay and startTime', () => {
-  for (const rel of PROGRAM_PAGES) {
-    it(`${rel} emits courseSchedule`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      // Key is unquoted in the object literal: "courseSchedule:"
-      expect(src).toContain('courseSchedule:');
-    });
-
-    it(`${rel} courseSchedule uses Schema.org byDay URI from slot.weekday`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      expect(src).toContain('https://schema.org/');
-      expect(src).toContain('slot.weekday');
-    });
-
-    it(`${rel} courseSchedule includes slot.time as startTime`, () => {
-      const src = readFileSync(path.join(SRC, rel), 'utf8');
-      expect(src).toContain('slot.time');
-      expect(src).toContain('startTime:');
-    });
-  }
+  it.each(['app/(ar)/programs/[slug]/page.tsx', 'app/en/programs/[slug]/page.tsx'])('%s renders it from the open groups', (rel) => {
+    const src = readFileSync(path.join(SRC, rel), 'utf8');
+    expect(src).toContain('programSchema(program, pricingRuns,');
+    expect(src).toContain('JSON.stringify(programJsonLd)');
+  });
 });

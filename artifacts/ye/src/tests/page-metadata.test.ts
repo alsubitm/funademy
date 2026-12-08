@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { programSeo } from '@/lib/program-seo';
 import { join } from 'node:path';
 import ts from 'typescript';
 import type { Metadata } from 'next';
@@ -9,6 +10,9 @@ import { ogImageUrl, siteUrl } from '@/lib/site-url';
 
 const base = siteUrl();
 const program = {
+  slug: 'smartivo',
+  ageMin: 4,
+  ageMax: 6,
   nameAr: 'مهندسون صغار',
   nameEn: 'Young Engineers',
   taglineAr: 'تعلم الهندسة والبرمجة للأطفال',
@@ -54,7 +58,7 @@ async function routeMetadata(
   const findUnique = async () => record;
   new Function(
     'exports', 'siteUrl', 'ogImageUrl', 'buildPageMetadata', 'buildSocialMetadata',
-    'prisma', 'safeQuery', 'withDbRetry', 'getProgramDetail', 'withSeo', code,
+    'prisma', 'safeQuery', 'withDbRetry', 'getProgramDetail', 'withSeo', 'programSeo', code,
   )(
     exports, siteUrl, ogImageUrl, buildPageMetadata, buildSocialMetadata,
     { program: { findUnique }, blogPost: { findUnique } },
@@ -63,6 +67,7 @@ async function routeMetadata(
     findUnique,
     // Owner-panel Google overrides: none in this test, so the page's own metadata.
     async (_id: string, _lang: string, meta: Metadata) => meta,
+    programSeo,
   );
   return exports.generateMetadata
     ? exports.generateMetadata({ params: Promise.resolve({ slug: 'sample' }) })
@@ -125,15 +130,14 @@ describe('public route metadata', () => {
     });
   }
 
-  it('uses the Arabic program name and falls back for blank or missing translations', async () => {
-    const route = '(ar)/programs/[slug]/page.tsx';
-    const metadata = await routeMetadata(route);
-    expect(metadata.title).toBe(`برنامج ${program.nameAr}`);
-    expect(metadata.openGraph!.title).toBe(`برنامج ${program.nameAr} — FunAdemy`);
-    for (const nameAr of [null, '', '   ']) {
-      const fallback = await routeMetadata(route, { ...program, nameAr });
-      expect(fallback.title).toBe(`برنامج ${program.nameEn}`);
-      expect(fallback.twitter!.title).toBe(`برنامج ${program.nameEn} — FunAdemy`);
+  it('programme pages name the subject, ages, "live online" and the free trial (lib/program-seo.ts)', async () => {
+    for (const [route, lang] of [['(ar)/programs/[slug]/page.tsx', 'ar'], ['en/programs/[slug]/page.tsx', 'en']] as const) {
+      const metadata = await routeMetadata(route);
+      const seo = programSeo(program as never, lang);
+      expect(metadata.title).toBe(seo.title);
+      expect(metadata.description).toBe(seo.description);
+      expect(metadata.openGraph!.title).toBe(`${seo.title} — FunAdemy`);
+      expect(String(metadata.title)).toContain(program.nameEn);
     }
   });
 
