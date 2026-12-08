@@ -14,7 +14,7 @@ function baseMetadata(): Metadata {
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
     title: 'Blog | STEM & Engineering Tips for Parents',
-    description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia. Activities and ideas to build your child's skills with FunAdemy.",
+    description: 'Articles and tips for parents on teaching kids coding, robotics and engineering: when to start, how to learn from home and what suits each age.',
     alternates: {
       canonical: `${base}/en/blog`,
       languages: {
@@ -27,13 +27,13 @@ function baseMetadata(): Metadata {
       type: 'website',
       locale: 'en_SA',
       title: 'FunAdemy Blog | STEM & Engineering Tips for Kids',
-      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia.",
+      description: 'Articles and tips for parents on teaching kids coding, robotics and engineering.',
       images: [{ url: ogImage, width: 1200, height: 630, alt: 'FunAdemy Blog' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: 'FunAdemy Blog | STEM & Engineering Tips for Kids',
-      description: "Articles and tips for parents on STEM education and LEGO® engineering for kids across Saudi Arabia.",
+      description: 'Articles and tips for parents on teaching kids coding, robotics and engineering.',
       images: [ogImage],
     },
   }, 'en');

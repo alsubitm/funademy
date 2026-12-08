@@ -19,9 +19,9 @@ import { SwitchGate } from '@/components/ContactBits';
 
 const _bookBase = siteUrl();
 const baseMetadata = (): Metadata => buildPageMetadata({
-  title: 'Book a Trial',
+  title: 'Book a Free Coding & Robotics Trial Class',
   description:
-    'Register your child for a free trial class with FunAdemy and experience building moving LEGO® models. STEM programs for kids aged 4–18 — live online from anywhere in Saudi Arabia.',
+    'Book a free live online trial class in coding, robotics or engineering for your child aged 4–18, with a real tutor, from anywhere in Saudi Arabia.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',

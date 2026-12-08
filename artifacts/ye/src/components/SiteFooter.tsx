@@ -44,6 +44,9 @@ export function SiteFooter({ lang }: { lang: 'ar' | 'en' }) {
             <h4 id="footer-quicklinks">{ar ? 'روابط سريعة' : 'Quick Links'}</h4>
             <ul>
               <li><Link href={p('/programs')}>{d.navPrograms}</Link></li>
+              <li><Link href={p('/coding-for-kids')}>{ar ? 'برمجة للأطفال' : 'Coding for kids'}</Link></li>
+              <li><Link href={p('/robotics-for-kids')}>{ar ? 'روبوت للأطفال' : 'Robotics for kids'}</Link></li>
+              <li><Link href={p('/online-classes-for-kids')}>{ar ? 'دورات أونلاين للأطفال' : 'Online classes for kids'}</Link></li>
               <li><Link href={ar ? '/enroll' : '/en/enroll'}>{d.navPricing}</Link></li>
               <li><Link href={ar ? '/#faq' : '/en#faq'}>{ar ? 'الأسئلة الشائعة' : 'FAQ'}</Link></li>
               <li><Link href={p('/blog')}>{ar ? 'المدونة' : 'Blog'}</Link></li>

@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { prisma, withDbRetry } from '@/lib/db';
 import { siteUrl } from '@/lib/site-url';
 import { safeQuery } from '@/lib/safe-query';
+import { GUIDE_SLUGS } from '@/lib/guides';
 
 // Evaluate at request time (with the production env + database), never at
 // build time: the publish build runs in the workspace env, which would bake
@@ -25,7 +26,18 @@ const STATIC_PATHS = [
   '/help', '/en/help',
   '/enroll', '/en/enroll', '/consult', '/en/consult',
   '/privacy', '/en/privacy', '/terms', '/en/terms',
+  // Search landing pages (lib/guides.ts)
+  ...GUIDE_SLUGS.flatMap((s) => [`/${s}`, `/en/${s}`]),
 ];
+
+/** Arabic page ↔ English page for a sitemap URL (x-default is the Arabic one). */
+export function languagePair(url: string, base: string) {
+  const path = url.slice(base.length) || '/';
+  const ar = path === '/en' ? '/' : path.startsWith('/en/') ? path.slice(3) : path;
+  const en = ar === '/' ? '/en' : `/en${ar}`;
+  const abs = (p: string) => (p === '/' ? `${base}/` : `${base}${p}`);
+  return { languages: { 'ar-SA': abs(ar), 'en-SA': abs(en), 'x-default': abs(ar) } };
+}
 
 function priority(p: string): number {
   if (p === '/') return 1.0;
@@ -94,5 +106,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ]);
 
-  return [...staticEntries, ...programEntries, ...blogEntries];
+  // Each page lists its Arabic/English pair (hreflang), as the pages' own <link rel="alternate"> do.
+  return [...staticEntries, ...programEntries, ...blogEntries].map((e) => ({ ...e, alternates: languagePair(e.url, base) }));
 }

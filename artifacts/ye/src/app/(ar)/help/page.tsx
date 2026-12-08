@@ -11,7 +11,7 @@ export const metadata: Metadata = buildPageMetadata({
   description: 'تحدث مع مساعد فناديمي عن البرامج والمواعيد والحجز، أو انتقل إلى فريقنا عبر واتساب.',
   alternates: {
     canonical: `${siteUrl()}/help`,
-    languages: { 'ar-SA': `${siteUrl()}/help`, 'en-SA': `${siteUrl()}/en/help` },
+    languages: { 'x-default': `${siteUrl()}/help`, 'ar-SA': `${siteUrl()}/help`, 'en-SA': `${siteUrl()}/en/help` },
   },
 }, 'ar');
 
