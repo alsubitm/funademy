@@ -8,6 +8,7 @@
  *   instances (DB-backed limiter), never twice at once in one process;
  * - a failing job never breaks the response or the other jobs;
  * - the trial-followup trigger sends a derived key, never SESSION_SECRET;
+ * - adding the starter articles clears the blog list cache right away;
  * - maintenance code stays safe to bundle into instrumentation.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,9 @@ const h = vi.hoisted(() => ({
   processDueTrialCommunications: vi.fn(async () => ({ sent: 0, failed: 0 })),
   runEnrollmentLapse: vi.fn(async () => ({ paused: 0, released: 0 })),
   sendRenewalReminders: vi.fn(async () => ({ sent: 0, failed: 0 })),
+  seedStarterArticles: vi.fn(),
+  revalidateTag: vi.fn(),
+  revalidatePath: vi.fn(),
 }));
 
 vi.mock('next/server', async (importOriginal) => {
@@ -45,11 +49,19 @@ vi.mock('@/lib/renewal-reminders', () => ({ sendRenewalReminders: h.sendRenewalR
 vi.mock('@/lib/trial-communications', () => ({
   processDueTrialCommunications: h.processDueTrialCommunications,
 }));
+vi.mock('@/lib/starter-articles-seed', () => ({ seedStarterArticles: h.seedStarterArticles }));
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  revalidateTag: h.revalidateTag,
+  revalidatePath: h.revalidatePath,
+}));
 
 import { NextRequest, after } from 'next/server';
 import { prisma } from '@/lib/db';
 import { GET as statusGET } from '@/app/(ar)/svc/status/route';
 import { POST as trialSweepPOST } from '@/app/(ar)/svc/trial-followups/sweep/route';
+import { POST as blogRefreshPOST } from '@/app/(ar)/svc/blog/refresh-index/route';
+import { BLOG_INDEX_TAG } from '@/lib/blog-index';
 import { maintenanceRateKey, runMaintenanceOnce } from '@/lib/maintenance';
 import { INTERNAL_SWEEP_HEADER, internalSweepToken } from '@/lib/internal-sweep';
 
@@ -73,7 +85,9 @@ async function resetWindow() {
 
 beforeEach(async () => {
   h.scheduled.length = 0;
-  for (const fn of [...jobs(), h.processDueTrialCommunications, vi.mocked(after)]) fn.mockReset();
+  for (const fn of [...jobs(), h.processDueTrialCommunications, vi.mocked(after), h.revalidateTag, h.revalidatePath]) fn.mockReset();
+  // The blog already has its starter articles unless a test says otherwise.
+  h.seedStarterArticles.mockReset().mockResolvedValue({ created: 0, skipped: true });
   globalThis.__yeMaintenancePass = undefined;
   // No localhost trigger unless a test opts in.
   vi.stubEnv('PORT', '');
@@ -251,6 +265,47 @@ describe('trial-followup localhost trigger', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await runMaintenanceOnce()).toEqual({ ran: true, failed: ['trial-followup'] });
+  });
+});
+
+describe('blog list refresh after the starter articles', () => {
+  const SECRET = 'status-test-session-secret';
+  const refreshReq = (headers: Record<string, string>) =>
+    new NextRequest('http://127.0.0.1:3999/svc/blog/refresh-index', { method: 'POST', headers });
+
+  it('asks this instance to clear the blog list cache only when articles were added', async () => {
+    vi.stubEnv('SESSION_SECRET', SECRET);
+    vi.stubEnv('PORT', '3999');
+    h.seedStarterArticles.mockResolvedValue({ created: 5, skipped: false });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+
+    expect(await runMaintenanceOnce()).toEqual({ ran: true, failed: [] });
+    const urls = fetchSpy.mock.calls.map(([url]) => url);
+    expect(urls).toEqual(['http://127.0.0.1:3999/svc/blog/refresh-index', 'http://127.0.0.1:3999/svc/trial-followups/sweep']);
+    const sent = (fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)[INTERNAL_SWEEP_HEADER];
+    expect(sent).toBe(await internalSweepToken());
+
+    expect((await blogRefreshPOST(refreshReq({ [INTERNAL_SWEEP_HEADER]: sent }))).status).toBe(200);
+    expect(h.revalidateTag).toHaveBeenCalledWith(BLOG_INDEX_TAG);
+    expect(h.revalidatePath).toHaveBeenCalledWith('/blog');
+    expect(h.revalidatePath).toHaveBeenCalledWith('/en/blog');
+  });
+
+  it('does not call the refresh when nothing was added', async () => {
+    vi.stubEnv('SESSION_SECRET', SECRET);
+    vi.stubEnv('PORT', '3999');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    expect(await runMaintenanceOnce()).toEqual({ ran: true, failed: [] });
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual(['http://127.0.0.1:3999/svc/trial-followups/sweep']);
+  });
+
+  it('refuses callers without the derived key', async () => {
+    vi.stubEnv('SESSION_SECRET', SECRET);
+    expect((await blogRefreshPOST(refreshReq({ [INTERNAL_SWEEP_HEADER]: SECRET }))).status).toBe(401);
+    expect((await blogRefreshPOST(refreshReq({}))).status).toBe(401);
+    vi.stubEnv('SESSION_SECRET', '');
+    expect((await blogRefreshPOST(refreshReq({ [INTERNAL_SWEEP_HEADER]: '' }))).status).toBe(401);
+    expect(h.revalidateTag).not.toHaveBeenCalled();
   });
 });
 
