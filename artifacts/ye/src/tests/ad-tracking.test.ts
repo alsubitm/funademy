@@ -79,6 +79,8 @@ describe('tracking ids', () => {
     expect(scripts.find((s) => s.id === 'fa-meta')?.code).toContain("fbq('init','123456789012345')");
     expect(scripts.find((s) => s.id === 'fa-snap')?.code).toContain("snaptr('init','1a2b3c4d-1111-2222-3333-444455556666',{})");
     expect(scripts.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('C1A2B3C4D5E6F7G8H9')");
+    const two = pixelScripts(sanitizeTrackingIds({ tiktokPixelId: 'DCBF7QRC77U56QARDUSG', tiktokPixelId2: 'DCB987RC77UA64125AP0' }));
+    expect(two.find((s) => s.id === 'fa-tiktok')?.code).toContain("ttq.load('DCBF7QRC77U56QARDUSG');ttq.load('DCB987RC77UA64125AP0');ttq.page();");
     // GA4 always loads from googleTagScripts(), so it is never configured twice here.
     expect(scripts.find((s) => s.id === 'fa-gtag-src')?.src).toBe('https://www.googletagmanager.com/gtag/js?id=AW-1234567890');
     const gtag = scripts.find((s) => s.id === 'fa-gtag')?.code ?? '';

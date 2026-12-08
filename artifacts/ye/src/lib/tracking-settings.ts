@@ -11,6 +11,7 @@ export function trackingIdsFromSettings(s: SiteSettings | PublicSiteSettings): T
     metaPixelId: s['tracking.metaPixelId'],
     snapPixelId: s['tracking.snapPixelId'],
     tiktokPixelId: s['tracking.tiktokPixelId'],
+    tiktokPixelId2: s['tracking.tiktokPixelId2'],
     ga4Id: s['tracking.ga4Id'],
     googleAdsId: s['tracking.googleAdsId'],
     googleAdsLeadLabel: s['tracking.googleAdsLeadLabel'],

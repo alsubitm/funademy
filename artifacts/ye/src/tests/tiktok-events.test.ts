@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { buildPayload, e164Saudi, hashedUser, sendTikTokEvent, TIKTOK_EVENTS_URL } from '@/lib/tiktok-events';
+import { buildPayload, e164Saudi, hashedUser, sendTikTokEvent, sendToPixel, TIKTOK_EVENTS_URL } from '@/lib/tiktok-events';
 
 const sha = (v: string) => createHash('sha256').update(v).digest('hex');
 const SRC = path.resolve(__dirname, '..');
@@ -39,23 +39,37 @@ describe('TikTok server events', () => {
   it('sends nothing without consent or configuration', async () => {
     const f = okFetch();
     const ev = { kind: 'lead' as const, id: 1, familyId: 1 };
-    expect(await sendTikTokEvent(ev, { ...CTX, consent: false }, { fetchImpl: f, pixel: PIXEL, token: 't' })).toBe('no_consent');
-    expect(await sendTikTokEvent(ev, CTX, { fetchImpl: f, pixel: PIXEL, token: '' })).toBe('not_configured');
-    expect(await sendTikTokEvent(ev, CTX, { fetchImpl: f, pixel: "bad');x", token: 't' })).toBe('not_configured');
+    expect(await sendToPixel(ev, { ...CTX, consent: false }, { fetchImpl: f, pixel: PIXEL, token: 't' })).toBe('no_consent');
+    expect(await sendToPixel(ev, CTX, { fetchImpl: f, pixel: PIXEL, token: '' })).toBe('not_configured');
+    expect(await sendToPixel(ev, CTX, { fetchImpl: f, pixel: "bad');x", token: 't' })).toBe('not_configured');
     expect(f).not.toHaveBeenCalled();
   });
 
   it('posts to the Events API with the access token header, and never throws', async () => {
     const f = okFetch();
-    expect(await sendTikTokEvent({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: f, pixel: PIXEL, token: 'tok', testCode: '' })).toBe('sent');
+    expect(await sendToPixel({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: f, pixel: PIXEL, token: 'tok', testCode: '' })).toBe('sent');
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(TIKTOK_EVENTS_URL);
     expect((init.headers as Record<string, string>)['Access-Token']).toBe('tok');
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const rejected = vi.fn(async () => new Response(JSON.stringify({ code: 40001, message: 'bad token' }), { status: 200 }));
-    expect(await sendTikTokEvent({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: rejected, pixel: PIXEL, token: 'x' })).toBe('failed');
+    expect(await sendToPixel({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: rejected, pixel: PIXEL, token: 'x' })).toBe('failed');
     const boom = vi.fn(async () => { throw new Error('network'); });
-    expect(await sendTikTokEvent({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: boom, pixel: PIXEL, token: 'x' })).toBe('failed');
+    expect(await sendToPixel({ kind: 'lead', id: 5, familyId: 2 }, CTX, { fetchImpl: boom, pixel: PIXEL, token: 'x' })).toBe('failed');
+    err.mockRestore();
+  });
+
+  it('sends to both of the owner\'s pixels and reports failure if either rejects', async () => {
+    const f = okFetch();
+    const ev = { kind: 'lead' as const, id: 3, familyId: 2 };
+    expect(await sendTikTokEvent(ev, CTX, { fetchImpl: f, pixels: [PIXEL, 'DCBF7QRC77U56QARDUSG'], token: 't' })).toBe('sent');
+    const sentTo = f.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).pixel_code);
+    expect(sentTo.sort()).toEqual(['DCB987RC77UA64125AP0', 'DCBF7QRC77U56QARDUSG']);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let n = 0;
+    const half = vi.fn(async () => new Response(JSON.stringify({ code: n++ === 0 ? 0 : 40001 }), { status: 200 }));
+    expect(await sendTikTokEvent(ev, CTX, { fetchImpl: half, pixels: [PIXEL, 'DCBF7QRC77U56QARDUSG'], token: 't' })).toBe('failed');
+    expect(await sendTikTokEvent(ev, CTX, { fetchImpl: f, pixels: [], token: 't' })).toBe('not_configured');
     err.mockRestore();
   });
 

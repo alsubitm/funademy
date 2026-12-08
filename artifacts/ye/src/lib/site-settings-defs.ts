@@ -80,6 +80,7 @@ export const SETTING_DEFS = {
   'tracking.metaPixelId': { group: 'tracking', label: 'Meta Pixel ID', kind: 'trackingId', pattern: TRACKING_PATTERNS.meta, public: true, default: () => TRACKING.metaPixelId },
   'tracking.snapPixelId': { group: 'tracking', label: 'Snapchat Pixel ID', kind: 'trackingId', pattern: TRACKING_PATTERNS.snap, public: true, default: () => TRACKING.snapPixelId },
   'tracking.tiktokPixelId': { group: 'tracking', label: 'TikTok Pixel ID', kind: 'trackingId', pattern: TRACKING_PATTERNS.tiktok, public: true, default: () => TRACKING.tiktokPixelId },
+  'tracking.tiktokPixelId2': { group: 'tracking', label: 'TikTok Pixel ID (الثاني، اختياري)', kind: 'trackingId', pattern: TRACKING_PATTERNS.tiktok, public: true, default: () => TRACKING.tiktokPixelId2 },
   'tracking.ga4Id': { group: 'tracking', label: 'Google Analytics (G-…)', kind: 'trackingId', pattern: TRACKING_PATTERNS.ga4, public: true, default: () => TRACKING.ga4Id },
   'tracking.googleAdsId': { group: 'tracking', label: 'Google Ads (AW-…)', kind: 'trackingId', pattern: TRACKING_PATTERNS.ads, public: true, default: () => TRACKING.googleAdsId },
   'tracking.googleAdsLeadLabel': { group: 'tracking', label: 'Google Ads: label حجز التجربة', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsLeadLabel },

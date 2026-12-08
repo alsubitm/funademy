@@ -14,7 +14,9 @@ const RAW = {
   /** Snapchat Ads Manager → Events Manager → Pixel ID (a UUID). */
   snapPixelId: process.env.NEXT_PUBLIC_SNAP_PIXEL_ID ?? '',
   /** TikTok Ads Manager → Tools → Events → Web events → Pixel ID (e.g. C1A2B3…). */
-  tiktokPixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? 'DCBF7QRC77U56QARDUSG', // owner, 7 Dec 2026 (replaced DCB987RC77UA64125AP0)
+  tiktokPixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? 'DCBF7QRC77U56QARDUSG', // owner's new pixel, 7 Dec 2026
+  /** Optional second TikTok pixel; both receive every page view and conversion. */
+  tiktokPixelId2: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID_2 ?? 'DCB987RC77UA64125AP0', // owner's older pixel, kept alongside (7 Dec 2026)
   /** Google Analytics → Admin → Data streams → Web → Measurement ID (G-…). */
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? 'G-7CX42JC7NH', // owner, 6 Dec 2026
   /** Google Ads → Goals → Conversions → tag setup: conversion ID (AW-…). */
@@ -36,6 +38,7 @@ const PATTERNS: Record<keyof typeof RAW, RegExp> = {
   metaPixelId: /^\d{10,20}$/,
   snapPixelId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   tiktokPixelId: /^[A-Z0-9]{10,30}$/,
+  tiktokPixelId2: /^[A-Z0-9]{10,30}$/,
   ga4Id: /^G-[A-Z0-9]{4,16}$/,
   googleAdsId: /^AW-\d{6,14}$/,
   gtmId: /^GTM-[A-Z0-9]{4,12}$/,
@@ -57,5 +60,9 @@ export function sanitizeTrackingIds(raw: Partial<Record<keyof typeof RAW, string
 
 export const TRACKING: TrackingIds = sanitizeTrackingIds(RAW);
 
+/** Configured TikTok pixels (one or two), without duplicates. */
+export const tiktokPixelIds = (ids: TrackingIds): string[] =>
+  [...new Set([ids.tiktokPixelId, ids.tiktokPixelId2].filter(Boolean))];
+
 export const trackingEnabled = (ids: TrackingIds = TRACKING) =>
-  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.ga4Id || ids.googleAdsId);
+  Boolean(ids.metaPixelId || ids.snapPixelId || ids.tiktokPixelId || ids.tiktokPixelId2 || ids.ga4Id || ids.googleAdsId);

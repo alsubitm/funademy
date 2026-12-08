@@ -4,7 +4,7 @@
  * interpolation below cannot inject script). Rendered by
  * components/tracking/Tracking.tsx after the visitor accepts the notice.
  */
-import type { TrackingIds } from '@/config/tracking';
+import { tiktokPixelIds, type TrackingIds } from '@/config/tracking';
 
 export type PixelScript = { id: string; code?: string; src?: string };
 
@@ -30,7 +30,8 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         `snaptr('init','${ids.snapPixelId}',{});snaptr('track','PAGE_VIEW');`,
     });
   }
-  if (ids.tiktokPixelId) {
+  const tiktokIds = tiktokPixelIds(ids);
+  if (tiktokIds.length > 0) {
     out.push({
       id: 'fa-tiktok',
       code:
@@ -39,7 +40,7 @@ export function pixelScripts(ids: TrackingIds): PixelScript[] {
         'ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},' +
         'ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};' +
         'n=document.createElement("script");n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};' +
-        `ttq.load('${ids.tiktokPixelId}');ttq.page();}(window,document,'ttq');`,
+        `${tiktokIds.map((id) => `ttq.load('${id}');`).join('')}ttq.page();}(window,document,'ttq');`,
     });
   }
   // GA4 is never configured here: it always loads from googleTagScripts()
