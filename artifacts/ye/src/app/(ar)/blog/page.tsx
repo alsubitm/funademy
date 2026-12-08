@@ -14,7 +14,7 @@ function baseMetadata(): Metadata {
   const ogImage = `${base}/og-default.jpg`;
   return buildPageMetadata({
     title: 'المدونة | تعليم STEM وهندسة الأطفال',
-    description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة. أفكار وأنشطة لتنمية مهارات أطفالك مع FunAdemy.',
+    description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال: متى يبدأ الطفل، وكيف يتعلم من البيت، وما الذي يناسب عمره.',
     alternates: {
       canonical: `${base}/blog`,
       languages: {
@@ -27,13 +27,13 @@ function baseMetadata(): Metadata {
       type: 'website',
       locale: 'ar_SA',
       title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
-      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة.',
+      description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال.',
       images: [{ url: ogImage, width: 1200, height: 630, alt: 'FunAdemy Blog' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: 'مدونة فناديمي | تعليم STEM وهندسة الأطفال',
-      description: 'مقالات ونصائح للأهالي حول تعليم STEM وهندسة الأطفال بالليغو® في كل مدن المملكة.',
+      description: 'مقالات ونصائح للأهالي عن تعليم البرمجة والروبوتات والهندسة للأطفال.',
       images: [ogImage],
     },
   }, 'ar');

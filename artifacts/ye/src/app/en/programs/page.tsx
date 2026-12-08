@@ -18,7 +18,7 @@ function baseMetadata(): Metadata {
       languages: {
         'x-default': `${base}/programs`,
         'ar-SA': `${base}/programs`,
-        en: `${base}/en/programs`,
+        'en-SA': `${base}/en/programs`,
       },
     },
     openGraph: {

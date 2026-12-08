@@ -93,5 +93,70 @@
     "file": "notosansarabic-OFL.txt",
     "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/OFL.txt",
     "sha256": "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96"
+  },
+  {
+    "file": "BalooBhaijaan2-Variable.woff2",
+    "source": "built from BalooBhaijaan2-Variable.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "23c0d7d17ab3d27688560cc4fb505ef01b5600544dacb54397a14f36cf51195d"
+  },
+  {
+    "file": "IBMPlexMono-Bold.woff2",
+    "source": "built from IBMPlexMono-Bold.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "56f947da844580301e65b4b8e5159193fc005bca5b79caba1de79e2bac95753c"
+  },
+  {
+    "file": "IBMPlexMono-Medium.woff2",
+    "source": "built from IBMPlexMono-Medium.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "afa8083678ab8d366959b542504636ce67af30836c842637d68132e7d0618647"
+  },
+  {
+    "file": "IBMPlexMono-Regular.woff2",
+    "source": "built from IBMPlexMono-Regular.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "ded53167c05a8929b6f55920d8cfb64dec5ca4475819e522379977a5d0b47b2c"
+  },
+  {
+    "file": "IBMPlexMono-SemiBold.woff2",
+    "source": "built from IBMPlexMono-SemiBold.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "48d14451132f24ac6d878f655077c881e50ff73c5b5949d8f05aa5cd8bf75771"
+  },
+  {
+    "file": "IBMPlexSansArabic-Bold.woff2",
+    "source": "built from IBMPlexSansArabic-Bold.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "8e09887972041c709c7d380f8fd38f0846a5e09f1059a2fc111492c3bab879f2"
+  },
+  {
+    "file": "IBMPlexSansArabic-Light.woff2",
+    "source": "built from IBMPlexSansArabic-Light.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "45565d176ebccff3449a6d36488a57f54b3e9dcb5895092bccac5cdbc3c2e039"
+  },
+  {
+    "file": "IBMPlexSansArabic-Medium.woff2",
+    "source": "built from IBMPlexSansArabic-Medium.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "f4788497600ca1d09d6d19c0436d35435b97f38ee5cc7bc470b74397cbae7ffe"
+  },
+  {
+    "file": "IBMPlexSansArabic-Regular.woff2",
+    "source": "built from IBMPlexSansArabic-Regular.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "10dcd1918fcb0a9d26c086ba824c752fbd684cebc5536028f4f1327cb700fffa"
+  },
+  {
+    "file": "IBMPlexSansArabic-SemiBold.woff2",
+    "source": "built from IBMPlexSansArabic-SemiBold.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "c663b484eb5f41865db3ddec35755c2a6a25f0e6f33ff1bb0de9e78f1661d46b"
+  },
+  {
+    "file": "Manrope-Variable.woff2",
+    "source": "built from Manrope-Variable.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "86ac6024c72517a593e93af156e530ea7bd2a00a8aadbd0c988c7f03d787eaa6"
+  },
+  {
+    "file": "NotoSansArabic-Variable.woff2",
+    "source": "built from NotoSansArabic-Variable.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "06a238f9a60faccbe2fd9f11216f66cf247171978ab06acc5a0949dc3438d0d8"
+  },
+  {
+    "file": "SpaceGrotesk-Variable.woff2",
+    "source": "built from SpaceGrotesk-Variable.ttf by scripts/build-web-fonts.sh (subset + WOFF2)",
+    "sha256": "c7e9e9371b9c9dbb2ebae35f539f33aeecac5b00a7732756efe85e5c8b296cb8"
   }
 ]

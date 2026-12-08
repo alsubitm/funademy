@@ -89,9 +89,12 @@ describe('public offer wording is consistent: live online only', () => {
   }
 
   it('program pages describe the course as online only for search engines', () => {
+    // Course JSON-LD comes from lib/program-schema.ts: every open group is an online instance.
     for (const rel of ['app/(ar)/programs/[slug]/page.tsx', 'app/en/programs/[slug]/page.tsx']) {
-      expect(read(rel)).toContain("courseMode: ['online'],");
+      expect(read(rel)).toContain('programSchema(program, pricingRuns,');
     }
+    expect(read('lib/program-schema.ts')).toContain("courseMode: r.format === 'online' ? 'online' : 'onsite'");
+    expect(read('lib/program-schema.ts')).toContain("'@type': 'VirtualLocation'");
   });
 
   it('the homepage leads with the free-trial booking, not an email draft', () => {

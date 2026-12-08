@@ -986,3 +986,24 @@ h2{color:inherit}
   .chat-ui__launcher > span:not(.chat-ui__avatar){display:none}
 }
 @media(prefers-reduced-motion:reduce){.chat-ui__avatar.is-glowing .chat-ui__avatar-star{animation:none;opacity:.8}}
+
+/* Search landing pages (components/guides/GuidePage.tsx) */
+.guide .guide-cta{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 8px}
+.guide .guide-btn{display:inline-flex;align-items:center;min-height:46px;padding:10px 20px;border-radius:14px;background:var(--blue);color:#fff;font-weight:800;text-decoration:none}
+.guide .guide-btn.ghost{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
+.guide .guide-why{list-style:none;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.guide .guide-why li{background:#F4F7FF;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.guide .guide-why b{color:#101A38;font-size:16px}
+.guide .guide-programs{list-style:none;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.guide .guide-programs a{display:flex;flex-direction:column;gap:4px;height:100%;padding:14px 16px;border:1.5px solid var(--line);border-radius:16px;background:#fff;text-decoration:none;color:#33405C}
+.guide .guide-programs a:hover{border-color:var(--blue)}
+.guide .guide-programs b{color:var(--blue);font-size:17px}
+.guide .guide-programs .ages{font-size:13px;font-weight:700;color:#101A38}
+.guide .guide-programs .more{margin-top:auto;font-size:13px;font-weight:800;color:var(--blue)}
+.guide .guide-price ul{list-style:none;padding:0;margin:0 0 10px}
+.guide .guide-price a,.guide .guide-final a{font-weight:800}
+.guide .guide-faq details{border:1.5px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0;background:#fff}
+.guide .guide-faq summary{cursor:pointer;font-weight:800;color:#101A38}
+.guide .guide-faq p{margin:8px 0 0}
+.guide .guide-final{text-align:center;margin-top:34px}
+.guide .guide-final h2{margin-top:0}

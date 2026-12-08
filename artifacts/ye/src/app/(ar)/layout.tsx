@@ -5,6 +5,7 @@ import { getSiteSettings, publicSettings } from '@/lib/site-settings';
 import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { SiteNoticeBar } from '@/components/ContactBits';
 import { trackingIdsFromSettings } from '@/lib/tracking-settings';
+import { organizationSchema } from '@/lib/org-schema';
 import '../globals.css';
 import '../v3.css';
 import type { Metadata, Viewport } from 'next';
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
     template: '%s | FunAdemy',
   },
   description:
-    'FunAdemy — حيث المتعة تلتقي بالأكاديمية. تعليم STEM عبر نماذج LEGO® للأطفال من ٤ إلى ١٨ سنة. e² Young Engineers، ترخيص فالكون آي.',
+    'برمجة وروبوتات وهندسة للأطفال من ٤ إلى ١٨ سنة: حصص مباشرة أونلاين مع برامج e² Young Engineers في كل مدن المملكة. احجز حصة تجريبية مجانية.',
   ...buildSocialMetadata({
     canonical: `${SITE_URL}/`,
     title: 'FunAdemy — حيث المتعة تلتقي بالأكاديمية',
@@ -44,86 +45,7 @@ export default async function ArabicRootLayout({ children }: { children: React.R
   const settings = await getSiteSettings();
   const shared = publicSettings(settings);
 
-  const orgSchema = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': `${base}/#organization`,
-        name: 'FunAdemy — e² Young Engineers Riyadh',
-        alternateName: 'فناديمي — يونج إنجنيرز الرياض',
-        url: base,
-        logo: {
-          '@type': 'ImageObject',
-          url: `${base}/brand/ye-logo.svg`,
-        },
-        contactPoint: {
-          '@type': 'ContactPoint',
-          contactType: 'customer service',
-          telephone: settings['contact.phoneDisplay'],
-          areaServed: 'SA',
-          availableLanguage: ['Arabic', 'English'],
-        },
-        address: {
-          '@type': 'PostalAddress',
-          addressLocality: 'Riyadh',
-          addressCountry: 'SA',
-        },
-        sameAs: [
-          'https://www.instagram.com/funademy_sa/',
-          'https://twitter.com/funademy',
-          'https://www.facebook.com/funademy.sa/',
-          'https://www.youtube.com/@funademy',
-        ],
-      },
-      {
-        '@type': 'LocalBusiness',
-        '@id': `${base}/#localbusiness`,
-        name: 'FunAdemy — e² Young Engineers Riyadh',
-        telephone: settings['contact.phoneDisplay'],
-        url: base,
-        image: `${base}/brand/ye-logo.svg`,
-        address: {
-          '@type': 'PostalAddress',
-          addressLocality: 'Riyadh',
-          addressRegion: 'Riyadh Province',
-          addressCountry: 'SA',
-        },
-        geo: {
-          '@type': 'GeoCoordinates',
-          latitude: 24.7136,
-          longitude: 46.6753,
-        },
-        openingHoursSpecification: [
-          {
-            '@type': 'OpeningHoursSpecification',
-            dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'],
-            opens: '16:00',
-            closes: '21:00',
-          },
-          {
-            '@type': 'OpeningHoursSpecification',
-            dayOfWeek: ['Friday', 'Saturday'],
-            opens: '10:00',
-            closes: '20:00',
-          },
-        ],
-        priceRange: '$$',
-        currenciesAccepted: 'SAR',
-        paymentAccepted: 'Cash, Credit Card',
-        // Classes are live online for every city (business address stays Riyadh).
-        areaServed: { '@type': 'Country', name: 'Saudi Arabia' },
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${base}/#website`,
-        url: base,
-        name: 'FunAdemy',
-        inLanguage: ['ar', 'en'],
-        publisher: { '@id': `${base}/#organization` },
-      },
-    ],
-  };
+  const orgSchema = organizationSchema(settings, 'ar', base);
 
   return (
     <html lang="ar" dir="rtl" className={`${baloo.variable} ${plexArabic.variable} ${plexMono.variable} ${spaceGrotesk.variable} ${manrope.variable} ${notoArabic.variable}`}>

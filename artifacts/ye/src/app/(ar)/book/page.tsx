@@ -19,9 +19,9 @@ import { SwitchGate } from '@/components/ContactBits';
 
 const _bookBase = siteUrl();
 const baseMetadata = (): Metadata => buildPageMetadata({
-  title: 'حجز حصة تجريبية',
+  title: 'احجز حصة تجريبية مجانية في البرمجة والروبوتات',
   description:
-    'سجّل طفلك في حصة تجريبية مجانية مع FunAdemy ليعيش تجربة بناء نماذج LEGO® متحركة. برامج STEM للأطفال من ٤ إلى ١٨ سنة — أونلاين مباشر من أي مدينة في السعودية.',
+    'احجز حصة تجريبية مجانية أونلاين لطفلك في البرمجة أو الروبوتات أو الهندسة، للأعمار من ٤ إلى ١٨ سنة مع مدرّب حقيقي، من أي مدينة في السعودية.',
   openGraph: {
     type: 'website',
     locale: 'ar_SA',

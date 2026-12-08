@@ -30,6 +30,9 @@ const enDate = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 const enNum = (n: number) => n.toLocaleString('en-US');
 
+/** The offer start date as the site writes it («٣ يناير ٢٠٢٧» / «3 January 2027»). */
+export const formatOfferDate = (iso: string, lang: 'ar' | 'en') => (lang === 'ar' ? arDate(iso) : enDate(iso));
+
 const DEFAULTS = {
   price: OFFER.priceSar, first: OFFER.onlineFirstMonthSar, pct: OFFER.siblingDiscountPct, start: OFFER.startDateIso,
 };
