@@ -12,7 +12,7 @@ function baseMetadata(): Metadata {
   return buildPageMetadata({
     title: 'Our Programs',
     description:
-      'Three educational fields, seven e² Young Engineers certified programs for ages 4–18. Engineering, coding and robotics, live online from anywhere in Saudi Arabia.',
+      'Seven e² Young Engineers programmes for ages 4–18: engineering, coding and robotics, live online from anywhere in Saudi Arabia. Book a free trial class.',
     alternates: {
       canonical: `${base}/en/programs`,
       languages: {
