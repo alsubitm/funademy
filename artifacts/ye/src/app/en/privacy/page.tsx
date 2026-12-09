@@ -81,6 +81,13 @@ export default function PrivacyPageEn() {
         statistics tool from our hosting platform, Replit. It uses no cookies and stores no name, phone number or child
         details, so it runs without the ad consent.
       </p>
+      <h2>Blog ads (Google AdSense)</h2>
+      <p>
+        Only our blog pages show ads, from Google AdSense; there are no ads on the home page, programme pages, booking and
+        payment pages or the children&apos;s areas. If you accept cookies, Google may show you personalised ads; if you do not,
+        we ask Google for non-personalised ads, and Google may then use limited cookies to prevent fraud and cap how often an ad
+        is shown. More on how Google uses data: <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">How Google uses information from sites that use its services</a>.
+      </p>
       <CookieChoiceButton lang="en" />
       <h2>Children's data protection</h2>
       <p>

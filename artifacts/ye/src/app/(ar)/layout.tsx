@@ -6,6 +6,7 @@ import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { SiteNoticeBar } from '@/components/ContactBits';
 import { trackingIdsFromSettings } from '@/lib/tracking-settings';
 import { organizationSchema } from '@/lib/org-schema';
+import { adsenseClient } from '@/lib/adsense';
 import '../globals.css';
 import '../v3.css';
 import type { Metadata, Viewport } from 'next';
@@ -50,6 +51,8 @@ export default async function ArabicRootLayout({ children }: { children: React.R
   return (
     <html lang="ar" dir="rtl" className={`${baloo.variable} ${plexArabic.variable} ${plexMono.variable} ${spaceGrotesk.variable} ${manrope.variable} ${notoArabic.variable}`}>
       <head>
+        {/* Google AdSense site ownership (ads themselves load on blog pages only). */}
+        {adsenseClient(settings) ? <meta name="google-adsense-account" content={adsenseClient(settings)} /> : null}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
