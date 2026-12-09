@@ -6,7 +6,7 @@ import { SiteSettingsProvider } from '@/components/SiteSettingsProvider';
 import { SiteNoticeBar } from '@/components/ContactBits';
 import { trackingIdsFromSettings } from '@/lib/tracking-settings';
 import { organizationSchema } from '@/lib/org-schema';
-import { adsenseClient } from '@/lib/adsense';
+import { ADSENSE_CONSENT_CODE, adsenseClient, blogAdsOn } from '@/lib/adsense';
 import '../globals.css';
 import '../v3.css';
 import type { Metadata, Viewport } from 'next';
@@ -53,6 +53,8 @@ export default async function ArabicRootLayout({ children }: { children: React.R
       <head>
         {/* Google AdSense site ownership (ads themselves load on blog pages only). */}
         {adsenseClient(settings) ? <meta name="google-adsense-account" content={adsenseClient(settings)} /> : null}
+        {/* Set before the blog AdSense tag can run: non-personalised ads without cookie consent. */}
+        {blogAdsOn(settings) ? <script dangerouslySetInnerHTML={{ __html: ADSENSE_CONSENT_CODE }} /> : null}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}

@@ -10,11 +10,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/lib/site-settings', () => ({ getSiteSettings: async () => settings.value }));
-vi.mock('next/script', () => ({
-  default: ({ id, strategy, children }: { id: string; strategy: string; children: string }) => `script#${id}[${strategy}]:${children}`,
-}));
 
-import { adsenseClient, adsenseLoaderCode } from '@/lib/adsense';
+import { ADSENSE_CONSENT_CODE, adsenseClient, adsenseScriptSrc } from '@/lib/adsense';
 import { BlogAdSense } from '@/components/ads/AdSense';
 import { GET as adsTxt } from '@/app/ads.txt/route';
 import { SETTING_DEFS } from '@/lib/site-settings-defs';
@@ -27,24 +24,25 @@ describe('AdSense ID and loader', () => {
   it('accepts only a real publisher ID', () => {
     expect(adsenseClient({ 'tracking.adsenseClientId': ID })).toBe(ID);
     expect(adsenseClient({ 'tracking.adsenseClientId': "ca-pub-1');alert(1)//" })).toBe('');
-    expect(adsenseLoaderCode('nope')).toBe('');
+    expect(adsenseScriptSrc('nope')).toBe('');
     expect(SETTING_DEFS['tracking.adsenseClientId'].default()).toBe(ID);
     expect(SETTING_DEFS['switch.blogAds'].default()).toBe(true);
   });
 
   it('asks Google for non-personalised ads unless the visitor accepted cookies', () => {
-    const code = adsenseLoaderCode(ID);
-    expect(code).toContain("localStorage.getItem('fa_consent')==='granted'");
-    expect(code).toContain('requestNonPersonalizedAds=ok?0:1');
-    expect(code.indexOf('requestNonPersonalizedAds')).toBeLessThan(code.indexOf('adsbygoogle.js'));
-    expect(code).toContain(`adsbygoogle.js?client=${ID}`);
+    expect(ADSENSE_CONSENT_CODE).toContain("localStorage.getItem('fa_consent')==='granted'");
+    expect(ADSENSE_CONSENT_CODE).toContain('requestNonPersonalizedAds=ok?0:1');
+    expect(ADSENSE_CONSENT_CODE).not.toContain('adsbygoogle.js');
+    expect(adsenseScriptSrc(ID)).toBe(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ID}`);
   });
 });
 
 describe('blog pages', () => {
-  it('load the ads after the page, and only while the owner-panel switch is on', async () => {
+  it("carry Google's standard tag, only while the owner-panel switch is on", async () => {
     settings.value = { 'switch.blogAds': true, 'tracking.adsenseClientId': ID };
-    expect(renderToStaticMarkup((await BlogAdSense())!)).toContain('script#fa-adsense[lazyOnload]');
+    expect(renderToStaticMarkup((await BlogAdSense())!)).toBe(
+      `<script async="" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ID}" crossorigin="anonymous"></script>`,
+    );
     settings.value = { 'switch.blogAds': false, 'tracking.adsenseClientId': ID };
     expect(await BlogAdSense()).toBeNull();
     settings.value = { 'switch.blogAds': true, 'tracking.adsenseClientId': '' };
@@ -77,7 +75,11 @@ describe('site ownership and disclosure', () => {
   });
 
   it('tags every page for AdSense site ownership and tells visitors about the blog ads', () => {
-    for (const rel of ['app/(ar)/layout.tsx', 'app/en/layout.tsx']) expect(read(rel)).toContain('<meta name="google-adsense-account" content={adsenseClient(settings)} />');
+    for (const rel of ['app/(ar)/layout.tsx', 'app/en/layout.tsx']) {
+      expect(read(rel)).toContain('<meta name="google-adsense-account" content={adsenseClient(settings)} />');
+      // The consent flag is set in <head>, ahead of the blog tag.
+      expect(read(rel)).toContain('{blogAdsOn(settings) ? <script dangerouslySetInnerHTML={{ __html: ADSENSE_CONSENT_CODE }} /> : null}');
+    }
     expect(read('app/(ar)/privacy/page.tsx')).toContain('إعلانات المدونة (Google AdSense)');
     expect(read('app/en/privacy/page.tsx')).toContain('Blog ads (Google AdSense)');
     expect(read('components/tracking/Tracking.tsx')).toContain('إعلانات جوجل في المدونة');
