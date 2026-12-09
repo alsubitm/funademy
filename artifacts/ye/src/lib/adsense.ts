@@ -10,24 +10,25 @@ export function adsenseClient(settings: Record<string, unknown>): string {
   return ADSENSE_PATTERN.test(id) ? id : '';
 }
 
-/**
- * The inline loader for AdSense Auto ads: decides personalised vs
- * non-personalised BEFORE Google's script loads, then adds it.
- * Without cookie consent (fa_consent = granted) Google gets
- * requestNonPersonalizedAds = 1. The ID is pattern-checked, so it cannot
- * inject script.
- */
-export function adsenseLoaderCode(client: string): string {
-  if (!ADSENSE_PATTERN.test(client)) return '';
-  return (
-    '(function(){' +
-    'window.adsbygoogle=window.adsbygoogle||[];' +
-    "var ok=false;try{ok=localStorage.getItem('fa_consent')==='granted';}catch(e){}" +
-    'window.adsbygoogle.requestNonPersonalizedAds=ok?0:1;' +
-    "var s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';" +
-    `s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}';` +
-    'document.head.appendChild(s);' +
-    '})();'
-  );
+/** True when blog ads are switched on and the publisher ID is valid. */
+export function blogAdsOn(settings: Record<string, unknown>): boolean {
+  return Boolean(settings['switch.blogAds']) && Boolean(adsenseClient(settings));
 }
 
+/** Google's standard AdSense tag URL (the owner pasted this exact tag, 9 Dec 2026). */
+export function adsenseScriptSrc(client: string): string {
+  return ADSENSE_PATTERN.test(client)
+    ? `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`
+    : '';
+}
+
+/**
+ * Inline code for the top of <head>: decides personalised vs non-personalised
+ * ads BEFORE Google's tag can run. Without cookie consent
+ * (fa_consent = granted) Google gets requestNonPersonalizedAds = 1.
+ * It only sets a browser variable and loads nothing.
+ */
+export const ADSENSE_CONSENT_CODE =
+  'window.adsbygoogle=window.adsbygoogle||[];' +
+  "(function(){var ok=false;try{ok=localStorage.getItem('fa_consent')==='granted';}catch(e){}" +
+  'window.adsbygoogle.requestNonPersonalizedAds=ok?0:1;})();';
