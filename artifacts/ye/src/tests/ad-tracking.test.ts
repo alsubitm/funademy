@@ -149,6 +149,16 @@ describe('consent', () => {
   });
 });
 
+describe('a payment seen before the visitor accepts', () => {
+  it('is pinged to Google without cookies, and still reaches the ad pixels after acceptance', () => {
+    expect(track('purchase', { id: 31, value: 1950 }, IDS)).toEqual(['ga4']);
+    expect(track('purchase', { id: 31, value: 1950 }, IDS)).toEqual([]); // same page reloaded, still no consent
+    setConsent('granted');
+    expect(track('purchase', { id: 31, value: 1950 }, IDS)).toEqual(['meta', 'snap', 'tiktok', 'ga4', 'google_ads']);
+    expect(track('purchase', { id: 31, value: 1950 }, IDS)).toEqual([]);
+  });
+});
+
 describe('conversions after consent', () => {
   beforeEach(() => setConsent('granted'));
 

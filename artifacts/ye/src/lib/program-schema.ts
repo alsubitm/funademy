@@ -8,6 +8,7 @@
  */
 import { CATALOG } from '@/lib/catalog';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
+import { ogImageUrl } from '@/lib/site-url';
 
 type ProgramForSchema = {
   slug: string; nameEn: string; descAr: string | null; descEn: string | null;
@@ -38,7 +39,8 @@ export function programSchema(
         description: (lang === 'ar' ? program.descAr : program.descEn) ?? undefined,
         url,
         inLanguage: lang === 'ar' ? 'ar' : 'en',
-        ...(program.coverImageUrl ? { image: program.coverImageUrl } : {}),
+        // Stored URLs go through ogImageUrl (dev-host or relative legacy values never reach the page).
+        ...(program.coverImageUrl ? { image: ogImageUrl(program.coverImageUrl) } : {}),
         provider: { '@type': 'EducationalOrganization', '@id': `${base}/#organization`, name: 'FunAdemy', url: base },
         audience: {
           '@type': 'EducationalAudience',
