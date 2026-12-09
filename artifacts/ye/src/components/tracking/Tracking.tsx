@@ -15,14 +15,14 @@ const PRIVATE_SEGMENTS = ['/admin', '/instructor', '/owner'];
 
 const COPY = {
   ar: {
-    text: 'نستخدم ملفات تعريف الارتباط من Meta وسناب شات وتيك توك وجوجل لقياس إعلاناتنا ومعرفة ما يفيد العائلات. هل توافق؟',
+    text: 'نستخدم ملفات تعريف الارتباط من Meta وسناب شات وتيك توك وجوجل لقياس إعلاناتنا ومعرفة ما يفيد العائلات، ولتخصيص إعلانات جوجل في المدونة. هل توافق؟',
     privacy: 'سياسة الخصوصية',
     yes: 'موافق',
     no: 'لا، شكراً',
     label: 'إشعار ملفات تعريف الارتباط',
   },
   en: {
-    text: 'We use cookies from Meta, Snapchat, TikTok and Google to measure our ads and learn what helps families. Do you agree?',
+    text: 'We use cookies from Meta, Snapchat, TikTok and Google to measure our ads, learn what helps families and personalise Google ads on our blog. Do you agree?',
     privacy: 'Privacy policy',
     yes: 'Accept',
     no: 'No thanks',

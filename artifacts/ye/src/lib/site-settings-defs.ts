@@ -29,7 +29,7 @@ export const SETTING_GROUPS: { id: SettingGroup; label: string; help: string }[]
   { id: 'banner', label: 'الشريط العلوي', help: 'الرسالة التي تظهر أعلى كل صفحة.' },
   { id: 'contact', label: 'التواصل', help: 'أرقام وروابط التواصل في الموقع وأزرار واتساب.' },
   { id: 'switches', label: 'المفاتيح', help: 'إيقاف أو فتح الحجز والتسجيل، وتنبيه عام للزوار.' },
-  { id: 'tracking', label: 'قياس الإعلانات', help: 'معرّفات Meta وسناب شات وتيك توك وجوجل. تعمل فقط بعد موافقة الزائر على ملفات الارتباط.' },
+  { id: 'tracking', label: 'قياس الإعلانات', help: 'معرّفات Meta وسناب شات وتيك توك وجوجل وحساب AdSense. أدوات القياس تعمل فقط بعد موافقة الزائر على ملفات الارتباط، وإعلانات المدونة بدون موافقته تكون غير مخصّصة له.' },
   { id: 'sms', label: 'الرسائل النصية', help: 'أرقام قوالب Authentica المعتمدة.' },
 ];
 
@@ -40,7 +40,12 @@ const TRACKING_PATTERNS = {
   ga4: /^G-[A-Z0-9]{4,16}$/,
   ads: /^AW-\d{6,14}$/,
   label: /^[A-Za-z0-9_-]{4,40}$/,
+  adsense: /^ca-pub-\d{10,20}$/,
 };
+
+/** The owner's AdSense account (public publisher ID; it appears in every page's code). */
+export const ADSENSE_CLIENT_DEFAULT = 'ca-pub-2170433211489805';
+export const ADSENSE_PATTERN = TRACKING_PATTERNS.adsense;
 
 export const SETTING_DEFS = {
   // ——— Offer & prices (wording on the site) ———
@@ -70,6 +75,7 @@ export const SETTING_DEFS = {
 
   // ——— Switches ———
   'switch.trialBookingOpen': { group: 'switches', label: 'استقبال حجوزات الحصة التجريبية', help: 'عند الإيقاف تظهر للزوار رسالة بدلاً من نموذج الحجز.', kind: 'bool', public: true, default: () => true },
+  'switch.blogAds': { group: 'switches', label: 'إعلانات جوجل (AdSense) في المدونة', help: 'تظهر في صفحات المدونة فقط، وليس في الرئيسية أو البرامج أو الحجز أو مناطق الأطفال. أماكن الإعلانات وأنواعها تتحكم بها من حساب AdSense.', kind: 'bool', public: true, default: () => true },
   'switch.enrollmentOpen': { group: 'switches', label: 'التسجيل والدفع للأسر الجديدة', help: 'عند الإيقاف لا يمكن بدء تسجيل جديد. التجديدات الشهرية تستمر.', kind: 'bool', public: true, default: () => true },
   'home.showReviews': { group: 'switches', label: 'إظهار آراء الأهالي في الصفحة الرئيسية', help: 'تُعرض الآراء المنشورة من تبويب «النصوص». اعرض فقط كلمات أهالٍ حقيقيين وبموافقتهم.', kind: 'bool', public: true, default: () => false },
   'notice.show': { group: 'switches', label: 'إظهار تنبيه عام للزوار', help: 'مثلاً: إجازة العيد، أو تغيير مواعيد.', kind: 'bool', public: true, default: () => false },
@@ -84,6 +90,7 @@ export const SETTING_DEFS = {
   'tracking.ga4Id': { group: 'tracking', label: 'Google Analytics (G-…)', kind: 'trackingId', pattern: TRACKING_PATTERNS.ga4, public: true, default: () => TRACKING.ga4Id },
   'tracking.googleAdsId': { group: 'tracking', label: 'Google Ads (AW-…)', kind: 'trackingId', pattern: TRACKING_PATTERNS.ads, public: true, default: () => TRACKING.googleAdsId },
   'tracking.googleAdsLeadLabel': { group: 'tracking', label: 'Google Ads: label حجز التجربة', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsLeadLabel },
+  'tracking.adsenseClientId': { group: 'tracking', label: 'Google AdSense (ca-pub-…)', help: 'رقم حساب AdSense لإعلانات المدونة.', kind: 'trackingId', pattern: TRACKING_PATTERNS.adsense, public: true, default: () => ADSENSE_CLIENT_DEFAULT },
   'tracking.googleAdsPurchaseLabel': { group: 'tracking', label: 'Google Ads: label الدفع', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsPurchaseLabel },
 
   // ——— SMS ———
