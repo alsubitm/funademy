@@ -1,6 +1,8 @@
 /**
- * Header secret for the server-only localhost trigger of the trial-followup
- * worker (POST /svc/trial-followups/sweep).
+ * Header secret for the server-only localhost triggers used by maintenance:
+ * the trial-followup worker (POST /svc/trial-followups/sweep) and the blog
+ * list refresh (POST /svc/blog/refresh-index). The purpose label below is
+ * kept as is so existing tokens do not change.
  *
  * It is derived from SESSION_SECRET with HMAC and a fixed purpose label, so
  * the raw session-signing key is never sent in a request header, and a leaked

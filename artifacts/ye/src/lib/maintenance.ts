@@ -47,17 +47,21 @@ export type MaintenanceOutcome =
   | { ran: true; failed: string[] }
   | { ran: false; reason: 'in_flight' | 'throttled' | 'error' };
 
-async function triggerTrialFollowups(): Promise<void> {
+/** POSTs to a server-only /svc route on this instance. Skipped (not failed)
+ * without PORT or SESSION_SECRET. */
+async function postInternal(path: string, timeoutMs: number): Promise<void> {
   const port = process.env.PORT;
   const token = await internalSweepToken();
   if (!port || !token) return;
-  const res = await fetch(`http://127.0.0.1:${port}/svc/trial-followups/sweep`, {
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, {
     method: 'POST',
     headers: { [INTERNAL_SWEEP_HEADER]: token },
-    signal: AbortSignal.timeout(TRIAL_FOLLOWUP_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new Error(`delivery returned ${res.status}`);
+  if (!res.ok) throw new Error(`${path} returned ${res.status}`);
 }
+
+const triggerTrialFollowups = () => postInternal('/svc/trial-followups/sweep', TRIAL_FOLLOWUP_TIMEOUT_MS);
 
 /** Each job is independent: one failing never stops the others. */
 const JOBS: ReadonlyArray<{ name: string; run: () => Promise<unknown> }> = [
@@ -75,7 +79,10 @@ const JOBS: ReadonlyArray<{ name: string; run: () => Promise<unknown> }> = [
     name: 'blog-starter-articles',
     run: async () => {
       const [{ prisma }, { seedStarterArticles }] = await Promise.all([import('@/lib/db'), import('@/lib/starter-articles-seed')]);
-      return seedStarterArticles(prisma);
+      const { created } = await seedStarterArticles(prisma);
+      // This pass runs outside a request, so it cannot clear Next's cache
+      // itself; without this the list can look empty for up to 5 minutes.
+      if (created) await postInternal('/svc/blog/refresh-index', 30_000);
     },
   },
   {
