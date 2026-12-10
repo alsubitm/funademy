@@ -33,3 +33,4 @@
 - [Publish skips extensions](publish-extensions.md) — pg_trgm etc. must be enabled in prod SQL console before publish; db/production-objects.sql holds it.
 - [Atomic quota claims](atomic-quota-claims.md) — an advisory-lock CTE does not refresh a statement snapshot; use row-conflict updates for single-statement quotas.
 - [GitHub is source of truth](github-source-of-truth.md) — after any app/tracking code change, commit + normal push to GitHub main; never publish unless asked.
+- [Owner panel user controls](owner-panel-users.md) — /owner includes all admin sections; owner cookie opens admin APIs; block instead of deleting paid history.

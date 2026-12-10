@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { isAdminRequest } from '@/lib/auth';
+import { canManageTeam, getAdminSession, isAdminRequest } from '@/lib/auth';
+import { deleteInstructor, logUserAction } from '@/lib/user-admin';
 import { hashInstructorPassword, safeInstructorMutation } from '@/lib/instructor-auth';
 import { compareRuns, runLabel } from '@/lib/run-label';
 
@@ -76,3 +77,18 @@ async function save(req: Request, editing: boolean) {
 }
 export const POST = (req: Request) => save(req, false);
 export const PATCH = (req: Request) => save(req, true);
+
+/** DELETE ?id= — removes an instructor with no classes, notes or live rooms (owner/manager). */
+export async function DELETE(req: Request) {
+  if (!safeInstructorMutation(req)) return error('forbidden', 403);
+  const session = await getAdminSession();
+  if (!session) return error('unauthorized', 401);
+  if (!canManageTeam(session)) return error('forbidden', 403);
+  const id = Number(new URL(req.url).searchParams.get('id'));
+  try {
+    const r = await deleteInstructor(id);
+    if (!r.ok) return error(r.error, r.error === 'not_found' ? 404 : r.error === 'invalid_input' ? 400 : 409);
+    await logUserAction(session, 'instructor.delete', `instructor.${id}`, r.before, null);
+    return NextResponse.json({ ok: true });
+  } catch { return error('service_unavailable', 503); }
+}

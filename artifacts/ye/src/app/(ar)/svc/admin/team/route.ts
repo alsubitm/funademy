@@ -5,6 +5,9 @@ import {
   type AdminSession,
 } from '@/lib/auth';
 import { safeInstructorMutation } from '@/lib/instructor-auth';
+import { OWNER_COOKIE, OWNER_COOKIE_OPTIONS, ownerToken } from '@/lib/owner-auth';
+import { cookies } from 'next/headers';
+import { logUserAction } from '@/lib/user-admin';
 import { applyStaffAction, createStaff, listStaff, signOutAllStaff } from '@/lib/staff-accounts';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +44,7 @@ export async function POST(req: Request) {
   try {
     const r = await createStaff({ name: body?.name, email: body?.email, role: body?.role });
     if (!r.ok) return error(r.error, r.error === 'email_exists' ? 409 : 400);
+    await logUserAction(session, 'staff.create', `staff.${r.id}`, null, { name: body.name, email: body.email, role: body.role ?? 'staff' });
     return json({ ok: true, id: r.id, tempPassword: r.tempPassword });
   } catch {
     return error('service_unavailable', 503);
@@ -65,15 +69,19 @@ export async function PATCH(req: Request) {
       await revokeOwnerSessions(at);
       const res = json({ ok: true, staffSignedOut: staffCount });
       if (session.kind === 'owner') {
-        res.cookies.set(ADMIN_COOKIE, adminToken(Math.max(Date.now(), at.getTime())), ADMIN_COOKIE_OPTIONS);
+        const store = await cookies();
+        // Keep the person pressing the button signed in on whichever panel they use.
+        if (store.get(ADMIN_COOKIE)?.value) res.cookies.set(ADMIN_COOKIE, adminToken(Math.max(Date.now(), at.getTime())), ADMIN_COOKIE_OPTIONS);
+        if (store.get(OWNER_COOKIE)?.value) res.cookies.set(OWNER_COOKIE, ownerToken(Math.max(Date.now(), at.getTime())), OWNER_COOKIE_OPTIONS);
       } else {
         const me = await prisma.staffUser.findUnique({ where: { id: session.staffId }, select: { authVersion: true } });
         if (me) res.cookies.set(ADMIN_COOKIE, staffToken(session.staffId, me.authVersion), ADMIN_COOKIE_OPTIONS);
       }
       return res;
     }
-    const r = await applyStaffAction(session.staffId, { id: body?.id, action: body?.action, role: body?.role });
-    if (!r.ok) return error(r.error, r.error === 'not_found' ? 404 : 400);
+    const r = await applyStaffAction(session.staffId, { id: body?.id, action: body?.action, role: body?.role, name: body?.name, email: body?.email });
+    if (!r.ok) return error(r.error, r.error === 'not_found' ? 404 : r.error === 'email_exists' ? 409 : 400);
+    await logUserAction(session, `staff.${body.action}`, `staff.${body.id}`, r.before ?? null, r.after ?? null);
     return json(r.tempPassword ? { ok: true, tempPassword: r.tempPassword } : { ok: true });
   } catch {
     return error('service_unavailable', 503);

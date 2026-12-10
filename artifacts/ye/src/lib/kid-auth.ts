@@ -64,7 +64,10 @@ export async function getKidSession(): Promise<{
   childId: number;
 } | null> {
   const store = await cookies();
-  return kidSessionFromToken(store.get(KID_COOKIE)?.value);
+  const session = kidSessionFromToken(store.get(KID_COOKIE)?.value);
+  if (!session) return null;
+  const { isFamilyBlocked } = await import('./family-auth');
+  return (await isFamilyBlocked(session.familyId)) ? null : session;
 }
 
 // ── PIN hashing (scrypt, same approach as Manara) ────────────────────────────

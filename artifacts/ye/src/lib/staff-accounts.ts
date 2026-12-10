@@ -72,12 +72,12 @@ export async function createStaff(input: { name: unknown; email: unknown; role: 
   }
 }
 
-export type StaffAction = 'reset_password' | 'disable' | 'enable' | 'sign_out' | 'set_role';
-export const STAFF_ACTIONS: readonly StaffAction[] = ['reset_password', 'disable', 'enable', 'sign_out', 'set_role'];
+export type StaffAction = 'reset_password' | 'disable' | 'enable' | 'sign_out' | 'set_role' | 'update' | 'delete';
+export const STAFF_ACTIONS: readonly StaffAction[] = ['reset_password', 'disable', 'enable', 'sign_out', 'set_role', 'update', 'delete'];
 
 export type StaffActionResult =
-  | { ok: true; tempPassword?: string }
-  | { ok: false; error: 'invalid_input' | 'not_found' | 'cannot_change_self' };
+  | { ok: true; tempPassword?: string; before?: unknown; after?: unknown }
+  | { ok: false; error: 'invalid_input' | 'not_found' | 'cannot_change_self' | 'email_exists' };
 
 /**
  * Applies one team action. `actorStaffId` is the manager doing it (null for the
@@ -86,7 +86,7 @@ export type StaffActionResult =
  */
 export async function applyStaffAction(
   actorStaffId: number | null,
-  input: { id: unknown; action: unknown; role?: unknown },
+  input: { id: unknown; action: unknown; role?: unknown; name?: unknown; email?: unknown },
 ): Promise<StaffActionResult> {
   const id = Number(input.id);
   const action = input.action;
@@ -94,10 +94,10 @@ export async function applyStaffAction(
     return { ok: false, error: 'invalid_input' };
   }
   if (action === 'set_role' && !isStaffRole(input.role)) return { ok: false, error: 'invalid_input' };
-  if (actorStaffId === id && (action === 'disable' || (action === 'set_role' && input.role !== 'manager'))) {
+  if (actorStaffId === id && (action === 'disable' || action === 'delete' || (action === 'set_role' && input.role !== 'manager'))) {
     return { ok: false, error: 'cannot_change_self' };
   }
-  const exists = await prisma.staffUser.findUnique({ where: { id }, select: { id: true } });
+  const exists = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, active: true } });
   if (!exists) return { ok: false, error: 'not_found' };
 
   const signOut = { authVersion: { increment: 1 } };
@@ -121,7 +121,26 @@ export async function applyStaffAction(
       return { ok: true };
     case 'set_role':
       await prisma.staffUser.update({ where: { id }, data: { role: input.role as StaffRole, ...signOut } });
-      return { ok: true };
+      return { ok: true, before: exists.role, after: input.role };
+    case 'update': {
+      const name = typeof input.name === 'string' ? input.name.trim() : '';
+      const email = normalizeStaffEmail(input.email);
+      if (!name || name.length > 100 || !email) return { ok: false, error: 'invalid_input' };
+      try {
+        // A changed sign-in email ends that person's current sessions.
+        await prisma.staffUser.update({
+          where: { id },
+          data: { name, email, ...(email !== exists.email ? signOut : {}) },
+        });
+      } catch (e) {
+        if (e && typeof e === 'object' && 'code' in e && e.code === 'P2002') return { ok: false, error: 'email_exists' };
+        throw e;
+      }
+      return { ok: true, before: { name: exists.name, email: exists.email }, after: { name, email } };
+    }
+    case 'delete':
+      await prisma.staffUser.delete({ where: { id } });
+      return { ok: true, before: { name: exists.name, email: exists.email, role: exists.role }, after: null };
   }
 }
 

@@ -40,6 +40,9 @@ const ERR: Record<string, string> = {
   invalid_runs: 'إحدى الدفعات المختارة غير موجودة.',
   invalid_course_runs: 'إحدى الدفعات المختارة غير موجودة.',
   not_found: 'الحساب غير موجود. حدّث القائمة.',
+  has_classes: 'لا يمكن الحذف: للمدرّب دفعات مسندة. أزل الدفعات من «تعديل» أولاً، أو أوقف الحساب.',
+  has_history: 'لا يمكن الحذف: للمدرّب ملاحظات أو حصص مباشرة محفوظة. أوقف الحساب بدلاً من حذفه.',
+  forbidden: 'الحذف للمالك أو المدير فقط.',
   rate_limited: 'طلبات كثيرة. انتظر قليلاً.',
   unavailable: 'الخدمة غير متاحة مؤقتاً.',
 };
@@ -54,7 +57,7 @@ async function errorText(res: Response) {
   return code ? `تعذّر الحفظ (${code}).` : 'تعذّر الحفظ. حاول مرة أخرى.';
 }
 
-export function InstructorsTab() {
+export function InstructorsTab({ canManage = false }: { canManage?: boolean }) {
   const [list, setList] = useState<Instructor[]>([]);
   const [runs, setRuns] = useState<RunOpt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +113,15 @@ export function InstructorsTab() {
       body: JSON.stringify({ id: i.id, name: i.name, email: i.email, active: !i.active, courseRunIds: i.courseRunIds }) }).catch(() => null);
     if (!res || !res.ok) { setLoadErr(res ? await errorText(res) : 'تعذّر الاتصال بالخادم.'); return; }
     setNotice(i.active ? `أُوقف حساب ${i.name}.` : `أُعيد تفعيل حساب ${i.name}.`);
+    load();
+  };
+
+  const remove = async (i: Instructor) => {
+    if (!window.confirm(`حذف حساب ${i.name} نهائياً؟ لا يمكن التراجع.`)) return;
+    setNotice(''); setLoadErr('');
+    const res = await fetch(`/svc/admin/instructors?id=${i.id}`, { method: 'DELETE', credentials: 'include' }).catch(() => null);
+    if (!res || !res.ok) { setLoadErr(res ? await errorText(res) : 'تعذّر الاتصال بالخادم.'); return; }
+    setNotice(`حُذف حساب ${i.name}.`);
     load();
   };
 
@@ -213,6 +225,7 @@ export function InstructorsTab() {
                 <button onClick={() => { setForm({ id: i.id, name: i.name, email: i.email, active: i.active, courseRunIds: [...i.courseRunIds], password: '' }); setFormErr(''); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                   className="px-4 py-2 rounded-xl border border-[#DFE5F2] font-bold text-[#1C54CB]" data-testid={`button-edit-instructor-${i.id}`}>تعديل</button>
                 <button onClick={() => toggleActive(i)} className={`px-4 py-2 rounded-xl font-bold ${i.active ? 'text-[#C2362B] border border-[#F0B9B2]' : 'text-[#178A5B] border border-[#BFE6D2]'}`} data-testid={`button-toggle-instructor-${i.id}`}>{i.active ? 'إيقاف' : 'إعادة تفعيل'}</button>
+                {canManage && <button onClick={() => remove(i)} className="px-4 py-2 rounded-xl font-bold bg-[#C2362B] text-white" data-testid={`button-delete-instructor-${i.id}`}>حذف</button>}
               </div>
             </div>
           ))}
