@@ -15,7 +15,7 @@ const _enrollBase = siteUrl();
 const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'التسجيل الشهري',
   description:
-    'سجّل أطفالك في برامج FunAdemy الشهرية لتعلم STEM والهندسة والروبوتكس بالليغو®. خصم ١٠٪ تلقائي للأشقاء — حصص أونلاين مباشرة للأطفال من ٤ إلى ١٨ سنة في كل مدن المملكة.',
+    'سجّل أطفالك في برامج FunAdemy الشهرية للبرمجة والروبوتات والهندسة: حصص أونلاين مباشرة للأطفال من ٤ إلى ١٨ سنة في كل مدن المملكة، مع خصم للإخوة.',
   openGraph: {
     type: 'website',
     locale: 'ar_SA',

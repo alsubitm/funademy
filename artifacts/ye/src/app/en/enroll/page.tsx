@@ -15,7 +15,7 @@ const _enrollBase = siteUrl();
 const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'Monthly Enrollment',
   description:
-    'Enroll your children in FunAdemy monthly STEM programs — LEGO® engineering, coding and robotics. Automatic 10% sibling discount. Live online for ages 4–18 across Saudi Arabia.',
+    'Enroll your children in monthly coding, robotics and engineering classes: live online for ages 4–18 across Saudi Arabia, with a sibling discount.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',

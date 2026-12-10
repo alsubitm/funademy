@@ -80,6 +80,9 @@ export function Tracking({ lang, ids }: { lang: 'ar' | 'en'; ids?: TrackingIds }
     const g = (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag;
     const v = consent === 'granted' ? 'granted' : 'denied';
     g?.('consent', 'update', { ad_storage: v, analytics_storage: v, ad_user_data: v, ad_personalization: v });
+    // Blog AdSense: personalised ads only with consent, also after a change of mind.
+    const ads = (window as unknown as { adsbygoogle?: { requestNonPersonalizedAds?: number } }).adsbygoogle;
+    if (ads) ads.requestNonPersonalizedAds = consent === 'granted' ? 0 : 1;
   }, [consent]);
 
   const localPath = lang === 'en' && pathname.startsWith('/en') ? pathname.slice(3) || '/' : pathname;

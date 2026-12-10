@@ -16,7 +16,7 @@ const _contactBase = siteUrl();
 const baseMetadata = (): Metadata => buildPageMetadata({
   title: 'Contact Us',
   description:
-    'Reach the FunAdemy — Young Engineers Riyadh — team via WhatsApp, phone or email. We answer your questions about live online STEM programs for kids aged 4–18 across Saudi Arabia.',
+    'Reach the FunAdemy team by WhatsApp, phone or email with any question about our live online coding, robotics and engineering classes for kids aged 4–18.',
   openGraph: {
     type: 'website',
     locale: 'en_SA',

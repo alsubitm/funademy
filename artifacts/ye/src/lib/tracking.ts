@@ -25,12 +25,16 @@ export const CONSENT_KEY = 'fa_consent';
 export const CONSENT_EVENT = 'fa-consent-change';
 export const ATTR_KEY = 'fa_attr';
 const PURCHASE_SENT_KEY = 'fa_purchase_sent';
+/** Purchases already pinged to Google without cookies (before/without consent). */
+const PURCHASE_PING_KEY = 'fa_purchase_ping';
 const PURCHASE_COUNTED_KEY = 'fa_purchase_counted';
 const ATTR_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
 // gbraid/wbraid: Google's click ids on iPhone (Apple privacy rules) instead of gclid.
 const CLICK_KEYS = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'ttclid', 'ScCid'] as const;
+/** Click ids only paid ads add (fbclid is also on unpaid Facebook/Instagram links). */
+const PAID_CLICK_KEYS = ['gclid', 'gbraid', 'wbraid', 'ttclid', 'ScCid'] as const;
 export type Attribution = Partial<Record<(typeof UTM_KEYS)[number] | (typeof CLICK_KEYS)[number], string>> & { ref?: string; at?: number };
 
 type AnyFn = (...args: unknown[]) => unknown;
@@ -149,6 +153,11 @@ export function captureAttribution(now = Date.now()): Attribution | null {
     if (ref) fresh.ref = ref;
   }
   if (Object.keys(fresh).length > 0) {
+    // A paid ad click is kept over a later untagged-but-for-fbclid visit:
+    // Facebook/Instagram add fbclid to ordinary (unpaid) links too.
+    const stored = getAttribution(now);
+    const onlyFbclid = Object.keys(fresh).every((k) => k === 'fbclid' || k === 'ref');
+    if (stored && onlyFbclid && PAID_CLICK_KEYS.some((k) => stored[k])) return stored;
     const value = { ...fresh, at: now };
     s.setItem(ATTR_KEY, JSON.stringify(value));
     return value;
@@ -231,12 +240,12 @@ function campaignParams(attr: Attribution | null) {
   return out;
 }
 
-function purchaseAlreadySent(id: string): boolean {
+function purchaseAlreadySent(id: string, key: string = PURCHASE_SENT_KEY): boolean {
   const s = store();
   if (!s) return false;
-  const sent = (s.getItem(PURCHASE_SENT_KEY) ?? '').split(',').filter(Boolean);
+  const sent = (s.getItem(key) ?? '').split(',').filter(Boolean);
   if (sent.includes(id)) return true;
-  s.setItem(PURCHASE_SENT_KEY, [...sent.slice(-19), id].join(','));
+  s.setItem(key, [...sent.slice(-19), id].join(','));
   return false;
 }
 
@@ -281,7 +290,9 @@ export function track(event: TrackEvent, data: TrackData = {}, ids: TrackingIds 
   const consented = getConsent() === 'granted';
   const id = data.id != null ? String(data.id) : undefined;
   if (event === 'purchase') {
-    if (!id || purchaseAlreadySent(id)) return [];
+    // Two lists: a payment pinged to Google before the visitor accepted must
+    // still reach the ad pixels once they accept (and reload the paid page).
+    if (!id || purchaseAlreadySent(id, consented ? PURCHASE_SENT_KEY : PURCHASE_PING_KEY)) return [];
   }
   const value = typeof data.value === 'number' && Number.isFinite(data.value) ? Math.max(0, data.value) : undefined;
   const money = value != null ? { value, currency: 'SAR' } : {};

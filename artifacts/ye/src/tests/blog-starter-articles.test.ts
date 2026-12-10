@@ -29,6 +29,14 @@ describe('article formatting', () => {
     expect(html('[x](//evil.example)')).toBe('<p>x</p>');
     expect(html('[Scratch](https://scratch.mit.edu)')).toContain('rel="noopener noreferrer"');
   });
+  it('blocks backslash tricks that browsers treat as another site', () => {
+    expect(html('[x](/\\evil.example)')).toBe('<p>x</p>');
+  });
+  it('handles a heading followed by text, numbered lists that continue, and bold over a line break', () => {
+    expect(html('## Title\nBody text')).toBe('<h2>Title</h2><p>Body text</p>');
+    expect(html('3. three\n4. four')).toBe('<ol start="3"><li>three</li><li>four</li></ol>');
+    expect(html('**bold\nstill bold** end')).toBe('<p><strong>bold<br/>still bold</strong> end</p>');
+  });
   it('keeps old plain posts (paragraphs + bold) as they were', () => {
     expect(html('Hello **world**\n\nSecond')).toBe('<p>Hello <strong>world</strong></p><p>Second</p>');
   });

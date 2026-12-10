@@ -71,6 +71,20 @@ describe('remembering the referring website', () => {
     expect(mod.adSource(mod.getAttribution(2000)).source).toBe('google_search');
   });
 
+  it('an unpaid Facebook/Instagram link (fbclid only) never replaces a paid ad click; a tagged campaign does', async () => {
+    const now = Date.now();
+    vi.resetModules();
+    const localStorage = new MemoryStorage();
+    localStorage.setItem('fa_attr', JSON.stringify({ gclid: 'G1', at: now }));
+    const location = { search: '?fbclid=F1', pathname: '/' };
+    (globalThis as { window?: unknown }).window = { localStorage, location };
+    (globalThis as { document?: unknown }).document = { referrer: '' };
+    const mod = await import('@/lib/tracking');
+    expect(mod.captureAttribution(now + 1)).toMatchObject({ gclid: 'G1' });
+    location.search = '?utm_source=instagram&fbclid=F2';
+    expect(mod.captureAttribution(now + 2)).toMatchObject({ utm_source: 'instagram', fbclid: 'F2' });
+  });
+
   it('never replaces a remembered ad click, and never counts the payment page return', async () => {
     const now = Date.now();
     const { mod } = await freshVisit('/', 'https://www.google.com/', { gclid: 'G1', at: now });

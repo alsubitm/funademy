@@ -50,7 +50,16 @@ describe('blog pages', () => {
   });
 
   it('are the only pages with ad code', () => {
-    for (const rel of ['app/(ar)/blog/layout.tsx', 'app/en/blog/layout.tsx']) expect(read(rel)).toContain('<BlogAdSense />');
+    for (const rel of ['app/(ar)/blog/layout.tsx', 'app/en/blog/layout.tsx']) {
+      expect(read(rel)).toContain('<BlogAdSense />');
+      // Leaving the blog after the ads loaded loads the next page fresh, without Google's ad script.
+      expect(read(rel)).toContain('<BlogAdsBoundary />');
+    }
+    const boundary = read('components/ads/BlogAdsBoundary.tsx');
+    expect(boundary).toContain('script[src*="adsbygoogle.js"]');
+    expect(boundary).toContain('window.location.reload()');
+    // A change of cookie choice also switches blog ads between personalised and not.
+    expect(read('components/tracking/Tracking.tsx')).toContain("ads.requestNonPersonalizedAds = consent === 'granted' ? 0 : 1");
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
