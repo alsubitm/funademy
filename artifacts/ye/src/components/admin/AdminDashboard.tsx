@@ -244,10 +244,10 @@ export function AdminDashboard({ programs, me }: { programs: any[]; me: AdminMe 
         <div className="max-w-7xl mx-auto adm-view" key={activeTab}>
           {activeTab === 'kpis' && <KpisTab />}
           {activeTab === 'runs' && <RunsTab programs={programs} />}
-          {activeTab === 'instructors' && <InstructorsTab />}
+          {activeTab === 'instructors' && <InstructorsTab canManage={me.canManageTeam} />}
           {activeTab === 'payments' && <PaymentsTab />}
           {activeTab === 'renewals' && <RenewalsTab />}
-          {activeTab === 'families' && <FamiliesTab />}
+          {activeTab === 'families' && <FamiliesTab canManage={me.canManageTeam} />}
           {activeTab === 'kits' && <KitsTab />}
           {activeTab === 'progress' && <ProgressTab />}
           {activeTab === 'makeup' && <MakeupTab />}

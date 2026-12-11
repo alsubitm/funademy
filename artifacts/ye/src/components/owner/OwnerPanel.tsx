@@ -6,8 +6,54 @@ import { TextsView } from './TextsView';
 import { ReviewsView } from './ReviewsView';
 import { ProgramsView } from './ProgramsView';
 import { MediaSeoView } from './MediaSeoView';
+import { setAdminParams, useAdminParam } from '@/components/admin/useAdminQuery';
+import { BookingsTab } from '@/components/admin/BookingsTab';
+import { SlotsTab } from '@/components/admin/SlotsTab';
+import { ContentTab } from '@/components/admin/ContentTab';
+import { BlogTab } from '@/components/admin/BlogTab';
+import { BricksTab } from '@/components/admin/BricksTab';
+import { RunsTab } from '@/components/admin/RunsTab';
+import { ProgressTab } from '@/components/admin/ProgressTab';
+import { KpisTab } from '@/components/admin/KpisTab';
+import { MakeupTab } from '@/components/admin/MakeupTab';
+import { PaymentsTab } from '@/components/admin/PaymentsTab';
+import { RenewalsTab } from '@/components/admin/RenewalsTab';
+import { FamiliesTab } from '@/components/admin/FamiliesTab';
+import { KitsTab } from '@/components/admin/KitsTab';
+import CurriculumTab from '@/components/admin/CurriculumTab';
+import { NelcTab } from '@/components/admin/NelcTab';
+import { SupportTab } from '@/components/admin/SupportTab';
+import { InstructorsTab } from '@/components/admin/InstructorsTab';
+import { TeamTab } from '@/components/admin/TeamTab';
 
-type Tab = 'dashboard' | 'settings' | 'texts' | 'programs' | 'media' | 'reviews' | 'log';
+type OwnerTab = 'dashboard' | 'settings' | 'texts' | 'programs' | 'media' | 'reviews' | 'log';
+type Tab = OwnerTab | 'team' | 'instructors' | 'families' | 'bookings' | 'renewals' | 'runs' | 'makeup' | 'payments' | 'kits'
+  | 'progress' | 'curriculum' | 'nelc' | 'content' | 'kpis' | 'slots' | 'blog' | 'bricks' | 'support';
+
+/** Every section of the owner panel, grouped. The admin sections reuse the admin panel's own screens. */
+const GROUPS: { id: string; label: string; tabs: { id: Tab; label: string }[] }[] = [
+  { id: 'owner', label: 'الموقع', tabs: [
+    { id: 'dashboard', label: 'الأرقام' }, { id: 'settings', label: 'إعدادات الموقع' }, { id: 'texts', label: 'النصوص' },
+    { id: 'programs', label: 'البرامج' }, { id: 'media', label: 'الصور وجوجل' }, { id: 'reviews', label: 'آراء الأهالي' },
+    { id: 'log', label: 'سجل التغييرات' },
+  ] },
+  { id: 'users', label: 'المستخدمون', tabs: [
+    { id: 'families', label: 'الأهالي والأطفال' }, { id: 'instructors', label: 'المدرّبون' }, { id: 'team', label: 'الموظفون' },
+  ] },
+  { id: 'ops', label: 'العمليات', tabs: [
+    { id: 'bookings', label: 'الحجوزات' }, { id: 'renewals', label: 'التجديدات' }, { id: 'runs', label: 'الدفعات' },
+    { id: 'makeup', label: 'التعويض' }, { id: 'payments', label: 'المدفوعات' }, { id: 'kits', label: 'الأطقم' },
+  ] },
+  { id: 'learning', label: 'التعلّم', tabs: [
+    { id: 'progress', label: 'التقدم' }, { id: 'curriculum', label: 'المناهج' }, { id: 'nelc', label: 'نيلك' }, { id: 'content', label: 'المحتوى' },
+  ] },
+  { id: 'reports', label: 'التقارير والمدونة', tabs: [
+    { id: 'kpis', label: 'المؤشرات' }, { id: 'slots', label: 'المواعيد' }, { id: 'blog', label: 'المدونة' },
+    { id: 'bricks', label: 'الوطن' }, { id: 'support', label: 'الدعم' },
+  ] },
+];
+const ALL_TABS = GROUPS.flatMap((g) => g.tabs.map((t) => t.id));
+type ProgramOption = { id: number; nameAr: string; nameEn: string };
 type Period = { salesSar: number; payments: number; refundsSar: number; trialBookings: number; trialsAttended: number; newFamilies: number };
 type Dashboard = {
   generatedAt: string;
@@ -30,7 +76,8 @@ type LogEntry = { id: number; at: string; actor: string; action: string; target:
 const sar = (n: number) => `${n.toLocaleString('en-US')} ر.س`;
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' });
 const show = (v: unknown) => {
-  const s = v === true ? 'مفعّل' : v === false ? 'موقوف' : v === '' || v == null ? '(فارغ)' : Array.isArray(v) ? v.join(' · ') : String(v);
+  const s = v === true ? 'مفعّل' : v === false ? 'موقوف' : v === '' || v == null ? '(فارغ)' : Array.isArray(v) ? v.join(' · ')
+    : typeof v === 'object' ? Object.values(v as Record<string, unknown>).filter((x) => x != null && x !== '').join(' · ') : String(v);
   return s.length > 160 ? `${s.slice(0, 160)}…` : s;
 };
 
@@ -41,42 +88,72 @@ async function getJson<T>(url: string): Promise<T | null> {
   return res.json();
 }
 
-export function OwnerPanel() {
-  const [tab, setTab] = useState<Tab>('dashboard');
+export function OwnerPanel({ programs }: { programs: ProgramOption[] }) {
+  const [tab] = useAdminParam<Tab>('tab', ALL_TABS, 'dashboard');
+  const group = GROUPS.find((g) => g.tabs.some((t) => t.id === tab)) ?? GROUPS[0];
+  const go = (id: Tab) => {
+    if (id === tab) return;
+    // Families opens on its search, not on the last family profile.
+    setAdminParams({ tab: id === 'dashboard' ? null : id, fam: null }, 'push');
+    window.scrollTo({ top: 0 });
+  };
   const logout = async () => {
     await fetch('/svc/owner/login', { method: 'DELETE' }).catch(() => null);
     window.location.reload();
   };
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'dashboard', label: 'الأرقام' },
-    { id: 'settings', label: 'إعدادات الموقع' },
-    { id: 'texts', label: 'النصوص' },
-    { id: 'programs', label: 'البرامج' },
-    { id: 'media', label: 'الصور وجوجل' },
-    { id: 'reviews', label: 'آراء الأهالي' },
-    { id: 'log', label: 'سجل التغييرات' },
-  ];
+  const ownerView = GROUPS[0].tabs.some((t) => t.id === tab);
   return (
     <div className="min-h-[100dvh] bg-[#F6F3FF]" dir="rtl">
       <header className="sticky top-0 z-20 bg-[#101A38] text-white">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#6B3FD1] flex items-center justify-center"><KiteMark size={26} dark full={false} /></div>
           <div className="flex-1">
             <div className="font-display font-bold text-lg leading-tight">لوحة المالك</div>
-            <div className="text-xs text-white/60">تحكّم بالموقع دون Replit</div>
+            <div className="text-xs text-white/60">كل شيء في مكان واحد: الموقع والمستخدمون والعمليات</div>
           </div>
-          <a href="/admin" className="text-xs font-bold text-[#C9B8FF] px-3 py-2" data-testid="link-owner-admin">لوحة الإدارة</a>
           <button onClick={logout} className="text-xs font-bold text-white/80 border border-white/20 rounded-lg px-3 py-2" data-testid="button-owner-logout">خروج</button>
         </div>
-        <nav className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto" aria-label="أقسام لوحة المالك">
-          {tabs.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
+        <nav className="max-w-6xl mx-auto px-3 pb-2 flex gap-2 overflow-x-auto" aria-label="مجموعات لوحة المالك">
+          {GROUPS.map((g) => (
+            <button key={g.id} onClick={() => go(g.tabs[0].id)} aria-current={group.id === g.id ? 'true' : undefined}
+              className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${group.id === g.id ? 'bg-[#FFCA17] text-[#101A38]' : 'bg-white/10 text-white/80'}`}
+              data-testid={`group-owner-${g.id}`}>{g.label}</button>
+          ))}
+        </nav>
+        <nav className="max-w-6xl mx-auto px-2 flex gap-1 overflow-x-auto border-t border-white/10" aria-label={`أقسام ${group.label}`}>
+          {group.tabs.map((t) => (
+            <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id ? 'page' : undefined}
               className={`px-4 py-3 text-sm font-bold whitespace-nowrap border-b-4 ${tab === t.id ? 'border-[#FFCA17] text-white' : 'border-transparent text-white/60'}`}
               data-testid={`tab-owner-${t.id}`}>{t.label}</button>
           ))}
         </nav>
       </header>
-      <main className="max-w-5xl mx-auto px-4 py-6">
+      <main className={`${ownerView ? 'max-w-5xl' : 'max-w-6xl'} mx-auto px-4 py-6`}>
+        {!ownerView && (
+          <div className="adm-bp">
+            {/* Admin screens expect the admin layout's content wrapper; drop its sidebar spacing here. */}
+            <div className="admin-content" style={{ margin: 0, padding: 0, minHeight: 'auto' }}>
+              {tab === 'families' && <FamiliesTab canManage />}
+              {tab === 'instructors' && <InstructorsTab canManage />}
+              {tab === 'team' && <TeamTab myStaffId={null} />}
+              {tab === 'bookings' && <BookingsTab />}
+              {tab === 'renewals' && <RenewalsTab />}
+              {tab === 'runs' && <RunsTab programs={programs} />}
+              {tab === 'makeup' && <MakeupTab />}
+              {tab === 'payments' && <PaymentsTab />}
+              {tab === 'kits' && <KitsTab />}
+              {tab === 'progress' && <ProgressTab />}
+              {tab === 'curriculum' && <CurriculumTab />}
+              {tab === 'nelc' && <NelcTab />}
+              {tab === 'content' && <ContentTab />}
+              {tab === 'kpis' && <KpisTab />}
+              {tab === 'slots' && <SlotsTab programs={programs} />}
+              {tab === 'blog' && <BlogTab />}
+              {tab === 'bricks' && <BricksTab />}
+              {tab === 'support' && <SupportTab />}
+            </div>
+          </div>
+        )}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'settings' && <SettingsView />}
         {tab === 'texts' && <TextsView />}
@@ -328,7 +405,12 @@ function LogView() {
   const label: Record<string, string> = {
     'owner.login': 'دخول', 'setting.update': 'تعديل', 'setting.reset': 'إرجاع الأصلي',
     'text.update': 'تعديل نص', 'text.reset': 'إرجاع نص أصلي', 'program.update': 'تعديل برنامج', 'image.update': 'تغيير صورة', 'image.reset': 'إرجاع صورة أصلية', 'review.create': 'إضافة رأي', 'review.update': 'تعديل رأي', 'review.delete': 'حذف رأي',
+    'staff.create': 'إضافة موظف', 'staff.update': 'تعديل موظف', 'staff.delete': 'حذف موظف', 'staff.disable': 'إيقاف موظف',
+    'staff.enable': 'تفعيل موظف', 'staff.reset_password': 'كلمة مرور جديدة لموظف', 'staff.sign_out': 'إخراج موظف', 'staff.set_role': 'تغيير دور موظف',
+    'family.update': 'تعديل عائلة', 'family.block': 'إيقاف عائلة', 'family.unblock': 'تفعيل عائلة', 'family.delete': 'حذف عائلة',
+    'child.update': 'تعديل طفل', 'child.delete': 'حذف طفل', 'instructor.delete': 'حذف مدرّب',
   };
+  const userAction = (a: string) => /^(staff|family|child|instructor)\./.test(a);
   return (
     <ul className="space-y-2" data-testid="list-owner-log">
       {rows.map((r) => (
@@ -337,7 +419,7 @@ function LogView() {
             <b className="text-[#101A38]">{label[r.action] ?? r.action}{/^(setting|text|review|program|image)/.test(r.action) ? `: ${r.label ?? r.target}` : ''}</b>
             <span className="text-xs text-[#5F6B92]">{fmtWhen(r.at)}</span>
           </div>
-          {/^(setting|text|review|program)/.test(r.action) && (
+          {(/^(setting|text|review|program)/.test(r.action) || (userAction(r.action) && (r.before != null || r.after != null))) && (
             <div className="text-xs text-[#5F6B92] mt-1 flex flex-wrap gap-x-4">
               <span>قبل: <bdi>{show(r.before)}</bdi></span>
               <span className="text-[#101A38] font-bold">بعد: <bdi>{show(r.after)}</bdi></span>

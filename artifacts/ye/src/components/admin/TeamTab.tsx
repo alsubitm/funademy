@@ -15,7 +15,7 @@ const ERR: Record<string, string> = {
   invalid_input: 'تحقّق من الاسم والبريد الإلكتروني.',
   email_exists: 'هذا البريد مستخدم لحساب موظف آخر.',
   not_found: 'الحساب غير موجود. حدّث القائمة.',
-  cannot_change_self: 'لا يمكنك إيقاف حسابك أو إلغاء صلاحية المدير عن نفسك.',
+  cannot_change_self: 'لا يمكنك إيقاف حسابك أو حذفه أو إلغاء صلاحية المدير عن نفسك.',
   forbidden: 'هذه الصفحة للمدير فقط.',
   service_unavailable: 'الخدمة غير متاحة مؤقتاً. حاول بعد قليل.',
 };
@@ -44,6 +44,8 @@ export function TeamTab({ myStaffId }: { myStaffId: number | null }) {
   const [form, setForm] = useState({ name: '', email: '', role: 'staff' as Role });
   const [formErr, setFormErr] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: number; name: string; email: string } | null>(null);
+  const [q, setQ] = useState('');
 
   const load = useCallback(async () => {
     setLoadErr('');
@@ -100,7 +102,10 @@ export function TeamTab({ myStaffId }: { myStaffId: number | null }) {
         enable: `أُعيد تفعيل حساب ${s.name}.`,
         sign_out: `سُجّل خروج ${s.name} من كل الأجهزة.`,
         set_role: `تغيّر دور ${s.name}.`,
+        update: `حُفظت بيانات ${String(extra.name ?? s.name)}.`,
+        delete: `حُذف حساب ${s.name} نهائياً.`,
       }[action] ?? 'تم.');
+      if (action === 'update') setEditing(null);
     }
     if (s.id === myStaffId && action !== 'set_role') { window.location.reload(); return; }
     load();
@@ -179,13 +184,18 @@ export function TeamTab({ myStaffId }: { myStaffId: number | null }) {
         </form>
       )}
 
+      {list.length > 0 && (
+        <input type="search" placeholder="ابحث بالاسم أو البريد" value={q} onChange={(e) => setQ(e.target.value)}
+          className="w-full md:w-80 p-3 rounded-xl border border-[#DFE5F2] bg-white" data-testid="input-search-staff" />
+      )}
+
       {loading ? <p className="text-[#5F6B92]">جارٍ التحميل…</p> : list.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-[#DFE5F2] p-8 text-center text-[#5F6B92]" data-testid="text-team-empty">
           لا يوجد موظفون بعد. أضف أول موظف، أو أنشئ حساب مدير باسمك لتستخدمه يومياً بدلاً من رمز المالك.
         </div>
       ) : (
         <ul className="grid gap-3" data-testid="list-team">
-          {list.map((s) => {
+          {list.filter((s) => !q.trim() || `${s.name} ${s.email}`.toLowerCase().includes(q.trim().toLowerCase())).map((s) => {
             const me = s.id === myStaffId;
             const status = !s.active ? 'موقوف' : s.mustChangePassword ? 'بانتظار أول دخول' : 'نشط';
             const statusClass = !s.active ? 'bg-[#FBE7E5] text-[#C2362B]' : s.mustChangePassword ? 'bg-[#FFF7DB] text-[#B76E00]' : 'bg-[#E3F5EC] text-[#178A5B]';
@@ -202,7 +212,22 @@ export function TeamTab({ myStaffId }: { myStaffId: number | null }) {
                     <span className={`px-3 py-1 rounded-full text-xs font-bold ${statusClass}`} data-testid={`text-staff-status-${s.id}`}>{status}</span>
                   </div>
                 </div>
+                {editing?.id === s.id && (
+                  <form className="grid md:grid-cols-3 gap-3 mt-3 p-3 rounded-xl bg-[#F6F3FF]" data-testid={`form-staff-edit-${s.id}`}
+                    onSubmit={(e) => { e.preventDefault(); act(s, 'update', { name: editing.name.trim(), email: editing.email.trim() }); }}>
+                    <label className="block"><span className="text-xs font-bold text-[#5F6B92]">الاسم</span>
+                      <input required maxLength={100} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="mt-1 w-full p-2 rounded-lg border border-[#DFE5F2]" data-testid={`input-staff-edit-name-${s.id}`} /></label>
+                    <label className="block"><span className="text-xs font-bold text-[#5F6B92]">البريد (تغييره يُخرجه من كل الأجهزة)</span>
+                      <input required type="email" dir="ltr" value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} className="mt-1 w-full p-2 rounded-lg border border-[#DFE5F2]" data-testid={`input-staff-edit-email-${s.id}`} /></label>
+                    <div className="flex gap-2 items-end">
+                      <button type="submit" disabled={!!busy} className="px-4 py-2 rounded-lg bg-[#1C54CB] text-white font-bold disabled:opacity-50" data-testid={`button-staff-edit-save-${s.id}`}>حفظ</button>
+                      <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg border border-[#DFE5F2] font-bold text-[#5F6B92]">إلغاء</button>
+                    </div>
+                  </form>
+                )}
                 <div className="flex flex-wrap gap-2 mt-3">
+                  <button disabled={!!busy} onClick={() => { setEditing({ id: s.id, name: s.name, email: s.email }); setNotice(''); setLoadErr(''); }}
+                    className="px-3 py-2 rounded-lg border border-[#DFE5F2] text-sm font-bold text-[#1C54CB] disabled:opacity-50" data-testid={`button-staff-edit-${s.id}`}>تعديل البيانات</button>
                   {!me && (
                     <button disabled={!!busy} onClick={() => act(s, 'reset_password', {}, `إعادة تعيين كلمة مرور ${s.name}؟ سيخرج من كل الأجهزة.`)}
                       className="px-3 py-2 rounded-lg border border-[#DFE5F2] text-sm font-bold text-[#1C54CB] disabled:opacity-50" data-testid={`button-staff-reset-${s.id}`}>كلمة مرور جديدة</button>
@@ -220,6 +245,10 @@ export function TeamTab({ myStaffId }: { myStaffId: number | null }) {
                     <button disabled={!!busy} onClick={() => act(s, 'enable')}
                       className="px-3 py-2 rounded-lg border border-[#BFE6D2] text-sm font-bold text-[#178A5B] disabled:opacity-50" data-testid={`button-staff-enable-${s.id}`}>إعادة التفعيل</button>
                   ))}
+                  {!me && (
+                    <button disabled={!!busy} onClick={() => act(s, 'delete', {}, `حذف حساب ${s.name} نهائياً؟ لا يمكن التراجع. (الإيقاف يكفي إن أردت الاحتفاظ بالحساب.)`)}
+                      className="px-3 py-2 rounded-lg bg-[#C2362B] text-sm font-bold text-white disabled:opacity-50" data-testid={`button-staff-delete-${s.id}`}>حذف</button>
+                  )}
                 </div>
               </li>
             );

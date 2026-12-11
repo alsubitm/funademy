@@ -122,7 +122,16 @@ export async function resolveAdminSession(parsed: ParsedAdminToken | null): Prom
 
 export async function getAdminSession(): Promise<AdminSession | null> {
   const store = await cookies();
-  return resolveAdminSession(parseAdminToken(store.get(COOKIE)?.value));
+  const admin = await resolveAdminSession(parseAdminToken(store.get(COOKIE)?.value));
+  if (admin) return admin;
+  // The owner control panel (/owner, its own ye_owner cookie) includes every
+  // admin section, so a valid owner-panel session counts as the owner here.
+  const ownerCookie = store.get('ye_owner')?.value;
+  if (!ownerCookie) return null;
+  const { resolveOwnerSession } = await import('@/lib/owner-auth');
+  return (await resolveOwnerSession(ownerCookie))
+    ? { kind: 'owner', staffId: null, name: OWNER_DISPLAY_NAME, email: null, role: 'manager' }
+    : null;
 }
 
 export async function isAdminRequest(): Promise<boolean> {

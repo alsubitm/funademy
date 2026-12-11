@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!family) return NextResponse.json({ error: 'login_failed' }, { status: 503 });
+  if (family.blockedAt) return NextResponse.json({ error: 'account_blocked' }, { status: 403 });
 
   const res = NextResponse.json({ id: family.id, parentName: family.parentName });
   res.cookies.set(FAMILY_COOKIE, familyToken(family.id), FAMILY_COOKIE_OPTIONS);

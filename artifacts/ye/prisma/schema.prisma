@@ -265,6 +265,9 @@ model Family {
   locale            String             @default("ar")
   /// Last kit delivery address (prefills the next online checkout).
   deliveryAddress   Json?
+  /// Set by the owner/manager: a blocked family cannot sign in, and its
+  /// existing parent and kid sessions stop working. null = allowed.
+  blockedAt         DateTime?
   createdAt         DateTime           @default(now())
   students          Student[]
   payments          Payment[]

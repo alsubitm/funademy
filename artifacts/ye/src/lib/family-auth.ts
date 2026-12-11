@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { cookies } from 'next/headers';
+import { prisma, withDbRetry } from './db';
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -50,10 +51,25 @@ export function familyIdFromToken(token: string | undefined): number | null {
   return id;
 }
 
-/** Returns the authenticated family id, or null. */
+/** True when the owner/manager blocked this family. Fails closed on database errors. */
+export async function isFamilyBlocked(familyId: number): Promise<boolean> {
+  try {
+    const blocked = await withDbRetry(
+      () => prisma.family.count({ where: { id: familyId, blockedAt: { not: null } } }),
+      { operation: 'family-blocked-check', kind: 'read' },
+    );
+    return blocked > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Returns the authenticated family id, or null (also null once the family is blocked). */
 export async function getFamilyId(): Promise<number | null> {
   const store = await cookies();
-  return familyIdFromToken(store.get(FAMILY_COOKIE)?.value);
+  const id = familyIdFromToken(store.get(FAMILY_COOKIE)?.value);
+  if (id === null) return null;
+  return (await isFamilyBlocked(id)) ? null : id;
 }
 
 /** Convert Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits to ASCII. */

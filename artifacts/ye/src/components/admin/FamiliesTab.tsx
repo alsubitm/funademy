@@ -10,7 +10,7 @@ import { kitStatusLabel } from '@/lib/kit-labels';
 const fmtDate = (d: string | Date | null | undefined) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Riyadh' }) : '—';
 
-type SearchHit = { id: number; parentName: string; phone: string; children: string[]; activeEnrollments: number; pausedEnrollments: number };
+type SearchHit = { id: number; parentName: string; phone: string; blocked?: boolean; children: string[]; activeEnrollments: number; pausedEnrollments: number };
 
 type Enrollment = {
   id: number;
@@ -35,7 +35,7 @@ type Enrollment = {
 };
 
 type Profile = {
-  family: { id: number; parentName: string; phone: string; email: string | null; createdAt: string; whatsappUrl: string | null };
+  family: { id: number; parentName: string; phone: string; email: string | null; blockedAt: string | null; createdAt: string; whatsappUrl: string | null };
   children: { id: number; firstName: string; birthYear: number; enrollments: Enrollment[] }[];
   payments: {
     id: number; kind: string; method: string; manual: boolean; reference: string; status: string; simulated: boolean;
@@ -76,10 +76,31 @@ export const ACTION_ERRORS: Record<string, string> = {
 };
 
 /** «العائلات»: search by phone or name, then one profile page per family with enrollment actions. */
-export function FamiliesTab() {
+const USER_ERRORS: Record<string, string> = {
+  invalid_input: 'تحقّق من البيانات: الاسم مطلوب، والجوال سعودي (05xxxxxxxx)، والبريد صحيح إن وُجد، وسنة الميلاد لعمر ٣–١٩.',
+  phone_exists: 'رقم الجوال هذا مسجّل لعائلة أخرى.',
+  has_payments: 'لا يمكن حذف عائلة لها مدفوعات أو أطقم (حفاظاً على السجل المالي). أوقف الحساب بدلاً من ذلك.',
+  has_live_enrollments: 'لا يمكن الحذف وهناك تسجيل غير ملغى. ألغِ التسجيلات أولاً أو أوقف الحساب.',
+  not_found: 'لم يعد موجوداً. حدّث الصفحة.',
+  forbidden: 'هذا الإجراء للمالك أو المدير فقط.',
+};
+
+async function sendFamilyChange(method: 'PATCH' | 'DELETE', body: Record<string, unknown> | null, url = '/svc/admin/families') {
+  const res = await fetch(url, {
+    method, credentials: 'include',
+    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  }).catch(() => null);
+  if (res?.status === 401) { window.location.reload(); return 'تم تسجيل الخروج.'; }
+  if (!res) return 'تعذّر الاتصال بالخادم.';
+  if (res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return USER_ERRORS[data.error] ?? 'تعذّر التنفيذ. حاول مرة أخرى.';
+}
+
+export function FamiliesTab({ canManage = false }: { canManage?: boolean }) {
   const params = useAdminSearch();
   const famId = Number(params.get('fam'));
-  if (Number.isInteger(famId) && famId > 0) return <FamilyProfileView id={famId} />;
+  if (Number.isInteger(famId) && famId > 0) return <FamilyProfileView id={famId} canManage={canManage} />;
   return <FamilySearch query={params.get('fq') ?? ''} />;
 }
 
@@ -140,7 +161,10 @@ function FamilySearch({ query }: { query: string }) {
               key={f.id} type="button" onClick={() => setAdminParams({ fam: String(f.id) }, 'push')}
               className="text-start bg-white border border-[#DFE5F2] rounded-2xl p-4 hover:border-[#6B3FD1]" data-testid={`family-hit-${f.id}`}
             >
-              <div className="font-display font-bold text-[#101A38] text-lg">{f.parentName}</div>
+              <div className="font-display font-bold text-[#101A38] text-lg">
+                {f.parentName}
+                {f.blocked && <span className="ms-2 px-2 py-0.5 rounded-full text-xs font-bold bg-[#FDECEC] text-[#B3261E]">موقوف</span>}
+              </div>
               <div className="font-mono text-sm text-[#5F6B92]" dir="ltr">{f.phone}</div>
               <div className="text-sm text-[#101A38] mt-1">
                 الأطفال: {f.children.join('، ') || '—'}
@@ -155,7 +179,7 @@ function FamilySearch({ query }: { query: string }) {
   );
 }
 
-function FamilyProfileView({ id }: { id: number }) {
+function FamilyProfileView({ id, canManage }: { id: number; canManage: boolean }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<'not_found' | 'load' | null>(null);
 
@@ -192,14 +216,20 @@ function FamilyProfileView({ id }: { id: number }) {
           {family.email && <> · <span dir="ltr">{family.email}</span></>}
           {' · '}عائلة منذ <span className="font-mono" dir="ltr">{fmtDate(family.createdAt)}</span>
         </div>
+        {family.blockedAt && (
+          <div className="mt-2 p-2 rounded-lg bg-[#FDECEC] text-[#B3261E] text-sm font-bold" data-testid="text-family-blocked">
+            الحساب موقوف منذ <span className="font-mono" dir="ltr">{fmtDate(family.blockedAt)}</span> — لا يستطيع ولي الأمر ولا الأطفال الدخول.
+          </div>
+        )}
         {family.whatsappUrl && <div className="mt-3"><WhatsAppButton href={family.whatsappUrl} label="محادثة واتساب" testId="link-family-whatsapp" /></div>}
+        <FamilyControls family={family} canManage={canManage} onChanged={load} />
       </section>
 
       <h3 className="font-display font-bold text-xl text-[#101A38]">الأطفال والتسجيلات</h3>
       {profile.children.length === 0 && <div className="adm-state"><b>لم تُضف العائلة أطفالاً بعد</b></div>}
       {profile.children.map((child) => (
         <section key={child.id} className="bg-white border border-[#DFE5F2] rounded-2xl p-4 space-y-3" data-testid={`family-child-${child.id}`}>
-          <div className="font-display font-bold text-lg text-[#101A38]">{child.firstName} <span className="text-sm font-body text-[#5F6B92]">({child.birthYear})</span></div>
+          <ChildHeader child={child} canManage={canManage} onChanged={load} />
           {child.enrollments.length === 0
             ? <div className="text-sm text-[#5F6B92]">لا توجد تسجيلات.</div>
             : child.enrollments.map((e) => <EnrollmentCard key={e.id} e={e} childName={child.firstName} onChanged={load} />)}
@@ -398,6 +428,102 @@ function EnrollmentCard({ e, childName, onChanged }: { e: Enrollment; childName:
           {message.text}
         </p>
       )}
+    </div>
+  );
+}
+
+function FamilyControls({ family, canManage, onChanged }: { family: Profile['family']; canManage: boolean; onChanged: () => Promise<void> }) {
+  const [form, setForm] = useState<{ parentName: string; phone: string; email: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = async (fn: () => Promise<string | null>, ok: string, after?: () => void) => {
+    setBusy(true); setMsg(null);
+    const err = await fn();
+    setBusy(false);
+    if (err) return setMsg({ ok: false, text: err });
+    setMsg({ ok: true, text: ok });
+    after?.();
+  };
+  const blocked = !!family.blockedAt;
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="adm-btn line" disabled={busy}
+          onClick={() => { setForm({ parentName: family.parentName, phone: family.phone, email: family.email ?? '' }); setMsg(null); }}
+          data-testid="button-family-edit">تعديل البيانات</button>
+        {canManage && (blocked ? (
+          <button type="button" className="adm-btn line" disabled={busy} data-testid="button-family-unblock"
+            onClick={() => run(() => sendFamilyChange('PATCH', { action: 'unblock', id: family.id }), 'أُعيد تفعيل حساب العائلة.', () => void onChanged())}>إعادة التفعيل</button>
+        ) : (
+          <button type="button" className="adm-btn line" style={{ color: '#B3261E' }} disabled={busy} data-testid="button-family-block"
+            onClick={() => window.confirm(`إيقاف حساب ${family.parentName}؟ سيخرج ولي الأمر والأطفال فوراً ولن يستطيعوا الدخول. التسجيلات والمدفوعات تبقى كما هي.`)
+              && run(() => sendFamilyChange('PATCH', { action: 'block', id: family.id }), 'أُوقف حساب العائلة.', () => void onChanged())}>إيقاف الحساب</button>
+        ))}
+        {canManage && (
+          <button type="button" className="adm-btn" style={{ background: '#B3261E' }} disabled={busy} data-testid="button-family-delete"
+            onClick={() => window.confirm(`حذف عائلة ${family.parentName} وكل أطفالها نهائياً؟ لا يمكن التراجع. (يُرفض الحذف إن كانت لها مدفوعات.)`)
+              && run(() => sendFamilyChange('DELETE', null, `/svc/admin/families?id=${family.id}`), 'حُذفت العائلة.', () => setAdminParams({ fam: null }, 'push'))}>حذف العائلة</button>
+        )}
+      </div>
+      {form && (
+        <form className="grid gap-3 sm:grid-cols-3 p-3 rounded-xl bg-[#FFFBF2] border border-[#E8DCC4]" data-testid="form-family-edit"
+          onSubmit={(e) => { e.preventDefault(); void run(() => sendFamilyChange('PATCH', { action: 'update', id: family.id, ...form }), 'حُفظت بيانات العائلة.', () => { setForm(null); void onChanged(); }); }}>
+          <label className="adm-field">اسم ولي الأمر<input required maxLength={80} value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} data-testid="input-family-name" /></label>
+          <label className="adm-field">الجوال (يدخل به)<input required dir="ltr" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} data-testid="input-family-phone" /></label>
+          <label className="adm-field">البريد (اختياري)<input type="email" dir="ltr" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} data-testid="input-family-email" /></label>
+          <div className="flex gap-2 sm:col-span-3">
+            <button type="submit" className="adm-btn" disabled={busy} data-testid="button-family-save">{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
+            <button type="button" className="adm-btn line" onClick={() => setForm(null)}>إلغاء</button>
+          </div>
+        </form>
+      )}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm font-bold ${msg.ok ? 'text-[#146c3c]' : 'text-[#B3261E]'}`} data-testid="text-family-control-result">{msg.text}</p>}
+    </div>
+  );
+}
+
+function ChildHeader({ child, canManage, onChanged }: { child: Profile['children'][number]; canManage: boolean; onChanged: () => Promise<void> }) {
+  const [form, setForm] = useState<{ firstName: string; birthYear: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form) return;
+    setBusy(true); setErr('');
+    const r = await sendFamilyChange('PATCH', { action: 'update_child', childId: child.id, firstName: form.firstName, birthYear: Number(form.birthYear) });
+    setBusy(false);
+    if (r) return setErr(r);
+    setForm(null);
+    await onChanged();
+  };
+  const remove = async () => {
+    if (!window.confirm(`حذف ${child.firstName} نهائياً؟ لا يمكن التراجع. (يُرفض إن كان له تسجيل غير ملغى.)`)) return;
+    setBusy(true); setErr('');
+    const r = await sendFamilyChange('PATCH', { action: 'delete_child', childId: child.id });
+    setBusy(false);
+    if (r) return setErr(r);
+    await onChanged();
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-display font-bold text-lg text-[#101A38]">{child.firstName} <span className="text-sm font-body text-[#5F6B92]">({child.birthYear})</span></div>
+        <div className="flex gap-2">
+          <button type="button" className="adm-btn line" disabled={busy} onClick={() => { setForm({ firstName: child.firstName, birthYear: String(child.birthYear) }); setErr(''); }} data-testid={`button-child-edit-${child.id}`}>تعديل</button>
+          {canManage && <button type="button" className="adm-btn line" style={{ color: '#B3261E' }} disabled={busy} onClick={() => void remove()} data-testid={`button-child-delete-${child.id}`}>حذف</button>}
+        </div>
+      </div>
+      {form && (
+        <form onSubmit={save} className="grid gap-3 sm:grid-cols-3 mt-2 p-3 rounded-xl bg-[#FFFBF2] border border-[#E8DCC4]" data-testid={`form-child-edit-${child.id}`}>
+          <label className="adm-field">الاسم<input required maxLength={40} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} data-testid={`input-child-name-${child.id}`} /></label>
+          <label className="adm-field">سنة الميلاد<input required dir="ltr" inputMode="numeric" value={form.birthYear} onChange={(e) => setForm({ ...form, birthYear: e.target.value })} data-testid={`input-child-year-${child.id}`} /></label>
+          <div className="flex gap-2 items-end">
+            <button type="submit" className="adm-btn" disabled={busy} data-testid={`button-child-save-${child.id}`}>حفظ</button>
+            <button type="button" className="adm-btn line" onClick={() => setForm(null)}>إلغاء</button>
+          </div>
+        </form>
+      )}
+      {err && <p role="alert" className="text-sm font-bold text-[#B3261E] mt-1">{err}</p>}
     </div>
   );
 }

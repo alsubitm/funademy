@@ -95,5 +95,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
   res.cookies.set(ADMIN_COOKIE, '', { httpOnly: true, path: '/', maxAge: 0 });
+  // The owner-panel cookie also opens the admin sections, so sign out of both.
+  res.cookies.set('ye_owner', '', { httpOnly: true, path: '/', maxAge: 0 });
   return res;
 }
