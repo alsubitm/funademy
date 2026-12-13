@@ -16,7 +16,7 @@ Keep answers concise and use the user's language.
 Write exactly one factual statement per non-empty line. Every line must end with one or more citations in the exact form [source:id], using only supplied SOURCE IDs.`;
 
 const CITATION = /\[([a-z]+:[^\]\s]+)\]/g;
-export const OPENAI_CHAT_MODEL = 'gpt-5-mini';
+export const OPENAI_CHAT_MODEL = 'gpt-6.1-terra';
 
 /** Authority for provider output: every non-empty line must be sourced, and
  * every citation must identify one of this request's supplied live records. */
