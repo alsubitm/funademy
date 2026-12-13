@@ -370,7 +370,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     }));
     expect(res.status).toBe(201);
     const b = await prisma.booking.findUniqueOrThrow({ where: { id: (await res.json()).id } });
-    expect(b).toMatchObject({ adSource: 'google_ads', adClickId: null, googleClickId: 'WB-1_x.y', googleClickIdType: 'wbraid', adConsentAtBooking: false });
+    expect(b).toMatchObject({ adSource: 'google_ads', adClickId: null, googleClickId: 'WB-1_x.y', googleClickIdType: 'wbraid', adConsentChoice: 'none' });
 
     const req = jsonReq('/svc/bookings', {
       ...bookingBody(program.id, slot.id),
@@ -381,7 +381,17 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     const res2 = await bookingsPOST(req);
     expect(res2.status).toBe(201);
     const b2 = await prisma.booking.findUniqueOrThrow({ where: { id: (await res2.json()).id } });
-    expect(b2).toMatchObject({ adClickId: 'G-1', googleClickId: 'G-1', googleClickIdType: 'gclid', adConsentAtBooking: true });
+    expect(b2).toMatchObject({ adClickId: 'G-1', googleClickId: 'G-1', googleClickIdType: 'gclid', adConsentChoice: 'accepted' });
+
+    // "No thanks" is stored as declined, separately from no answer.
+    const declinedReq = jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id), googleClick: { id: 'G-2', type: 'gclid' },
+    });
+    declinedReq.cookies.set('fa_consent', 'denied');
+    const res4 = await bookingsPOST(declinedReq);
+    expect(res4.status).toBe(201);
+    const b4 = await prisma.booking.findUniqueOrThrow({ where: { id: (await res4.json()).id } });
+    expect(b4).toMatchObject({ googleClickId: 'G-2', adClickId: null, adConsentChoice: 'declined' });
 
     // A malformed click id or kind is dropped, never an error.
     const res3 = await bookingsPOST(jsonReq('/svc/bookings', {

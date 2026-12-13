@@ -65,16 +65,19 @@ export function getConsent(): Consent | null {
 
 /**
  * Mirrors the cookie choice (and a remembered TikTok click id) into first-party
- * cookies so the server can honour it for server-side events (lib/tiktok-events.ts).
- * Cleared on "No thanks" or a reset.
+ * cookies so the server can honour it for server-side events (lib/tiktok-events.ts)
+ * and record the answer with a booking (lib/google-ads-import.ts).
+ * "granted" or "denied" ("No thanks"); cleared when unanswered or reset.
+ * Server code must treat only "granted" as consent.
  */
 export function syncServerConsent(): void {
   if (typeof document === 'undefined') return;
   try {
-    const granted = getConsent() === 'granted';
+    const consent = getConsent();
+    const granted = consent === 'granted';
     const age = 180 * 24 * 60 * 60;
-    document.cookie = granted
-      ? `${CONSENT_KEY}=granted; path=/; max-age=${age}; SameSite=Lax; Secure`
+    document.cookie = consent
+      ? `${CONSENT_KEY}=${consent}; path=/; max-age=${age}; SameSite=Lax; Secure`
       : `${CONSENT_KEY}=; path=/; max-age=0; SameSite=Lax; Secure`;
     const ttclid = granted ? getAttribution()?.ttclid : undefined;
     document.cookie = ttclid && /^[A-Za-z0-9._-]{1,200}$/.test(ttclid)

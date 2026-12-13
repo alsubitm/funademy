@@ -185,9 +185,10 @@ model Booking {
   // Google Ads by file. Never personal data. Null before Dec 2026.
   googleClickId     String?
   googleClickIdType String? // gclid | gbraid | wbraid
-  // Whether the visitor had accepted the cookie notice when booking
-  // (fa_consent cookie). Null = not recorded (bookings before Dec 2026).
-  adConsentAtBooking Boolean?
+  // The visitor's cookie-notice answer when booking (fa_consent cookie):
+  // accepted | declined ("No thanks") | none (never answered).
+  // Null = not recorded (bookings before Dec 2026), treated as "none".
+  adConsentChoice   String?
   // Staff marks a booking that must not be reported to Google Ads:
   // cancelled | test | staff. Null = a normal booking.
   adImportExclusion String?

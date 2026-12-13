@@ -69,6 +69,7 @@ type Dashboard = {
 };
 type Setting = {
   key: string; group: string; label: string; help: string | null; kind: string; min: number | null; max: number | null;
+  options?: { value: string; label: string }[] | null;
   value: string | number | boolean; default: string | number | boolean; changedAt: string | null;
 };
 type Group = { id: string; label: string; help: string };
@@ -373,7 +374,11 @@ function Field({ s, value, error, onChange, onReset }: {
         <label htmlFor={id} className="block">
           <span className="font-bold text-[#101A38] block">{s.label}</span>
           {s.help && <span className="text-xs text-[#5F6B92] block">{s.help}</span>}
-          {s.kind === 'textarea' ? (
+          {s.kind === 'choice' ? (
+            <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)} className={base} data-testid={`input-${s.key}`}>
+              {(s.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          ) : s.kind === 'textarea' ? (
             <textarea id={id} rows={3} maxLength={s.max ?? undefined} dir={ltr ? 'ltr' : 'rtl'} value={String(value)}
               onChange={(e) => onChange(e.target.value)} className={base} data-testid={`input-${s.key}`} />
           ) : (
@@ -392,7 +397,7 @@ function Field({ s, value, error, onChange, onReset }: {
         {s.changedAt && <span>عُدّل {fmtWhen(s.changedAt)}</span>}
         {s.changedAt && (
           <button type="button" onClick={onReset} className="font-bold text-[#6B3FD1]" data-testid={`button-reset-${s.key}`}>
-            إرجاع الأصلي ({show(s.default)})
+            إرجاع الأصلي ({s.options?.find((o) => o.value === s.default)?.label ?? show(s.default)})
           </button>
         )}
       </div>

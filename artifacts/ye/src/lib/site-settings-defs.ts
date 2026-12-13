@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { OFFER } from '@/config/offer';
 import { TRACKING } from '@/config/tracking';
 
-type Kind = 'int' | 'date' | 'text' | 'textarea' | 'bool' | 'whatsapp' | 'email' | 'url' | 'trackingId' | 'digits';
+type Kind = 'int' | 'date' | 'text' | 'textarea' | 'bool' | 'whatsapp' | 'email' | 'url' | 'trackingId' | 'digits' | 'choice';
 
 type Def = {
   group: SettingGroup;
@@ -17,6 +17,8 @@ type Def = {
   min?: number;
   max?: number;
   pattern?: RegExp;
+  /** kind 'choice': the allowed values, with the label the owner sees. */
+  options?: readonly { value: string; label: string }[];
   /** Shown to visitors' browsers (contact, banner, tracking IDs). Everything here is non-secret. */
   public: boolean;
   default: () => string | number | boolean;
@@ -42,6 +44,13 @@ const TRACKING_PATTERNS = {
   label: /^[A-Za-z0-9_-]{4,40}$/,
   adsense: /^ca-pub-\d{10,20}$/,
 };
+
+/** Google Ads import file: which bookings it includes. The first is the default. */
+export const GOOGLE_ADS_IMPORT_OPTIONS = [
+  { value: 'not_declined', label: 'الجميع ما عدا من ضغط «لا، شكراً»' },
+  { value: 'all', label: 'كل الحجوزات التي تحمل معرّف نقرة جوجل' },
+  { value: 'consented', label: 'فقط الحجوزات التي وافق زائرها على إشعار ملفات الارتباط' },
+] as const;
 
 /** The owner's AdSense account (public publisher ID; it appears in every page's code). */
 export const ADSENSE_CLIENT_DEFAULT = 'ca-pub-2170433211489805';
@@ -92,12 +101,15 @@ export const SETTING_DEFS = {
   'tracking.googleAdsLeadLabel': { group: 'tracking', label: 'Google Ads: label حجز التجربة', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsLeadLabel },
   'tracking.adsenseClientId': { group: 'tracking', label: 'Google AdSense (ca-pub-…)', help: 'رقم حساب AdSense لإعلانات المدونة.', kind: 'trackingId', pattern: TRACKING_PATTERNS.adsense, public: true, default: () => ADSENSE_CLIENT_DEFAULT },
   'tracking.googleAdsPurchaseLabel': { group: 'tracking', label: 'Google Ads: label الدفع', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsPurchaseLabel },
-  // Owner decision (Dec 2026): default is every booking with a Google click id.
-  'googleAdsImport.consentedOnly': {
+  // Which bookings the Google Ads import file includes (lib/google-ads-import.ts).
+  // Owner decision (Dec 2026): default leaves out only visitors who pressed "No thanks".
+  'googleAdsImport.mode': {
     group: 'tracking',
-    label: 'ملف استيراد جوجل: فقط الحجوزات التي وافق زائرها على ملفات الارتباط',
-    help: 'موقوف (الافتراضي) = كل الحجوزات التي تحمل معرّف نقرة جوجل. مفعّل = فقط الحجوزات التي وافق زائرها على إشعار ملفات الارتباط وقت الحجز.',
-    kind: 'bool', public: false, default: () => false,
+    label: 'ملف استيراد جوجل: الحجوزات التي يشملها',
+    help: 'يخص الحجوزات التي تحمل معرّف نقرة على إعلان جوجل فقط. يُغيَّر أيضاً من بطاقة ملف الاستيراد في لوحة المالك.',
+    kind: 'choice',
+    options: GOOGLE_ADS_IMPORT_OPTIONS,
+    public: false, default: () => 'not_declined',
   },
 
   // ——— SMS ———
@@ -129,6 +141,8 @@ function schemaFor(def: Def): z.ZodType<string | number | boolean> {
       return z.string().max(60).refine((v) => v === '' || (def.pattern ? def.pattern.test(v) : true), 'format');
     case 'digits':
       return z.string().max(def.max ?? 20).regex(/^\d*$/);
+    case 'choice':
+      return z.string().refine((v) => (def.options ?? []).some((o) => o.value === v), 'option');
     case 'text':
     case 'textarea':
       return z.string().max(def.max ?? 200).refine((v) => !/[<>]/.test(v), 'no html');

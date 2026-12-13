@@ -2,20 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+type Option = { mode: string; label: string; explain: string; isDefault: boolean };
 type Summary = {
-  mode: 'all' | 'consented';
+  mode: string;
   modeLabel: string;
+  modeExplain: string;
+  options: Option[];
   rows: number;
   windowDays: number;
   conversionName: string;
   feed: { enabled: boolean; path: string };
 };
 
-const SETTING = 'googleAdsImport.consentedOnly';
-const OPTIONS = [
-  { mode: 'all', consentedOnly: false, label: 'كل الحجوزات التي تحمل معرّف نقرة جوجل' },
-  { mode: 'consented', consentedOnly: true, label: 'فقط الحجوزات التي وافق زائرها على إشعار ملفات الارتباط' },
-] as const;
+const SETTING = 'googleAdsImport.mode';
 
 /**
  * Owner dashboard: download the Google Ads trial-booking import file, see and
@@ -35,11 +34,11 @@ export function GoogleAdsImportCard() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const choose = async (consentedOnly: boolean) => {
+  const choose = async (mode: string) => {
     setBusy(true); setErr('');
     const res = await fetch('/svc/owner/settings', {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ changes: { [SETTING]: consentedOnly } }),
+      body: JSON.stringify({ changes: { [SETTING]: mode } }),
     }).catch(() => null);
     setBusy(false);
     if (res?.status === 401) { window.location.reload(); return; }
@@ -63,11 +62,11 @@ export function GoogleAdsImportCard() {
         <>
           <fieldset className="space-y-2" disabled={busy}>
             <legend className="text-sm font-bold text-[#101A38] mb-1">الحجوزات التي يشملها الملف</legend>
-            {OPTIONS.map((o) => (
+            {s.options.map((o) => (
               <label key={o.mode} className="flex items-start gap-2 text-sm text-[#101A38]">
-                <input type="radio" name="gads-import-mode" checked={s.mode === o.mode} onChange={() => void choose(o.consentedOnly)}
+                <input type="radio" name="gads-import-mode" checked={s.mode === o.mode} onChange={() => void choose(o.mode)}
                   className="mt-1" data-testid={`radio-gads-import-${o.mode}`} />
-                <span>{o.label}{o.mode === 'all' ? ' (الافتراضي)' : ''}</span>
+                <span>{o.label}{o.isDefault ? ' (الافتراضي)' : ''}</span>
               </label>
             ))}
           </fieldset>
@@ -80,6 +79,7 @@ export function GoogleAdsImportCard() {
               الاختيار الحالي: <b className="text-[#101A38]">{s.modeLabel}</b> · {s.rows} حجز في الملف
             </span>
           </div>
+          <p className="text-xs text-[#5F6B92]" data-testid="text-gads-import-explain">{s.modeExplain}</p>
           <p className="text-xs text-[#5F6B92]" data-testid="text-gads-import-feed">
             {s.feed.enabled
               ? <>الرابط التلقائي لجوجل (محمي بكلمة مرور): <bdi dir="ltr" className="font-bold break-all">{feedUrl}</bdi></>

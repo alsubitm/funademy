@@ -34,4 +34,4 @@
 - [Atomic quota claims](atomic-quota-claims.md) — an advisory-lock CTE does not refresh a statement snapshot; use row-conflict updates for single-statement quotas.
 - [GitHub is source of truth](github-source-of-truth.md) — after any app/tracking code change, commit + normal push to GitHub main; never publish unless asked.
 - [Owner panel user controls](owner-panel-users.md) — /owner includes all admin sections; owner cookie opens admin APIs; block instead of deleting paid history.
-- [Google Ads booking import](google-ads-import.md) — owner wants all Google-click trial bookings reported; privacy text must be updated by owner; no PII in file.
+- [Google Ads booking import](google-ads-import.md) — default excludes only "No thanks"; 3-state consent; privacy text promises no send after No thanks; no PII.

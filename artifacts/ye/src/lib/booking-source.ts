@@ -37,6 +37,13 @@ export function parseGoogleClick(raw: unknown): GoogleClick | null {
   return { id: r.id, type: r.type as GoogleClickType };
 }
 
+/** The visitor's cookie-notice answer when booking: accepted, "No thanks", or never answered. */
+export type ConsentChoice = 'accepted' | 'declined' | 'none';
+/** Reads the fa_consent cookie value (lib/tracking.ts syncServerConsent). */
+export function consentChoice(cookie: string | undefined): ConsentChoice {
+  return cookie === 'granted' ? 'accepted' : cookie === 'denied' ? 'declined' : 'none';
+}
+
 /** Arabic names for the owner and staff screens. */
 const LABELS: Record<string, string> = {
   google_ads: 'إعلان جوجل',

@@ -6,7 +6,7 @@ import { CATALOG } from '@/lib/catalog';
 import { classroomLocation, classroomMapUrl, isCityOnlyLocation } from '@/lib/classroom-location';
 import { trialSeatsLeftAt } from '@/lib/trial-capacity';
 import { getSiteSettings } from '@/lib/site-settings';
-import type { BookingSource, GoogleClick } from '@/lib/booking-source';
+import type { BookingSource, ConsentChoice, GoogleClick } from '@/lib/booking-source';
 
 type TrialInput = {
   programId: number; slotId: number; parentName: string; phone: string; email: string | null;
@@ -18,8 +18,8 @@ type TrialInput = {
   source?: BookingSource | null;
   /** Google Ads click id for the Google Ads import file (site booking form only). */
   googleClick?: GoogleClick | null;
-  /** Whether the visitor had accepted the cookie notice when booking (site booking form only). */
-  adConsent?: boolean | null;
+  /** The visitor's cookie-notice answer when booking (site booking form only). */
+  adConsent?: ConsentChoice | null;
 };
 
 /** Creates the durable trial request first. Calendar failure intentionally does
@@ -81,7 +81,7 @@ export async function createTrialBooking(input: TrialInput) {
             contactChannel: email ? 'email' : 'phone', contactConsentAt: new Date(), trialStartsAt, reminderAt, followUpAt,
             adSource: input.source?.source ?? null, adCampaign: input.source?.campaign ?? null, adClickId: input.source?.clickId ?? null,
             googleClickId: input.googleClick?.id ?? null, googleClickIdType: input.googleClick?.type ?? null,
-            adConsentAtBooking: input.adConsent ?? null,
+            adConsentChoice: input.adConsent ?? null,
             ...(email
               ? { communications: { create: [{ kind: 'reminder', dueAt: reminderAt }, { kind: 'follow_up', dueAt: followUpAt }] } }
               : {}),

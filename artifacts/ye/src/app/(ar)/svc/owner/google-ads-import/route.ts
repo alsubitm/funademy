@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOwnerSession } from '@/lib/owner-auth';
-import { FEED_PATH, INCLUSION_LABELS, WINDOW_DAYS, CONVERSION_NAME, csvFileName, feedCredentials, googleAdsImport } from '@/lib/google-ads-import';
+import { DEFAULT_INCLUSION_MODE, FEED_PATH, INCLUSION_LABELS, INCLUSION_MODES, WINDOW_DAYS, CONVERSION_NAME, csvFileName, feedCredentials, googleAdsImport } from '@/lib/google-ads-import';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     mode: result.mode,
     modeLabel: INCLUSION_LABELS[result.mode].ar,
+    modeExplain: INCLUSION_LABELS[result.mode].explain,
+    options: INCLUSION_MODES.map((m) => ({ mode: m, label: INCLUSION_LABELS[m].ar, explain: INCLUSION_LABELS[m].explain, isDefault: m === DEFAULT_INCLUSION_MODE })),
     rows: result.rows.length,
     windowDays: WINDOW_DAYS,
     conversionName: CONVERSION_NAME,

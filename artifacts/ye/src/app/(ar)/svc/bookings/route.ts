@@ -5,7 +5,7 @@ import { formatRiyadh } from '@/lib/appointments';
 import { getFamilyId } from '@/lib/family-auth';
 import { formatTrialWhen } from '@/lib/trial-when';
 import { requestContext, scheduleTikTokEvent } from '@/lib/tiktok-events';
-import { parseBookingSource, parseGoogleClick } from '@/lib/booking-source';
+import { consentChoice, parseBookingSource, parseGoogleClick } from '@/lib/booking-source';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,9 +39,9 @@ export async function POST(req: NextRequest) {
   // Which ad or website brought the family; an invalid value is simply dropped.
   const source = parseBookingSource(b.attribution);
   // Google Ads click id (gclid/gbraid/wbraid) for the Google Ads import file, and
-  // whether the visitor had accepted the cookie notice (fa_consent cookie mirrors it).
+  // the visitor's cookie-notice answer (fa_consent cookie mirrors it).
   const googleClick = parseGoogleClick(b.googleClick);
-  const adConsent = req.cookies.get('fa_consent')?.value === 'granted';
+  const adConsent = consentChoice(req.cookies.get('fa_consent')?.value);
   if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
