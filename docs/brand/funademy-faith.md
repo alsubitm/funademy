@@ -62,11 +62,12 @@ All versions are the same Kite-Cap mark. Never redraw or trace it.
 - **Smallest horizontal lockup:** 120 px wide on screens, 35 mm in print.
 
 ### 3. Background colours
+**Paper-white `#F8F6EF` is our main background and is always allowed for the logo.** Use it whenever you can; the other colours below are for when a design needs them.
 Contrast is measured for the "FunAdemy" name (WCAG; 4.5 or more passes for small text).
 
 | Background | Colour | Logo version | "Fun" | "Ademy" | Contrast | Notes |
 |---|---|---|---|---|---|---|
-| **Paper-white** | `#F8F6EF` | Full colour | Navy `#101A38` | Blue `#1C54CB` | 15.8 / 6.1 | First choice for everything |
+| **Paper-white** | `#F8F6EF` | Full colour | Navy `#101A38` | Blue `#1C54CB` | 15.8 / 6.1 | **First choice, always allowed**: website, ads, social, print, packaging |
 | White | `#FFFFFF` | Full colour | Navy | Blue | 17.1 / 6.6 | Documents, email, app screens |
 | Sand | `#FBF5E8` | Full colour | Navy | Blue | 15.8 / 6.1 | Cards and sections |
 | Cream | `#F7EFDD` | Full colour | Navy | Blue | 15.0 / 5.8 | Warm sections, certificates |
@@ -107,6 +108,7 @@ Contrast is measured for the "FunAdemy" name (WCAG; 4.5 or more passes for small
 | With e² Young Engineers | FunAdemy first and larger; e² logo the same height or smaller | Same background for both | A thin navy line between the two logos, spaced by the clear space. Never merge the logos. Never place the LEGO® logo next to ours |
 
 ### 5. Never do this
+The picture sheet shows these mistakes on paper-white only because it is our normal background; the mistake is always what was done to the logo, never the paper-white.
 - Stretch, squash, rotate, tilt or flip the logo.
 - Change the name colours: light backgrounds use navy + blue, dark backgrounds use gold + white (or all white, as in the table), and nothing else.
 - Retype "FunAdemy" in another font, or write it in Arabic letters.
