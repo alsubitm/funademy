@@ -2,6 +2,7 @@
 
 Owner-approved, 27 Nov 2026. Every creative helper (copy, design, campaign) follows this.
 Logo usage section expanded 13 Dec 2026 (more cases and background colours), at the owner's request.
+Designed version to share: [FunAdemy-Brand-Guidelines.pdf](FunAdemy-Brand-Guidelines.pdf) (v1.0, 13 Dec 2026).
 
 ## The heart
 **فكرة صغيرة وخيال كبير** — *Small idea, big imagination.*
@@ -31,8 +32,9 @@ Brand line: **هنا ينطلق الفضول** — *Let curiosity fly.*
 - Colours: purple `#7C3AED` (buttons, main accents), deep purple `#3B1878`, yellow `#FFCA17` (highlights, sparks), navy `#101A38` (text, outlines), warm paper-white `#F8F6EF` (backgrounds), sand `#FBF5E8` (dividers).
 - Logo: the gold **Kite-Cap** diamond — a flying kite (play) that becomes a graduation cap (learning). Play and learning in one mark. Full rules in **Logo usage** below.
 - Mascot: **Nujaym (نُجَيْم)** — a friendly teal wheeled robot holding a golden star. Curious, cheerful, helpful.
-- Imagery: real-looking Saudi children building, coding and smiling. Children wear casual everyday clothes; traditional dress (hijab, shemagh, thobe, abaya) only on adults. Bright, airy, hands and bricks in action.
-- Big readable Arabic text (right-to-left), short headlines (6 words or fewer on images).
+- Imagery: real-looking Saudi children building, coding and smiling. Children wear casual everyday clothes; traditional dress (hijab, shemagh, thobe, abaya) only on adults. Bright, airy, hands and bricks in action. Colourful generic bricks with no other brands' logos on kits, screens or walls; no national emblems or flags in commercial images.
+- Fonts: **Baloo Bhaijaan 2** (ExtraBold/Bold) for headlines, buttons and the wordmark; **IBM Plex Sans Arabic** for body text, forms and captions. Both are free (OFL) and built into the website.
+- Big readable Arabic text (right-to-left), short headlines (6 words or fewer on images). No tiny text: body text at least 16 px on screens.
 
 ## Logo usage
 
@@ -125,4 +127,4 @@ The picture sheet shows these mistakes on paper-white only because it is our nor
 - No screen-addiction imagery, no fear-based messages, no tiny text.
 
 ## Facts (for any copy)
-Kids' engineering, robotics and coding with LEGO® bricks, official e² Young Engineers licensee, operated by Falcon Eye Ltd. Programmes for ages 4–18. From January 2027: live tutor-led online classes for all of Saudi Arabia (own kit delivered by SMSA, delivery included) and in-person classes in Riyadh. 1380 SAR/child/month VAT included; first online month 1950 SAR including the 570 SAR kit; 10% sibling discount on the class fee. Free trial online or in person (parent chooses): funademy.io/book · WhatsApp +966 50 555 1021.
+Kids' engineering, robotics and coding with LEGO® bricks, official e² Young Engineers licensee, operated by Falcon Eye Ltd. Programmes for ages 4–18. Classes start 3 January 2027 and are **online only** (owner decision, 3 Dec 2026): live, instructor-led classes for all of Saudi Arabia in small groups of up to 8 children, with each child's own kit delivered by SMSA (delivery included). 1380 SAR/child/month VAT included; first online month 1950 SAR including the 570 SAR kit (the kit is charged once per child per programme); 10% sibling discount on the class fee. Free trial online: funademy.io/book · WhatsApp +966 50 555 1021. Prices and dates can change in the owner panel; check funademy.io before printing.
