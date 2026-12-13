@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { adSource, getAttribution, getConsent, track } from '@/lib/tracking';
+import { adSource, getAttribution, getConsent, googleClick, track } from '@/lib/tracking';
 import { bookDict } from '@/app/(ar)/book/dict';
 import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
@@ -189,6 +189,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
             email: email || undefined,
             contactConsent: details.contactConsent,
             attribution: bookingAttribution(),
+            // Google Ads click id, kept on our server for the Google Ads import file (owner panel).
+            googleClick: googleClick(getAttribution()) ?? undefined,
           }),
         });
         const data = await res.json().catch(() => null);

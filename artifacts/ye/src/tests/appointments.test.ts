@@ -359,6 +359,39 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(booking.parentName).toBe('Verified parent');
   });
 
+  it('stores the Google click id and the cookie choice with the booking, whatever the choice', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    // No cookie consent: the Google click id is still kept server-side; the
+    // consent-gated adClickId stays empty, as before.
+    const res = await bookingsPOST(jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id),
+      attribution: { source: 'google_ads' },
+      googleClick: { id: 'WB-1_x.y', type: 'wbraid' },
+    }));
+    expect(res.status).toBe(201);
+    const b = await prisma.booking.findUniqueOrThrow({ where: { id: (await res.json()).id } });
+    expect(b).toMatchObject({ adSource: 'google_ads', adClickId: null, googleClickId: 'WB-1_x.y', googleClickIdType: 'wbraid', adConsentAtBooking: false });
+
+    const req = jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id),
+      attribution: { source: 'google_ads', clickId: 'G-1' },
+      googleClick: { id: 'G-1', type: 'gclid' },
+    });
+    req.cookies.set('fa_consent', 'granted');
+    const res2 = await bookingsPOST(req);
+    expect(res2.status).toBe(201);
+    const b2 = await prisma.booking.findUniqueOrThrow({ where: { id: (await res2.json()).id } });
+    expect(b2).toMatchObject({ adClickId: 'G-1', googleClickId: 'G-1', googleClickIdType: 'gclid', adConsentAtBooking: true });
+
+    // A malformed click id or kind is dropped, never an error.
+    const res3 = await bookingsPOST(jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id), googleClick: { id: 'bad id;', type: 'gclid' },
+    }));
+    expect(res3.status).toBe(201);
+    const b3 = await prisma.booking.findUniqueOrThrow({ where: { id: (await res3.json()).id } });
+    expect(b3.googleClickId).toBeNull();
+  });
+
   it('atomically limits a verified phone across changing children, slots and submitted phones', async () => {
     const { program, slot } = await createProgramWithSlot();
     const other = await prisma.scheduleSlot.create({

@@ -92,6 +92,13 @@ export const SETTING_DEFS = {
   'tracking.googleAdsLeadLabel': { group: 'tracking', label: 'Google Ads: label حجز التجربة', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsLeadLabel },
   'tracking.adsenseClientId': { group: 'tracking', label: 'Google AdSense (ca-pub-…)', help: 'رقم حساب AdSense لإعلانات المدونة.', kind: 'trackingId', pattern: TRACKING_PATTERNS.adsense, public: true, default: () => ADSENSE_CLIENT_DEFAULT },
   'tracking.googleAdsPurchaseLabel': { group: 'tracking', label: 'Google Ads: label الدفع', kind: 'trackingId', pattern: TRACKING_PATTERNS.label, public: true, default: () => TRACKING.googleAdsPurchaseLabel },
+  // Owner decision (Dec 2026): default is every booking with a Google click id.
+  'googleAdsImport.consentedOnly': {
+    group: 'tracking',
+    label: 'ملف استيراد جوجل: فقط الحجوزات التي وافق زائرها على ملفات الارتباط',
+    help: 'موقوف (الافتراضي) = كل الحجوزات التي تحمل معرّف نقرة جوجل. مفعّل = فقط الحجوزات التي وافق زائرها على إشعار ملفات الارتباط وقت الحجز.',
+    kind: 'bool', public: false, default: () => false,
+  },
 
   // ——— SMS ———
   'sms.renewalTemplateId': { group: 'sms', label: 'رقم قالب تذكير التجديد (Authentica)', help: 'يفعّل رسائل تذكير التجديد التلقائية قبل ٧ و٣ أيام ويوم الاستحقاق.', kind: 'digits', max: 20, public: false, default: () => process.env.AUTHENTICA_RENEWAL_TEMPLATE_ID ?? '' },

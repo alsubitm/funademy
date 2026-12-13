@@ -222,6 +222,19 @@ export function adSource(attr: Attribution | null): AdSource {
 }
 
 /**
+ * The remembered Google Ads click id and its kind (gclid first; gbraid/wbraid
+ * on iPhones). Saved with a trial booking on the site's own server so the
+ * booking can be reported to Google Ads by import file; no pixel is involved.
+ */
+export function googleClick(attr: Attribution | null): { id: string; type: 'gclid' | 'gbraid' | 'wbraid' } | null {
+  if (!attr) return null;
+  if (attr.gclid) return { id: attr.gclid, type: 'gclid' };
+  if (attr.gbraid) return { id: attr.gbraid, type: 'gbraid' };
+  if (attr.wbraid) return { id: attr.wbraid, type: 'wbraid' };
+  return null;
+}
+
+/**
  * Meta reads fbclid only from the current URL. If the visitor accepts the
  * notice on a later page, rebuild its first-party click cookie from the
  * remembered landing click id (documented format fb.1.<ms>.<fbclid>).

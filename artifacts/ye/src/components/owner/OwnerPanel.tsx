@@ -6,6 +6,7 @@ import { TextsView } from './TextsView';
 import { ReviewsView } from './ReviewsView';
 import { ProgramsView } from './ProgramsView';
 import { MediaSeoView } from './MediaSeoView';
+import { GoogleAdsImportCard } from './GoogleAdsImportCard';
 import { setAdminParams, useAdminParam } from '@/components/admin/useAdminQuery';
 import { BookingsTab } from '@/components/admin/BookingsTab';
 import { SlotsTab } from '@/components/admin/SlotsTab';
@@ -253,6 +254,8 @@ function DashboardView() {
           </div>
         )}
       </section>
+
+      <GoogleAdsImportCard />
 
       <section aria-labelledby="sec-todo">
         <h2 id="sec-todo" className="font-display font-bold text-[#101A38] mb-3">يحتاج متابعة</h2>

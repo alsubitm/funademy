@@ -20,6 +20,23 @@ export function parseBookingSource(raw: unknown): BookingSource | null {
   return { source, campaign: campaign || null, clickId: clickId || null };
 }
 
+export type GoogleClickType = 'gclid' | 'gbraid' | 'wbraid';
+export type GoogleClick = { id: string; type: GoogleClickType };
+const GOOGLE_CLICK_TYPES = new Set<string>(['gclid', 'gbraid', 'wbraid']);
+
+/**
+ * Validates the booking form's `googleClick` field ({ id, type }): the Google
+ * Ads click id saved with the booking for the Google Ads import file
+ * (lib/google-ads-import.ts). Anything odd is dropped, never an error.
+ */
+export function parseGoogleClick(raw: unknown): GoogleClick | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.type !== 'string' || !GOOGLE_CLICK_TYPES.has(r.type)) return null;
+  if (typeof r.id !== 'string' || !CLICK_ID_RE.test(r.id)) return null;
+  return { id: r.id, type: r.type as GoogleClickType };
+}
+
 /** Arabic names for the owner and staff screens. */
 const LABELS: Record<string, string> = {
   google_ads: 'إعلان جوجل',
