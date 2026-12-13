@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   answerWithOpenAI,
   deterministicGroundedAnswer,
+  normalizeCitations,
   OPENAI_CHAT_MODEL,
   validateGroundedAnswer,
 } from '@/lib/chat-openai';
@@ -48,7 +49,14 @@ describe('chat provider grounding authority', () => {
     expect(deterministicGroundedAnswer([], 'ar')).toBeNull();
   });
 
-  it('sends a valid request through the real OpenAI SDK with the managed model', async () => {
+  it('turns literal [source:id] citations from newer models into bare SOURCE ids', () => {
+    expect(normalizeCitations('Classes are Sunday. [source:faq:1]')).toBe('Classes are Sunday. [faq:1]');
+    expect(normalizeCitations('A [Source: faq:1] [source:policy:offer]')).toBe('A [faq:1] [policy:offer]');
+    expect(normalizeCitations('Classes are Sunday. [faq:1]')).toBe('Classes are Sunday. [faq:1]');
+    expect(validateGroundedAnswer(normalizeCitations('Classes are Sunday. [source:faq:1]'), sources)).toBe(true);
+  });
+
+  async function withFakeProvider(content: string, run: (body: () => Record<string, unknown> | null) => Promise<void>) {
     let requestBody: Record<string, unknown> | null = null;
     const server = createServer((request, response) => {
       let body = '';
@@ -64,11 +72,7 @@ describe('chat provider grounding authority', () => {
           object: 'chat.completion',
           created: 1,
           model: OPENAI_CHAT_MODEL,
-          choices: [{
-            index: 0,
-            finish_reason: 'stop',
-            message: { role: 'assistant', content: 'Classes are Sunday. [faq:1]' },
-          }],
+          choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
         }));
       });
     });
@@ -78,12 +82,27 @@ describe('chat provider grounding authority', () => {
       if (!address || typeof address === 'string') throw new Error('test_server_unavailable');
       process.env.AI_INTEGRATIONS_OPENAI_API_KEY = 'replit-managed-test';
       process.env.AI_INTEGRATIONS_OPENAI_BASE_URL = `http://127.0.0.1:${address.port}/v1`;
-
-      await expect(answerWithOpenAI('When are classes?', [], sources))
-        .resolves.toBe('Classes are Sunday. [faq:1]');
-      expect(requestBody).toMatchObject({ model: OPENAI_CHAT_MODEL });
+      await run(() => requestBody);
     } finally {
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
+  }
+
+  it('sends a valid request through the real OpenAI SDK with the managed model', async () => {
+    await withFakeProvider('Classes are Sunday. [faq:1]', async (body) => {
+      await expect(answerWithOpenAI('When are classes?', [], sources))
+        .resolves.toBe('Classes are Sunday. [faq:1]');
+      expect(body()).toMatchObject({ model: OPENAI_CHAT_MODEL });
+      const system = (body()!.messages as { content: string }[])[0].content;
+      expect(system).toContain('for example [faq:18]');
+      expect(system).not.toContain('[source:id]');
+    });
+  });
+
+  it('accepts an answer that cites as [source:id] (gpt-6.1 style) and returns bare ids', async () => {
+    await withFakeProvider('Classes are Sunday. [source:faq:1]', async () => {
+      await expect(answerWithOpenAI('When are classes?', [], sources))
+        .resolves.toBe('Classes are Sunday. [faq:1]');
+    });
   });
 });
