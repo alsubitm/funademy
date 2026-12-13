@@ -80,9 +80,10 @@ Contrast is measured for the "FunAdemy" name (WCAG; 4.5 or more passes for small
 | Gold / yellow | `#FFCA17` | **One-colour navy** | Navy | Navy | 11.2 | A gold kite on gold disappears |
 | Cyan | `#22DAFF` | Full colour | Navy | Navy | 10.2 | Blue "Ademy" is too weak here (3.9) |
 | Kraft cardboard | ≈ `#C8A46E` | **One-colour navy** | Navy | Navy | 7.3 | Kit boxes, paper bags |
-| Photos | — | Full colour on a **paper-white plate** (rounded corners, 94% opacity) | Navy | Blue | — | Small, in a corner, never over a face. On a calm dark area of a photo: one-colour white |
+| Photo with a calm area | — | **No plate needed.** Logo straight on the photo | Light area: navy | Light area: blue | — | Put it on the plain part (wall, sky, blurred background), away from faces. On a calm dark area use the dark version or one-colour white |
+| Photo busy everywhere | — | Full colour on a **paper-white plate** (rounded corners, 94% opacity) | Navy | Blue | — | Only when there is no calm spot. Small, in a corner, never over a face |
 
-**Not allowed:** mid greys, orange, red, green, pink or any colour outside the palette; gradients; the gold kite on gold or yellow; busy patterns; busy photos without the plate.
+**Not allowed:** mid greys, orange, red, green, pink or any colour outside the palette; gradients; the gold kite on gold or yellow; busy patterns; the logo on the busy part of a photo (faces, toys, patterns) without the plate.
 
 ### 4. Where the logo goes
 | Case | Version and lockup | Background | Size and placement |
@@ -114,7 +115,7 @@ The picture sheet shows these mistakes on paper-white only because it is our nor
 - Retype "FunAdemy" in another font, or write it in Arabic letters.
 - Add shadows, glows, 3D effects, outlines or sticker borders (the paper-white plate is the only allowed backing).
 - Put the dark version on a light background, or the gold kite on gold or yellow.
-- Crowd the clear space, place the logo over a child's face, or put it on a busy photo without the plate.
+- Crowd the clear space, place the logo over a child's face, or put it on the busy part of a photo without the plate. (Photos are fine: on a calm area the logo needs no plate.)
 - Use the animated logo in print, or the cap mark in ads.
 
 ## Never
