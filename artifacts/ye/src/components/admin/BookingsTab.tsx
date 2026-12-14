@@ -234,6 +234,21 @@ export function BookingsTab() {
                     <option value="absent">لم يحضر</option>
                   </select>
                 </label>
+                <label className="block text-xs font-bold text-[#5F6B92]">
+                  ملف استيراد إعلانات جوجل
+                  <select
+                    value={b.adImportExclusion ?? ''}
+                    disabled={savingId === b.id}
+                    onChange={(e) => void update(b.id, { adImportExclusion: e.target.value })}
+                    className="mt-1 w-full bg-[#F7FAFF] border border-[#DFE5F2] rounded-xl px-3 py-2 text-sm text-[#101A38]"
+                    data-testid={`select-booking-ads-import-${b.id}`}
+                  >
+                    <option value="">يُحتسب (حجز عادي)</option>
+                    <option value="cancelled">لا يُحتسب: ملغى</option>
+                    <option value="test">لا يُحتسب: حجز اختبار</option>
+                    <option value="staff">لا يُحتسب: حجز من الموظفين</option>
+                  </select>
+                </label>
               </div>
             </div>
 

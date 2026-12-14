@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { csvCell } from '@/lib/csv';
 import { requireAdmin } from '../guard';
 import { bookingFilter, listPage, pageRows, paidTrial } from '@/lib/admin-list-query';
+import { isExclusion } from '@/lib/google-ads-import';
 
 export const dynamic = 'force-dynamic';
 
@@ -218,13 +219,17 @@ export async function PATCH(req: NextRequest) {
   const assignedTo = b?.assignedTo == null ? undefined : String(b.assignedTo).trim();
   const followUpAt = b?.followUpAt == null ? undefined : new Date(String(b.followUpAt));
   const retryCommunicationId = b?.retryCommunicationId == null ? undefined : Number(b.retryCommunicationId);
+  // Keep a cancelled, test or staff booking out of the Google Ads import file ('' or null = include again).
+  const hasExclusion = b != null && typeof b === 'object' && 'adImportExclusion' in b;
+  const adImportExclusion = hasExclusion ? (b.adImportExclusion === '' || b.adImportExclusion == null ? null : b.adImportExclusion) : undefined;
   if (
     !id ||
     (status !== undefined && !['new', 'contacted', 'enrolled'].includes(status)) ||
     (trialAttendance !== undefined && !['pending', 'present', 'absent'].includes(trialAttendance)) ||
     (assignedTo !== undefined && (!assignedTo || assignedTo.length > 80)) ||
     (followUpAt !== undefined && Number.isNaN(followUpAt.getTime())) ||
-    (retryCommunicationId !== undefined && !Number.isInteger(retryCommunicationId))
+    (retryCommunicationId !== undefined && !Number.isInteger(retryCommunicationId)) ||
+    (adImportExclusion != null && !isExclusion(adImportExclusion))
   ) {
     return NextResponse.json({ error: 'validation' }, { status: 400 });
   }
@@ -259,6 +264,7 @@ export async function PATCH(req: NextRequest) {
         : {}),
       ...(assignedTo !== undefined ? { assignedTo } : {}),
       ...(followUpAt !== undefined ? { followUpAt } : {}),
+      ...(adImportExclusion !== undefined ? { adImportExclusion: adImportExclusion as string | null } : {}),
     },
   });
   return NextResponse.json({ booking });

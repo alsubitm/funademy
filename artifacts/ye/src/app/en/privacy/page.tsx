@@ -73,8 +73,10 @@ export default function PrivacyPageEn() {
         converted into an unreadable code (a SHA-256 hash) so TikTok can match the booking to its ad. If you choose &ldquo;No thanks&rdquo;, the Meta, Snapchat and TikTok tools never load, and Google&apos;s tag (Google Analytics) runs only in its privacy mode: no cookies and no ad data, just anonymous signals (including an anonymous signal when a free trial is booked). We keep only the details of the ad
         campaign or website you arrived from (and the ad&apos;s click reference) on your device, for 90 days.
         When you book a free trial, we save with the booking how you found us (for example &ldquo;Google ad&rdquo;, &ldquo;Google search&rdquo; or
-        &ldquo;Instagram&rdquo;) and the campaign name, so we can see which ads actually help families; the ad&apos;s click reference is saved
-        with the booking only if you agreed to the cookie notice.
+        &ldquo;Instagram&rdquo;) and the campaign name, so we can see which ads actually help families.
+        When you book a free trial after clicking a Google ad, we save the ad&apos;s click reference with the booking and send it to Google
+        with the booking time only, to measure the ad. We never send your name, phone number or your child&apos;s details. We do not send
+        it if you chose &ldquo;No thanks&rdquo; on the cookie notice.
       </p>
       <p>
         We also count page visits and anonymous steps (such as booking a free trial or completing a payment) with a
