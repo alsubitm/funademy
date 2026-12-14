@@ -44,26 +44,25 @@ const row = (over: Partial<ImportBooking>): ImportBooking => ({
 });
 
 describe('file format (Google Ads "conversions from clicks")', () => {
-  it('time zone row, fixed headers, one click-id column per row, Riyadh time with offset', () => {
+  it('header row first, fixed headers, one click-id column per row, Riyadh time with offset', () => {
     const csv = buildImportCsv([
       { clickId: 'Cj0KCQ-abc_1.2', type: 'gclid', at: new Date('2026-12-10T21:30:05Z') },
       { clickId: '0AAAAAgbraid', type: 'gbraid', at: new Date('2026-12-11T08:00:00Z') },
       { clickId: 'wbraidXYZ', type: 'wbraid', at: new Date('2026-12-12T00:00:00Z') },
     ]);
     expect(csv.split('\r\n')).toEqual([
-      'Parameters:TimeZone=Asia/Riyadh',
       'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time',
-      'Cj0KCQ-abc_1.2,,,Trial booked (site import),2026-12-11 00:30:05+0300',
-      ',0AAAAAgbraid,,Trial booked (site import),2026-12-11 11:00:00+0300',
-      ',,wbraidXYZ,Trial booked (site import),2026-12-12 03:00:00+0300',
+      'Cj0KCQ-abc_1.2,,,Trial booked (site import),2026-12-11 00:30:05+03:00',
+      ',0AAAAAgbraid,,Trial booked (site import),2026-12-11 11:00:00+03:00',
+      ',,wbraidXYZ,Trial booked (site import),2026-12-12 03:00:00+03:00',
       '',
     ]);
     expect(CONVERSION_NAME).toBe('Trial booked (site import)');
-    expect(riyadhTime(new Date('2026-01-01T00:00:00Z'))).toBe('2026-01-01 03:00:00+0300');
+    expect(riyadhTime(new Date('2026-01-01T00:00:00Z'))).toBe('2026-01-01 03:00:00+03:00');
   });
 
-  it('an empty file still has the time zone row and headers', () => {
-    expect(buildImportCsv([])).toBe('Parameters:TimeZone=Asia/Riyadh\r\nGoogle Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time\r\n');
+  it('an empty file still has the header row', () => {
+    expect(buildImportCsv([])).toBe('Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time\r\n');
   });
 
   it('has no column for personal details, value or currency', () => {
@@ -208,7 +207,7 @@ describe('database file, feed and owner download', () => {
     const lines = ours(csv).sort();
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(new RegExp(`^,,${RUN}-noanswer,Trial booked`));
-    expect(lines[1]).toMatch(new RegExp(`^${RUN}-consented,,,Trial booked \\(site import\\),\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\+0300$`));
+    expect(lines[1]).toMatch(new RegExp(`^${RUN}-consented,,,Trial booked \\(site import\\),\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\+03:00$`));
     expect(csv).not.toMatch(/Secret|parent@example|\+9665|SecretChild|2017/);
   });
 
@@ -277,7 +276,8 @@ describe('database file, feed and owner download', () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toMatch(/^text\/csv/);
     const text = await ok.text();
-    expect(text.startsWith('Parameters:TimeZone=Asia/Riyadh\r\n')).toBe(true);
+    expect(text.startsWith('Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time\r\n')).toBe(true);
+    expect(text).not.toContain('Parameters:');
     expect(ours(text)).toHaveLength(2);
   });
 
@@ -292,7 +292,9 @@ describe('database file, feed and owner download', () => {
     });
     const file = await ownerGET(new NextRequest('http://test.local/svc/owner/google-ads-import?format=csv'));
     expect(file.headers.get('content-disposition')).toMatch(/^attachment; filename="google-ads-trial-bookings-\d{4}-\d{2}-\d{2}\.csv"$/);
-    expect(ours(await file.text())).toHaveLength(2);
+    const fileText = await file.text();
+    expect(fileText.split('\r\n')[0]).toBe('Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time');
+    expect(ours(fileText)).toHaveLength(2);
     owner.signedIn = false;
     expect((await ownerGET(new NextRequest('http://test.local/svc/owner/google-ads-import?format=csv'))).status).toBe(401);
   });

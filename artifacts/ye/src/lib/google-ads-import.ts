@@ -5,9 +5,10 @@
  * never counted. This file reports every confirmed trial booking that carries
  * a Google click id (gclid, or gbraid/wbraid on iPhones) back to Google Ads.
  *
- * Format (Google Ads Help 7014069, checked Dec 2026): a `Parameters:TimeZone=`
- * row, then fixed headers, one row per conversion; conversion time
- * `yyyy-MM-dd HH:mm:ss+z`. Each row fills exactly one click-id column.
+ * Format: the first line is the header row (Google Ads Data Manager reads the
+ * first line as headers, so there is no legacy `Parameters:TimeZone=` line),
+ * one row per conversion; conversion time `yyyy-MM-dd HH:mm:ss+03:00`, so every
+ * value carries its own Riyadh offset. Each row fills exactly one click-id column.
  *
  * The file holds NO personal details: only the click id, the conversion name
  * and the conversion time. Trials are free, so no value or currency.
@@ -23,7 +24,6 @@ import { GOOGLE_ADS_IMPORT_OPTIONS } from '@/lib/site-settings-defs';
 
 /** Must match the conversion action's name in Google Ads exactly. */
 export const CONVERSION_NAME = 'Trial booked (site import)';
-export const TIME_ZONE = 'Asia/Riyadh';
 /** Riyadh has no daylight saving time: always UTC+3. */
 const RIYADH_OFFSET_MS = 3 * 60 * 60_000;
 /** Google accepts click conversions up to 90 days after the click. */
@@ -78,10 +78,10 @@ export type ImportBooking = {
 };
 export type ImportRow = { clickId: string; type: GoogleClickType; at: Date };
 
-/** `yyyy-MM-dd HH:mm:ss+0300` in Riyadh time. */
+/** `yyyy-MM-dd HH:mm:ss+03:00` in Riyadh time. */
 export function riyadhTime(d: Date): string {
   const iso = new Date(d.getTime() + RIYADH_OFFSET_MS).toISOString();
-  return `${iso.slice(0, 10)} ${iso.slice(11, 19)}+0300`;
+  return `${iso.slice(0, 10)} ${iso.slice(11, 19)}+03:00`;
 }
 
 /**
@@ -111,7 +111,7 @@ export function selectRows(bookings: ImportBooking[], mode: InclusionMode, now: 
 }
 
 export function buildImportCsv(rows: ImportRow[]): string {
-  const lines = [`Parameters:TimeZone=${TIME_ZONE}`, HEADERS.join(',')];
+  const lines: string[] = [HEADERS.join(',')];
   for (const r of rows) {
     lines.push([
       r.type === 'gclid' ? r.clickId : '',
