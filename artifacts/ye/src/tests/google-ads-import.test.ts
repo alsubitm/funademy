@@ -32,6 +32,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PrivacyAr from '@/app/(ar)/privacy/page';
 import PrivacyEn from '@/app/en/privacy/page';
 import { GET as feedGET } from '@/app/(ar)/svc/google-ads/conversions/route';
+import { GET as feedCsvGET } from '@/app/(ar)/svc/google-ads/conversions.csv/route';
 import { GET as ownerGET } from '@/app/(ar)/svc/owner/google-ads-import/route';
 import { PATCH as adminPATCH } from '@/app/(ar)/svc/admin/bookings/route';
 
@@ -229,6 +230,30 @@ describe('database file, feed and owner download', () => {
     headers: { 'x-forwarded-for': `10.77.0.${Math.floor(Math.random() * 200) + 1}`, ...(auth ? { authorization: auth } : {}) },
   });
   const basic = (u: string, p: string) => `Basic ${Buffer.from(`${u}:${p}`).toString('base64')}`;
+  const csvReq = (auth?: string) => new NextRequest('http://test.local/svc/google-ads/conversions.csv', {
+    headers: { 'x-forwarded-for': `10.78.0.${Math.floor(Math.random() * 200) + 1}`, ...(auth ? { authorization: auth } : {}) },
+  });
+
+  it('the ".csv" address (for Google Ads Data Manager) is off without secrets, needs the password, and serves the same file', async () => {
+    delete process.env.GOOGLE_ADS_FEED_USERNAME;
+    delete process.env.GOOGLE_ADS_FEED_PASSWORD;
+    expect((await feedCsvGET(csvReq(basic('', '')))).status).toBe(404);
+    process.env.GOOGLE_ADS_FEED_USERNAME = 'gads-user';
+    process.env.GOOGLE_ADS_FEED_PASSWORD = 'pa:ss-word';
+    for (const auth of [undefined, basic('gads-user', 'wrong'), basic('other', 'pa:ss-word')]) {
+      const res = await feedCsvGET(csvReq(auth));
+      expect(res.status).toBe(401);
+      expect(res.headers.get('www-authenticate')).toMatch(/^Basic /);
+      expect(await res.text()).not.toContain(RUN);
+    }
+    const viaCsv = await feedCsvGET(csvReq(basic('gads-user', 'pa:ss-word')));
+    const plainPath = await feedGET(feedReq(basic('gads-user', 'pa:ss-word')));
+    expect(viaCsv.status).toBe(200);
+    expect(viaCsv.headers.get('content-type')).toMatch(/^text\/csv/);
+    const text = await viaCsv.text();
+    expect(ours(text)).toHaveLength(2);
+    expect(text).toBe(await plainPath.text());
+  });
 
   it('feed stays off (404) when the secrets are not set', async () => {
     delete process.env.GOOGLE_ADS_FEED_USERNAME;
@@ -263,7 +288,7 @@ describe('database file, feed and owner download', () => {
     expect(await summary.json()).toMatchObject({
       mode: 'not_declined', modeLabel: 'الجميع ما عدا من ضغط «لا، شكراً»',
       modeExplain: 'يشمل من وافق على إشعار ملفات الارتباط ومن لم يُجب عليه، ويستبعد من ضغط «لا، شكراً».', windowDays: 90,
-      conversionName: 'Trial booked (site import)', feed: { enabled: false, path: '/svc/google-ads/conversions' },
+      conversionName: 'Trial booked (site import)', feed: { enabled: false, path: '/svc/google-ads/conversions.csv' },
     });
     const file = await ownerGET(new NextRequest('http://test.local/svc/owner/google-ads-import?format=csv'));
     expect(file.headers.get('content-disposition')).toMatch(/^attachment; filename="google-ads-trial-bookings-\d{4}-\d{2}-\d{2}\.csv"$/);

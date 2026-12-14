@@ -13,7 +13,8 @@
  * and the conversion time. Trials are free, so no value or currency.
  *
  * Used by the owner panel download (/svc/owner/google-ads-import) and the
- * password-protected feed Google Ads fetches on a schedule (/svc/google-ads/conversions).
+ * password-protected feed Google Ads fetches on a schedule (/svc/google-ads/conversions.csv,
+ * also served without the extension).
  */
 import { prisma } from '@/lib/db';
 import { getSiteSettings } from '@/lib/site-settings';
@@ -154,5 +155,9 @@ export function feedCredentials(env: NodeJS.ProcessEnv = process.env): { usernam
   return username && password ? { username, password } : null;
 }
 
-export const FEED_PATH = '/svc/google-ads/conversions';
+/**
+ * The feed address shown to the owner. Google Ads Data Manager requires a .csv
+ * or .tsv extension; /svc/google-ads/conversions (no extension) serves the same file.
+ */
+export const FEED_PATH = '/svc/google-ads/conversions.csv';
 export const csvFileName = (now: Date) => `google-ads-trial-bookings-${riyadhTime(now).slice(0, 10)}.csv`;
