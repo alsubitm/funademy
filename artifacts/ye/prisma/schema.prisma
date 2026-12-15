@@ -179,6 +179,19 @@ model Booking {
   // Ad click id (gclid/gbraid/wbraid/ttclid/ScCid/fbclid), only when the visitor
   // accepted the cookie notice: lets real enrollments be reported to the ad platform.
   adClickId        String?
+  // Google Ads import (lib/google-ads-import.ts, Dec 2026): the Google click id
+  // (gclid, or gbraid/wbraid on iPhones) kept server-side with the booking
+  // whatever the cookie choice, so confirmed trials can be reported back to
+  // Google Ads by file. Never personal data. Null before Dec 2026.
+  googleClickId     String?
+  googleClickIdType String? // gclid | gbraid | wbraid
+  // The visitor's cookie-notice answer when booking (fa_consent cookie):
+  // accepted | declined ("No thanks") | none (never answered).
+  // Null = not recorded (bookings before Dec 2026), treated as "none".
+  adConsentChoice   String?
+  // Staff marks a booking that must not be reported to Google Ads:
+  // cancelled | test | staff. Null = a normal booking.
+  adImportExclusion String?
   createdAt        DateTime        @default(now())
   communications   TrialCommunication[]
   conversionItem   PaymentItem?    @relation("TrialConversion")

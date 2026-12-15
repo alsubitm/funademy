@@ -9,6 +9,7 @@ import Link from 'next/link';
 import './page.css';
 import { Program, ScheduleSlot } from '@prisma/client';
 import { ProgramPricing } from './ProgramPricing';
+import { BricksChallengeFaq } from './BricksChallengeFaq';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
 
 type ProgWithSlots = Program & { slots: ScheduleSlot[] };
@@ -166,6 +167,7 @@ export function ProgramDetail({
                 </ul>
               </div>
             )}
+            {lang === 'ar' && program.slug === 'bricks-challenge' && <BricksChallengeFaq />}
           </div>
 
           <div className="prog-sidebar">

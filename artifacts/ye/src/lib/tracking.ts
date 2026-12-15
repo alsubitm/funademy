@@ -65,16 +65,19 @@ export function getConsent(): Consent | null {
 
 /**
  * Mirrors the cookie choice (and a remembered TikTok click id) into first-party
- * cookies so the server can honour it for server-side events (lib/tiktok-events.ts).
- * Cleared on "No thanks" or a reset.
+ * cookies so the server can honour it for server-side events (lib/tiktok-events.ts)
+ * and record the answer with a booking (lib/google-ads-import.ts).
+ * "granted" or "denied" ("No thanks"); cleared when unanswered or reset.
+ * Server code must treat only "granted" as consent.
  */
 export function syncServerConsent(): void {
   if (typeof document === 'undefined') return;
   try {
-    const granted = getConsent() === 'granted';
+    const consent = getConsent();
+    const granted = consent === 'granted';
     const age = 180 * 24 * 60 * 60;
-    document.cookie = granted
-      ? `${CONSENT_KEY}=granted; path=/; max-age=${age}; SameSite=Lax; Secure`
+    document.cookie = consent
+      ? `${CONSENT_KEY}=${consent}; path=/; max-age=${age}; SameSite=Lax; Secure`
       : `${CONSENT_KEY}=; path=/; max-age=0; SameSite=Lax; Secure`;
     const ttclid = granted ? getAttribution()?.ttclid : undefined;
     document.cookie = ttclid && /^[A-Za-z0-9._-]{1,200}$/.test(ttclid)
@@ -219,6 +222,19 @@ export function adSource(attr: Attribution | null): AdSource {
   } else if (attr.fbclid) source = 'facebook_instagram';
   else if (attr.ref) source = referrerSource(attr.ref);
   return { source, ...(campaign ? { campaign } : {}), ...(clickId ? { clickId } : {}) };
+}
+
+/**
+ * The remembered Google Ads click id and its kind (gclid first; gbraid/wbraid
+ * on iPhones). Saved with a trial booking on the site's own server so the
+ * booking can be reported to Google Ads by import file; no pixel is involved.
+ */
+export function googleClick(attr: Attribution | null): { id: string; type: 'gclid' | 'gbraid' | 'wbraid' } | null {
+  if (!attr) return null;
+  if (attr.gclid) return { id: attr.gclid, type: 'gclid' };
+  if (attr.gbraid) return { id: attr.gbraid, type: 'gbraid' };
+  if (attr.wbraid) return { id: attr.wbraid, type: 'wbraid' };
+  return null;
 }
 
 /**

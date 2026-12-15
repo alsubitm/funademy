@@ -23,9 +23,9 @@ export async function GET() {
   return json({
     groups: SETTING_GROUPS,
     settings: SETTING_KEYS.map((key) => {
-      const d = SETTING_DEFS[key] as { group: string; label: string; help?: string; kind: string; min?: number; max?: number };
+      const d = SETTING_DEFS[key] as { group: string; label: string; help?: string; kind: string; min?: number; max?: number; options?: readonly { value: string; label: string }[] };
       return {
-        key, group: d.group, label: d.label, help: d.help ?? null, kind: d.kind, min: d.min ?? null, max: d.max ?? null,
+        key, group: d.group, label: d.label, help: d.help ?? null, kind: d.kind, min: d.min ?? null, max: d.max ?? null, options: d.options ?? null,
         value: values[key], default: defaults[key], changedAt: changedAt.get(key) ?? null,
       };
     }),
