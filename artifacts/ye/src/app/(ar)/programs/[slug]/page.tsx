@@ -20,8 +20,12 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const ogImage = ogImageUrl(program.coverImageUrl);
   // Subject, ages, "live online" and the free trial: what parents search for (lib/program-seo.ts).
   const { title, description } = programSeo(program, 'ar');
+  const absoluteTitle = slug === 'bricks-challenge'
+    ? 'دورة بناء وهندسة بالمكعبات للأطفال ٦–١٠ سنوات | Bricks Challenge'
+    : undefined;
+  const socialTitle = absoluteTitle ?? `${title} — FunAdemy`;
   return buildPageMetadata({
-    title,
+    title: absoluteTitle ? { absolute: absoluteTitle } : title,
     description,
     alternates: {
       canonical: `${base}/programs/${slug}`,
@@ -34,14 +38,14 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
     openGraph: {
       type: 'website',
       locale: 'ar_SA',
-      title: `${title} — FunAdemy`,
+      title: socialTitle,
       description,
       images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: 'summary_large_image',
       site: '@funademy',
-      title: `${title} — FunAdemy`,
+      title: socialTitle,
       description,
       images: [ogImage],
     },
