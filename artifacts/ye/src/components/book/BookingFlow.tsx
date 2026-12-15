@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { trackTrialStep } from '@/lib/analytics';
 import { adSource, getAttribution, getConsent, googleClick, track } from '@/lib/tracking';
 import { bookDict } from '@/app/(ar)/book/dict';
 import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
@@ -71,6 +72,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
   const { waLink } = useContact();
   const d = bookDict[lang];
   const [step, setStep] = useState<Step>(1);
+  const milestones = useRef(new Set<string>());
   const [programId, setProgramId] = useState<number | null>(() => {
     if (preselectProgramSlug) {
       const p = programs.find((p) => p.slug === preselectProgramSlug);
@@ -172,6 +174,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
   const submitBooking = (fam: Family) => {
     if (submitting.current || !selectedProgram || !selectedSlot) return;
     submitting.current = true;
+    trackTrialStep(milestones.current, 'trial_submitted', lang, selectedProgram.slug, format);
     setError('');
     startTransition(async () => {
       try {
@@ -234,23 +237,27 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     setError('');
     if (step === 1) {
       if (!selectedProgram) return setError(d.valError);
+      trackTrialStep(milestones.current, 'trial_program_selected', lang, selectedProgram.slug);
       if (!format || !formats.includes(format)) setFormat(formats.length === 1 ? formats[0] : null);
       return go(2);
     }
     if (step === 2) {
       if (!format || !formats.includes(format)) return setError(d.valError);
+      if (selectedProgram) trackTrialStep(milestones.current, 'trial_format_selected', lang, selectedProgram.slug, format);
       if (selectedSlot && selectedSlot.format !== format) setSlotId(null);
       return go(3);
     }
     if (step === 3) {
       if (!selectedSlot) return setError(d.valError);
       if (selectedSlot.format !== format || !isBookable(selectedSlot)) return setError(d.slotUnavailable);
+      if (selectedProgram) trackTrialStep(milestones.current, 'trial_slot_selected', lang, selectedProgram.slug, format);
       return go(4);
     }
     if (step === 4) {
       setValidationAttempted(true);
       const problem = detailsProblem();
       if (problem) return setError(problem);
+      if (selectedProgram) trackTrialStep(milestones.current, 'trial_details_validated', lang, selectedProgram.slug, format);
       if (family) return submitBooking(family);
       return go(5);
     }

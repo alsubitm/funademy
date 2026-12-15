@@ -24,3 +24,15 @@ export function trackEvent(name: string, data?: AnalyticsData): void {
     // Analytics must never break the site.
   }
 }
+
+type TrialStep = 'trial_program_selected' | 'trial_format_selected' | 'trial_slot_selected' | 'trial_details_validated' | 'trial_submitted';
+
+/** Count each milestone once per booking flow, even on backtracking or retries. */
+export function trackTrialStep(
+  seen: Set<string>, step: TrialStep, lang: 'ar' | 'en', program: string,
+  format: 'online' | 'in_person' | null = null,
+): void {
+  if (seen.has(step)) return;
+  seen.add(step);
+  trackEvent(step, { lang, program: program.slice(0, 60), ...(format ? { format } : {}) });
+}

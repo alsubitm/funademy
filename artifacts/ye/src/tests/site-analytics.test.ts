@@ -3,7 +3,7 @@
  * anonymously even without ad consent, purchases once, and no personal data.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { trackEvent } from '@/lib/analytics';
+import { trackEvent, trackTrialStep } from '@/lib/analytics';
 import { ATTR_KEY, track } from '@/lib/tracking';
 
 class MemoryStorage {
@@ -30,6 +30,25 @@ afterEach(() => {
 });
 
 describe('site analytics events', () => {
+  it('counts trial milestones once per flow with only public program, language and format', () => {
+    const seen = new Set<string>();
+    trackTrialStep(seen, 'trial_program_selected', 'ar', 'galileo');
+    for (const step of ['trial_format_selected', 'trial_slot_selected', 'trial_details_validated', 'trial_submitted'] as const) {
+      trackTrialStep(seen, step, 'ar', 'galileo', 'online');
+      trackTrialStep(seen, step, 'ar', 'galileo', 'online');
+    }
+    trackTrialStep(new Set(), 'trial_program_selected', 'en', 'galileo');
+    const props = { lang: 'ar', program: 'galileo', format: 'online' };
+    expect(umami.track.mock.calls).toEqual([
+      ['trial_program_selected', { lang: 'ar', program: 'galileo' }],
+      ['trial_format_selected', props],
+      ['trial_slot_selected', props],
+      ['trial_details_validated', props],
+      ['trial_submitted', props],
+      ['trial_program_selected', { lang: 'en', program: 'galileo' }],
+    ]);
+  });
+
   it('is a safe no-op without the tracker or when it throws', () => {
     delete (window as { umami?: unknown }).umami;
     expect(() => trackEvent('x')).not.toThrow();
