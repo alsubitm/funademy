@@ -16,6 +16,7 @@ vi.mock('@/lib/db', () => ({ prisma: { program: { findMany: async () => { throw 
 
 import { GUIDES, GUIDE_SLUGS, priceFacts } from '@/lib/guides';
 import { GuidePage, guideMetadata } from '@/components/guides/GuidePage';
+import { BricksChallengeFaq } from '@/app/(ar)/programs/[slug]/BricksChallengeFaq';
 import { programSeo } from '@/lib/program-seo';
 import { organizationSchema, socialProfiles } from '@/lib/org-schema';
 import { languagePair } from '@/app/sitemap';
@@ -61,6 +62,20 @@ describe('search landing pages', () => {
     expect(String(m.alternates?.canonical)).toMatch(/\/en\/online-classes-for-kids$/);
     expect(Object.keys(m.alternates?.languages ?? {})).toEqual(['x-default', 'ar-SA', 'en-SA']);
   });
+});
+
+it('renders five Bricks Challenge answers matching FAQPage, including owner pricing and programme links', async () => {
+  const html = renderToStaticMarkup(await BricksChallengeFaq());
+  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
+  const visible = [...html.matchAll(/<summary>(.*?)<\/summary><p>(.*?)<\/p>/g)];
+  expect(visible).toHaveLength(5);
+  expect(visible[2][2]).toBe('١٥٠٠ ريال شهرياً شاملة الضريبة. الشهر الأول ٢١٠٠ ريال لأنه يشمل الطقم والتوصيل، وللإخوة خصم ١٥٪ على رسوم الحصص.');
+  expect(visible[4][2]).toContain('href="/programs/galileo-technic">Galileo Technic</a>');
+  expect(visible[4][2]).toContain('href="/programs/algoplay">AlgoPlay</a>');
+  expect(schema['@type']).toBe('FAQPage');
+  expect(schema.mainEntity).toEqual(visible.map(([, name, answer]) => ({
+    '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer.replace(/<[^>]+>/g, '') },
+  })));
 });
 
 describe('programme Google titles', () => {
