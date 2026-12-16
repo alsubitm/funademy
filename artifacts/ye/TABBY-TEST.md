@@ -36,3 +36,17 @@ Test only. The script returned **Not registered → registered → Registered**.
 | Release uncaptured authorization | Could not complete | N/A | Not attempted; no authorization approved. |
 | Arabic/mobile success, rejection, cancellation and Learn more / View options popups | Could not complete | N/A | Not attempted after the stop condition. |
 | Plan comparison | Passed (observation only) | Not recorded | For SAR 1,950.00 the widget advertised from SAR 110.77/month, up to 24 payments. Hosted checkout showed 4 payments by default (SAR 493.10/month displayed, including SAR 5.62 monthly processing fee) and a 3-payment option. No 24-payment option was shown. |
+
+## Workspace QA attempt 2 — 2026-12-16
+
+Direct preview `POST /svc/tabby-test` recorded the UUID before navigation. The browser used the returned hosted URL and the published English success fixture. No code changes. All amounts are test SAR.
+
+| Item | Result | Tabby payment ID | Amount / evidence |
+|---|---|---|---|
+| Temporary webhook registration and cleanup | Passed | N/A | Script: Not registered → register → Registered → remove → Not registered. |
+| Authorization and one full capture | Passed | `01a27df6-7ea0-874b-bf15-92d65037186b` | Read-only Tabby API observations (UTC): 08:27:30 CREATED; 08:28:17 AUTHORIZED with no captures; 08:28:24 CLOSED with exactly one capture of 1,950.00 and no refunds. |
+| Close before return and confirm webhook HTTP 200 | Could not complete | `01a27df6-7ea0-874b-bf15-92d65037186b` | Hosted success redirected before the tab-close action. Preview logs show the success return and ordinary status POST, not a POST to `/svc/tabby-test?webhook=1`. Cannot attribute the 1,950.00 capture to a webhook. Stopped here. |
+| Single full refund | Could not complete | `01a27df6-7ea0-874b-bf15-92d65037186b` | Not attempted after stop; 0.00 refunded of 1,950.00. |
+| Release uncaptured authorization | Could not complete | N/A | No further test order created. |
+| Arabic/mobile success, rejection, cancellation and both popups | Could not complete | N/A | Not attempted after stop. |
+| Plan comparison | Observed | `01a27df6-7ea0-874b-bf15-92d65037186b` | Widget: from 110.77/month, up to 24 payments. Hosted default: four payments, 493.10/month displayed including 5.62 monthly processing fee. |
