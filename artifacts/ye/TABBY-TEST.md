@@ -12,12 +12,33 @@ The programme preview quotes monthly tuition. The enrollment cart links to a syn
 
 No automatic registration: a workspace URL can change, and registration sends merchant-wide test events. From `artifacts/ye` on the approved, reachable QA workspace, use `NODE_ENV=development pnpm exec tsx scripts/tabby-test-webhook.ts check`, then replace `check` with `register` and check again. The script uses the Saudi v1 webhook API and a dedicated authentication header for `/svc/tabby-test?webhook=1`. Use `remove` before retiring the workspace or rotating keys. Do not leave a disposable fork registered. Without registration, the return page verifies and captures, but closing the browser before returning can leave an authorization uncaptured.
 
+## Mobile QA — 16 December 2026
+
+Before browser testing, Tabby's Saudi [widget service](https://checkout.tabby.sa/widgets/api/web) returned these offers for the configured **test merchant** (SAR, monthly). Each cell is the advertised installment **/ total fees** for that plan, not the amount due to FunAdemy. Compare the cart with the principal, not with rounded installments multiplied by their count.
+
+| Payments | 1,380 principal | 2,622 principal | 1,950 principal |
+|---|---:|---:|---:|
+| 3 | 460 / 0 | 874 / 0 | 650 / 0 |
+| 4 | 348.97 / 15.87 | 663.04 / 30.15 | 493.10 / 22.42 |
+| 6 | 245.84 / 95.03 | 467.11 / 180.66 | 347.39 / 134.34 |
+| 8 | 192.23 / 157.84 | 365.24 / 299.92 | 271.63 / 223.05 |
+| 12 | 134.89 / 238.66 | 256.30 / 453.60 | 190.61 / 337.30 |
+| 24 | 78.39 / 501.36 | 148.95 / 952.80 | 110.77 / 708.46 |
+
+Tabby's [checkout API](https://docs.tabby.sa/api-reference/checkout/session-payload-model) returned a test schedule with two future payments of 460 or 874 respectively for the success buyer at 1,380 and 2,622, consistent with three payments including the initial payment. The earlier hosted four-payment observation was a different session. Widget offers are **not** approval for every buyer, confirmation of live merchant terms or a guarantee of the hosted options.
+
+### Browser results (390 × 844 viewport, not a physical device)
+
+- **Product:** `/enroll` (Arabic RTL) and `/en/enroll` (English LTR), signed out. Learn more opened all six offers at 1,380. Internal scrolling reached Continue shopping without moving the underlying page. X dismissed both.
+- **Cart:** signed in with two test children, same online run, no kit. Adding the sibling or removing them initially blanked the widget until reload, despite correct totals. After remounting the widget per quote, both languages passed without reloading: 1,380 → 2,760 − 138 sibling discount = 2,622 → 1,380 → empty. One widget at each non-empty step. Opened and closed the popup each time: three-payment amounts 460 → 874 → 460 and 24-payment amounts 78.39 → 148.95 → 78.39. Empty cart removed both widget and test link.
+- **Test checkout:** followed the cart link with `amount=2622.00` and matching `lang` in both languages. Promo Learn more and Card View options opened and closed with the expected 874 and 148.95 endpoints. No order or charge. English checkout content was LTR inside an Arabic RTL document. The floating chat control could overlap cart controls at this width, notably Arabic Remove.
+
 ## [Checklist](https://docs.tabby.sa/pay-in-4-custom-integration/full-testing-checklist) — not submitted
 
 | Area | Evidence and outstanding QA |
 |---|---|
 | Keys and environment | Test key guards, server-only secret, minimal public configuration, Saudi host, v2 payments. Automated tests reject live keys and deployments. Recheck network traffic in the final QA environment. |
-| Product, cart, checkout | Official Saudi Promo and Card scripts, SAR to two decimals and AR/EN. Checked Arabic programme and test checkout, English checkout. The widget required an origin referrer. Verify Learn more / View options popups, signed-in cart additions/removals and mobile widths in both languages. Confirm plans with Tabby: the widget can advertise up to 24 months; the tested hosted plan was four payments. |
+| Product, cart, checkout | Official Saudi Promo and Card scripts, SAR to two decimals and AR/EN. Keep the origin referrer. Both languages passed mobile popup and signed-in cart checks above. Test offers confirmed via Tabby’s widget API; live merchant terms not assessed. |
 | Eligibility and placement | Test API accepted success and hosted-rejection fixtures; pre-scoring rejection disabled placement. Full session only on click, same-window redirect, fresh signed order per attempt. No reusable checkout URL saved. Verify repeated-account history, checkout expiry and cart clearing only if implementing live enrollment. |
 | Hosted flows | Browser verified success at SAR 1,950 with full capture, pre-scoring reject, hosted reject and cancellation. Both unsuccessful hosted flows showed zero captured. Repeat on Arabic and mobile. |
 | Verification and webhooks | Handler authenticates and retrieves authoritative state before acting. Automated tests cover lost return, duplicate and late callbacks, wrong identity/amount/currency and timeout retry with the same reference. **Pending on registered QA host:** authorize and close tab before redirect, verify authorized → authorized with full capture → closed and HTTP 200 delivery. Confirm in merchant dashboard. |

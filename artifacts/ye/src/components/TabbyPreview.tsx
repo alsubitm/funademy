@@ -34,7 +34,13 @@ export function loadTabbyWidget(card: boolean): Promise<Widget> {
   return loading;
 }
 
-export function TabbyPreview({ amount, lang, source }: Props) {
+export function TabbyPreview(props: Props) {
+  // Tabby retains its render root. Reusing a cleared container on a price
+  // change leaves the preview blank, so give each quote a fresh mount.
+  return <TabbyQuote key={`${props.source}:${props.lang}:${props.amount}`} {...props} />;
+}
+
+function TabbyQuote({ amount, lang, source }: Props) {
   const [cfg, setConfig] = useState<Config | null>(null);
   const [failed, setFailed] = useState(false);
   const id = 'tabby-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
