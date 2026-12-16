@@ -73,3 +73,17 @@ Preview only, published Tabby test fixtures. Each new checkout used a direct `PO
 | E — Remove temporary webhook | Passed | N/A | Removed via the registration script; final check: Not registered. |
 
 Mobile checks used a 390 × 844 browser viewport, not physical devices. Final provider reads at 08:53:18–20 confirmed all ten IDs: two releases, four fully refunded captures, two rejections and two expirations. No open authorizations or unrefunded captures. No live fulfillment or QA submission.
+
+## Main workspace sandbox QA — 2026-12-16 (UTC)
+
+Payment `01a27f49-ca00-8b98-971a-1be05a1bab61`, SAR 1,950.00. **Not ready for permanent API signoff.** No submission or publication.
+
+| Check | Outcome | Evidence |
+|---|---|---|
+| Registration and browser closure | Passed | Initially absent. Tabby listed the exact callback URL, expected header name and test flag. Hosted success at +1,269 ms, closed tab at +1,363 ms. No return GET or subsequent status POST for this order. |
+| Automatic webhook capture | Not demonstrated | CREATED 14:38:33; AUTHORIZED with no captures 14:38:57 through 14:44:32. No callback POST observed in app logs through removal. Authorization, capture, close and both refund deliveries and their HTTP 200s remain unverified. Obtain provider-side attempt logs; retries may outlast this window. |
+| Test recovery, not webhook capture | Passed | Explicit sandbox status reconciliation at 14:44:32. Tabby then showed CLOSED with exactly one full capture. |
+| Refunds and balance | Passed | SAR 975.00 at 14:44:40 and SAR 975.00 at 14:44:43. At 14:46:20 provider confirmed exactly one capture and two refunds, three distinct operation references, SAR 0.00 net. |
+| Cleanup | Passed | Removed test callback; check returned Not registered at 14:46:02. |
+
+10/10 isolated Tabby tests passed. Fixture coverage does not substitute for delivery evidence. See the accompanying Funademy Tabby sandbox QA evidence report for official checklist coverage and remaining gaps.

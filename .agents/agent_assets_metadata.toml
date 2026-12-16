@@ -4,8 +4,22 @@ generated = []
 [[outputs]]
 id = "Oh9bxphhenCFOEZVsoo6O"
 uri = "file://attached_assets/Funademy_Design_Updates_2026-08.html"
-type = "text"
+type = "html"
 title = "Funademy — التحديثات والإضافات الجديدة"
 description = "ملف HTML مستقل يعرض لوحة الألوان الجديدة، الصور، عناصر التصميم المحسّنة، وآخر تحديثات المحتوى."
 logical_id = "7d004c9b-2058-4489-9f2f-8fb0b588b6b5"
+content_type = "text/html"
+
+[[outputs]]
+id = "N6BslO_HgiF7Jmj0pZeSK"
+uri = "file://generated-artifacts/Funademy-Tabby-QA-2026-12-16.html"
+type = "html"
+title = "Funademy · Tabby sandbox QA evidence"
+description = "16 December 2026 · Transaction timeline, refund reconciliation, webhook evidence and official checklist gaps. Print from your browser to save a PDF."
+logical_id = "ef481dc7-a59e-4f69-8c92-91506628b0b9"
+content_hash = "sha256:bcd06acde5a71c2853e1ad1777f626548645125a57adc76f74a3b3149187ed81"
+size = 7628
+mtime_ms = 1797432381475
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:11a91a38-bd25-4c15-9d8d-f9c28e111ca7/ef481dc7-a59e-4f69-8c92-91506628b0b9/0aa9e86e-a2bf-47ca-9710-14260ec6cf09"
+storage_version_token = "1797432382281561"
 content_type = "text/html"
