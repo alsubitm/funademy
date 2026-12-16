@@ -50,3 +50,26 @@ Direct preview `POST /svc/tabby-test` recorded the UUID before navigation. The b
 | Release uncaptured authorization | Could not complete | N/A | No further test order created. |
 | Arabic/mobile success, rejection, cancellation and both popups | Could not complete | N/A | Not attempted after stop. |
 | Plan comparison | Observed | `01a27df6-7ea0-874b-bf15-92d65037186b` | Widget: from 110.77/month, up to 24 payments. Hosted default: four payments, 493.10/month displayed including 5.62 monthly processing fee. |
+
+## Workspace QA attempt 3 — 2026-12-16
+
+Preview only, published Tabby test fixtures. Each new checkout used a direct `POST /svc/tabby-test` create; the payment UUID was recorded before hosted navigation. Amounts below are SAR, timestamps UTC. A and B used immediate tab closure on hosted approval, not request interception. The browser actions and preview logs agree: A had only eligibility and creation POSTs, B only creation in its approval window. Neither UUID appeared in a return GET, and no extra ordinary status POST followed either approval. Logs show paths, not POST bodies. Payment reads went directly to Tabby; cleanup used the existing test settlement actions.
+
+| Item | Result | Tabby payment ID | Amounts and evidence |
+|---|---|---|---|
+| A — Release authorization without webhook | Passed | `01a27e00-b3e8-88c0-a414-bf2c0d4daa27` | Not registered. Hosted success detected 1.503 s after Continue; tab closed before return. 08:39:32 AUTHORIZED 1,950.00 with no captures. After close, 08:39:33 CLOSED, captured 0.00. |
+| B — Register callback | Passed | N/A | Check: Not registered → register → check: Registered. |
+| B — Capture by webhook alone | Could not complete | `01a27e02-1760-8bdb-8c12-4fd053dc57f2` | Hosted success detected 1.266 s after Continue; tab closed before return. CREATED 08:40:31 → AUTHORIZED 1,950.00 at 08:40:38. Still AUTHORIZED at 08:45:11 with zero captures. No `POST /svc/tabby-test?webhook=1` in preview logs through removal, so no HTTP 200 or webhook capture to confirm. Delivery cause unknown. Released for cleanup: CLOSED 08:45:12, captured 0.00. |
+| C — Single full refund of attempt 2 | Passed | `01a27df6-7ea0-874b-bf15-92d65037186b` | Before: one 1,950.00 capture, zero refunds. One full refund action; Tabby confirmed exactly one 1,950.00 refund at 08:41:00. |
+| D — Arabic desktop success | Passed | `01a27e07-0518-8a94-bb12-dcf325d76a9b` | Arabic hosted success and matching return. Hosted tab opened at desktop size; separate mobile run below. Captured 1,950.00, refunded 1,950.00. |
+| D — Arabic mobile success | Passed | `01a27e0a-e930-88f0-a41a-9da92f3a357a` | Arabic confirmation, CLOSED; captured 1,950.00, refunded 1,950.00. |
+| D — Arabic mobile rejection | Passed | `01a27e08-a710-8d30-af19-03ff0087e13e` | 1,950.00 requested. Hosted rejection → return-to-store button → Arabic failure message. REJECTED, captured 0.00. |
+| D — Arabic mobile cancellation | Passed | `01a27e0a-0e70-80bb-bb11-80db5b58d406` | 1,950.00 requested. Cancelled at OTP, Arabic cancellation message. EXPIRED, captured 0.00. |
+| D — English mobile success | Passed | `01a27e0b-cfa8-8df8-921c-6254f023e8c1` | English confirmation, CLOSED; captured 1,950.00, refunded 1,950.00. |
+| D — English mobile rejection | Passed | `01a27e0c-d178-8962-a612-7e67737ac25a` | 1,950.00 requested. Hosted rejection → Back to store → English failure message. REJECTED, captured 0.00. |
+| D — English mobile cancellation | Passed | `01a27e0d-ac38-8754-a31d-11da42995734` | 1,950.00 requested. Cancelled at OTP, English cancellation message. EXPIRED, captured 0.00. |
+| D — Programme popups (AR/EN) | Passed | N/A | Bricks Challenge 1,380.00: tapped Learn more inside the promo in each language. Both panels opened, fit and closed. Arabic text was exposed as static text in the accessibility snapshot. |
+| D — Test cart and checkout popups (AR/EN) | Passed | N/A | Learn more and View options opened, fit and closed in both languages. At 1,950.00 the panels listed 3, 4, 6, 8, 12 and 24 payments (from 110.77/month). Hosted default observed: four payments, 493.10/month including 5.62 monthly processing fee. Longer hosted plans not verified. |
+| E — Remove temporary webhook | Passed | N/A | Removed via the registration script; final check: Not registered. |
+
+Mobile checks used a 390 × 844 browser viewport, not physical devices. Final provider reads at 08:53:18–20 confirmed all ten IDs: two releases, four fully refunded captures, two rejections and two expirations. No open authorizations or unrefunded captures. No live fulfillment or QA submission.
