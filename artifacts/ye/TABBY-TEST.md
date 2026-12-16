@@ -23,3 +23,16 @@ No automatic registration: a workspace URL can change, and registration sends me
 | Verification and webhooks | Handler authenticates and retrieves authoritative state before acting. Automated tests cover lost return, duplicate and late callbacks, wrong identity/amount/currency and timeout retry with the same reference. **Pending on registered QA host:** authorize and close tab before redirect, verify authorized → authorized with full capture → closed and HTTP 200 delivery. Confirm in merchant dashboard. |
 | Refunds and close | Browser verified SAR 975 partial, then SAR 975 remaining, final refunded SAR 1,950. Reference replay and refund limits checked with fixtures. Confirm dashboard totals, provider replay of the same reference, full single refund and release of an uncaptured authorization before signoff. |
 | Scope | KSA web only. Native SDK and other countries not applicable. Do not submit for QA until pending checks are resolved or Tabby agrees on exclusions. |
+
+## Workspace QA attempt — 2026-12-16
+
+Test only. The script returned **Not registered → registered → Registered**. The English success fixture passed eligibility and reached hosted plan selection after test OTP. The browser did not retain the payment UUID from the create response across same-tab navigation. Without that ID the payment and capture could not be verified, so testing stopped before approval. No retry or substitute ID was used. The script removed the webhook and the final check returned **Not registered**. The hosted tab was closed without approving or returning to Funademy.
+
+| Item | Result | Tabby payment ID | Amount / evidence |
+|---|---|---|---|
+| Temporary registration and cleanup | Passed | N/A | Registration and removal confirmed by separate checks. |
+| Close tab after authorization; HTTP 200 and exactly one full capture | Could not complete | Not recorded | SAR 1,950.00 requested. No approval; delivery, capture count and closed status not verified. |
+| Single full refund | Could not complete | N/A | Not attempted; no verified captured payment for this run. |
+| Release uncaptured authorization | Could not complete | N/A | Not attempted; no authorization approved. |
+| Arabic/mobile success, rejection, cancellation and Learn more / View options popups | Could not complete | N/A | Not attempted after the stop condition. |
+| Plan comparison | Passed (observation only) | Not recorded | For SAR 1,950.00 the widget advertised from SAR 110.77/month, up to 24 payments. Hosted checkout showed 4 payments by default (SAR 493.10/month displayed, including SAR 5.62 monthly processing fee) and a 3-payment option. No 24-payment option was shown. |
