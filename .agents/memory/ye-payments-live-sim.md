@@ -41,3 +41,8 @@ Provider refunds are external financial ops: claim `paid → refunding` atomical
   either set the key or hide unconfigured methods in prod (follow-up task).
 - Live-by-presence keys leak into vitest unless stripped in tests/setup-env.ts
   (see ye-tests-isolation).
+
+## Tabby sandbox boundaries
+The owner requested test API only, not real fulfillment. Use a full browser tab for hosted checkout. Tabby's widget backend requires a Referer; strict-origin works without sharing the path or query.
+**Why:** no-referrer caused HTTP 400 and fallback plan copy even though checkout succeeded. The editor also reported REPLIT_ENVIRONMENT=production during Next dev, so that label alone cannot identify a deployment.
+**How to apply:** keep test keys, preview host and non-deployment guards together. Do not relax existing live payment gates or register disposable fork URLs as permanent webhooks.
