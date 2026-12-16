@@ -1,3 +1,4 @@
+import { TabbyPreview } from '@/components/TabbyPreview';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
 import { arabicDigits, WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { programDict } from './dict';
@@ -26,6 +27,7 @@ export function ProgramPricing({ runs, lang }: {
               <div className="amt">
                 {digits(run.monthlyPriceSar)} <small>{d.pricingMonthly}</small>
               </div>
+              <TabbyPreview amount={run.monthlyPriceSar} lang={lang} source="product" />
               {run.format === 'online' && run.kitFeeSar > 0 && (
                 <div className="note" data-kit-fee={run.kitFeeSar}>
                   {isAr
