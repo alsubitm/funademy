@@ -1,16 +1,41 @@
 'use client';
 
-import Script from 'next/script';
 import { useEffect, useId, useState } from 'react';
 
 type Props = { amount: number; lang: 'ar' | 'en'; source: 'cart' | 'product' | 'checkout' };
 type Config = { publicKey: string; merchantCode: string };
 type Widget = new (options: Record<string, unknown>) => unknown;
 let settings: Promise<Config | null> | undefined;
+const scripts = new Map<string, Promise<Widget>>();
+
+// Sibling prices can mount before the first script has loaded.
+export function loadTabbyWidget(card: boolean): Promise<Widget> {
+  const url = `https://checkout.tabby.sa/tabby-${card ? 'card' : 'promo'}.js`;
+  const globals = window as Window & { TabbyCard?: Widget; TabbyPromo?: Widget };
+  const name = card ? 'TabbyCard' : 'TabbyPromo';
+  const existing = globals[name];
+  if (existing) return Promise.resolve(existing);
+  const pending = scripts.get(url);
+  if (pending) return pending;
+  const loading = new Promise<Widget>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.async = true;
+    script.onload = () => {
+      const widget = globals[name];
+      if (widget) resolve(widget);
+      else reject(new Error('Missing Tabby widget'));
+    };
+    script.onerror = () => reject(new Error('Could not load Tabby widget'));
+    document.head.appendChild(script);
+  });
+  scripts.set(url, loading);
+  void loading.catch(() => scripts.delete(url));
+  return loading;
+}
 
 export function TabbyPreview({ amount, lang, source }: Props) {
   const [cfg, setConfig] = useState<Config | null>(null);
-  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const id = 'tabby-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const card = source === 'checkout';
@@ -23,10 +48,11 @@ export function TabbyPreview({ amount, lang, source }: Props) {
   }, []);
   useEffect(() => {
     const node = document.getElementById(id);
-    if (!ready || !cfg || !node) return;
-    const globals = window as unknown as { TabbyCard: Widget; TabbyPromo: Widget };
-    const Snippet = card ? globals.TabbyCard : globals.TabbyPromo;
-    try {
+    if (!cfg || !node) return;
+    let active = true;
+    setFailed(false);
+    void loadTabbyWidget(card).then(Snippet => {
+      if (!active) return;
       new Snippet({
         ...cfg,
         selector: `#${id}`,
@@ -35,19 +61,15 @@ export function TabbyPreview({ amount, lang, source }: Props) {
         lang,
         ...(card ? {} : { source }),
       });
-    } catch {
-      setFailed(true);
-    }
-    return () => node.replaceChildren();
-  }, [ready, cfg, amount, lang, source, id, card]);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => {
+      active = false;
+      node.replaceChildren();
+    };
+  }, [cfg, amount, lang, source, id, card]);
   if (!cfg || !(amount > 0)) return null;
   return (
     <div style={{ marginBlock: 12, maxWidth: '100%', fontSize: 14, lineHeight: 1.6 }}>
-      <Script
-        src={`https://checkout.tabby.sa/tabby-${card ? 'card' : 'promo'}.js`}
-        onReady={() => setReady(true)}
-        onError={() => setFailed(true)}
-      />
       {!card && !location.pathname.endsWith('/tabby-test') && (
         <a
           style={{ color: 'var(--blue)', textDecoration: 'underline' }}

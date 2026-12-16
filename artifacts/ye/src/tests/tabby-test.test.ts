@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { loadTabbyWidget } from '@/components/TabbyPreview';
 import { checkout, hookKey, receipt, settle, testConfig } from '@/lib/tabby-test';
 import { GET, POST } from '@/app/(ar)/svc/tabby-test/route';
 vi.mock('@/lib/rate-limit', () => ({ allowRate: async () => true, clientIp: () => 'test' }));
@@ -69,6 +70,19 @@ async function order() {
 }
 
 describe('Tabby test-only web checkout', () => {
+  it('waits for the same promo script for every simultaneous price', async () => {
+    const appendChild = vi.fn();
+    const script = { onload: () => {} };
+    const globals = {};
+    vi.stubGlobal('window', globals);
+    vi.stubGlobal('document', { createElement: () => script, head: { appendChild } });
+    const siblings = [loadTabbyWidget(false), loadTabbyWidget(false), loadTabbyWidget(false)];
+    expect(appendChild).toHaveBeenCalledTimes(1);
+    class Promo {}
+    Object.assign(globals, { TabbyPromo: Promo });
+    script.onload();
+    expect(await Promise.all(siblings)).toEqual([Promo, Promo, Promo]);
+  });
   it('fails closed for deployments and non-test credentials', async () => {
     expect(await GET().json()).toEqual({ publicKey: 'pk_test_sample', merchantCode: 'test' });
     for (const [key, value] of [

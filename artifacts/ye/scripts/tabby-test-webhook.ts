@@ -38,7 +38,7 @@ async function main() {
   ).json();
   const existing = hooks.find((h) => h.url === url);
   if (command === 'register' && !existing) {
-    await request('POST', '', { url, header: { title: 'X-Funademy-Tabby', value: hookKey() } });
+    await request('POST', '', { url, is_test: true, header: { title: 'X-Funademy-Tabby', value: hookKey() } });
     console.log('Test webhook registered. Remove before leaving this workspace.');
   } else if (
     command === 'remove' &&

@@ -108,7 +108,7 @@ export function Checkout({
       style={{ maxWidth: 540, margin: '6vh auto', padding: 24, lineHeight: 1.7 }}
     >
       <a
-        style={{ color: '#fff', textDecoration: 'underline' }}
+        style={{ color: '#fff', background: '#061334', textDecoration: 'underline' }}
         href={lang === 'ar' ? '/enroll' : '/en/enroll'}
       >
         {t('العودة للتسجيل', 'Back to enrollment')}

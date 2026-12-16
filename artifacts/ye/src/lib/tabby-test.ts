@@ -111,8 +111,8 @@ function cents(amount: string) {
 }
 const money = (n: number) => (n / 100).toFixed(2);
 type Entry = { amount: string; reference_id: string; created_at: string };
-function ledger(entries: Entry[] = []) {
-  const sorted = [...entries].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+function ledger(entries?: Entry[] | null) {
+  const sorted = [...(entries ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   return { entries: sorted, total: sorted.reduce((sum, e) => sum + cents(e.amount), 0) };
 }
 async function retrieve(id: string) {
