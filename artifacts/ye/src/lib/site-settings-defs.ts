@@ -84,6 +84,8 @@ export const SETTING_DEFS = {
 
   // ——— Switches ———
   'switch.trialBookingOpen': { group: 'switches', label: 'استقبال حجوزات الحصة التجريبية', help: 'عند الإيقاف تظهر للزوار رسالة بدلاً من نموذج الحجز.', kind: 'bool', public: true, default: () => true },
+  // Owner, 17 Dec 2026: "more than 1 user could book a trial class on the same time".
+  'trial.familiesPerTime': { group: 'switches', label: 'عدد العائلات في كل موعد حصة تجريبية', help: 'كم عائلة يمكنها حجز نفس الموعد، لكل البرامج معاً. ١ = موعد خاص لعائلة واحدة فقط. العائلة الواحدة لا تستطيع حجز موعدين في نفس الوقت.', kind: 'int', min: 1, max: 12, public: false, default: () => 1 },
   'switch.blogAds': { group: 'switches', label: 'إعلانات جوجل (AdSense) في المدونة', help: 'تظهر في صفحات المدونة فقط، وليس في الرئيسية أو البرامج أو الحجز أو مناطق الأطفال. أماكن الإعلانات وأنواعها تتحكم بها من حساب AdSense.', kind: 'bool', public: true, default: () => true },
   'switch.enrollmentOpen': { group: 'switches', label: 'التسجيل والدفع للأسر الجديدة', help: 'عند الإيقاف لا يمكن بدء تسجيل جديد. التجديدات الشهرية تستمر.', kind: 'bool', public: true, default: () => true },
   'home.showReviews': { group: 'switches', label: 'إظهار آراء الأهالي في الصفحة الرئيسية', help: 'تُعرض الآراء المنشورة من تبويب «النصوص». اعرض فقط كلمات أهالٍ حقيقيين وبموافقتهم.', kind: 'bool', public: true, default: () => false },

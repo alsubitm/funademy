@@ -370,7 +370,7 @@ export async function executeChatAction(id: string, conversationId: string, fami
         data: { status: 'succeeded', result: afterError, errorCode: null, executedAt: new Date() },
       });
     }
-    const knownFailure = ['not_missed_or_not_owned', 'student_not_owned', 'slot_unavailable', 'slot_full', 'program_not_eligible', 'already_booked'].includes(code);
+    const knownFailure = ['not_missed_or_not_owned', 'student_not_owned', 'slot_unavailable', 'slot_full', 'program_not_eligible', 'already_booked', 'time_conflict'].includes(code);
     const errorCode = knownFailure ? code : 'execution_outcome_uncertain';
     await prisma.chatActionAudit.update({ where: { id }, data: { status: 'failed', errorCode, executedAt: new Date() } });
     if (!knownFailure) {

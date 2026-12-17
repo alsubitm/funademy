@@ -8,6 +8,7 @@ import { firstBilledPeriod } from '@/lib/billing';
 import { originFromRequest } from '@/lib/request-origin';
 import { createPaymentReturnState } from '@/lib/payment-return-state';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
+import { childClassClash } from '@/lib/class-time';
 import { createKitShipmentInTx, parseDeliveryAddress, type DeliveryAddress } from '@/lib/kit-delivery';
 import { getSiteSettings } from '@/lib/site-settings';
 import { requestContext, scheduleTikTokEvent } from '@/lib/tiktok-events';
@@ -86,11 +87,17 @@ export async function POST(req: NextRequest) {
       const enrollmentIds: number[] = [];
       // First paid month per item starts at the group's start date when paying early.
       const periods: { start: Date; end: Date }[] = [];
+      // Serialise enrollments per child (sorted, so two checkouts cannot
+      // deadlock) before the same-time check below.
+      for (const studentId of [...new Set(cart.items.map((i) => i.studentId))].sort((a, b) => a - b)) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`enroll-child:${studentId}`}))`;
+      }
       for (const item of cart.items) {
         // Recheck under a row lock: venue may have changed since cart pricing.
         await tx.$queryRaw`SELECT id FROM ye_course_runs WHERE id = ${item.courseRunId} FOR UPDATE`;
-        const run = await tx.courseRun.findUnique({ where: { id: item.courseRunId } });
+        const run = await tx.courseRun.findUnique({ where: { id: item.courseRunId }, include: { program: { select: { slug: true } } } });
         if (!run || (run.format === 'in_person' && isCityOnlyLocation(run.location))) throw new Error('venue_unconfirmed');
+        if (await childClassClash(tx, item.studentId, run)) throw new Error(`time_conflict:${item.studentId}`);
         periods.push(firstBilledPeriod(run.startDate));
         const existing = await tx.enrollment.findUnique({
           where: { studentId_courseRunId: { studentId: item.studentId, courseRunId: item.courseRunId } },
@@ -168,6 +175,9 @@ export async function POST(req: NextRequest) {
     if (msg === 'venue_unconfirmed') return NextResponse.json({ error: msg }, { status: 409 });
     if (msg.startsWith('run_full:')) {
       return NextResponse.json({ error: 'run_full', courseRunId: Number(msg.split(':')[1]) }, { status: 409 });
+    }
+    if (msg.startsWith('time_conflict:')) {
+      return NextResponse.json({ error: 'time_conflict', studentId: Number(msg.split(':')[1]) }, { status: 409 });
     }
     if (msg.includes('Unique constraint')) {
       return NextResponse.json({ error: 'already_enrolled' }, { status: 409 });
