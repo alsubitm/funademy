@@ -1,45 +1,84 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { enrollDict } from '../src/app/(ar)/enroll/dict';
 
+async function openCart(page: Page, lang: 'ar' | 'en', { rejectFirst = false } = {}) {
+  await page.addInitScript(() => localStorage.setItem('fa_consent', 'denied'));
+  const students = [
+    { id: 200, firstName: 'AlexandriaLongNameForWrapping', birthYear: 2017 },
+    { id: 201, firstName: 'First child', birthYear: 2018 },
+  ];
+  const runs = [1, 2].map(id => ({
+    id, weekday: 1, time: '17:00', format: 'online', monthlyPriceSar: 300, kitFeeSar: 0,
+    seatsLeft: 3, titleAr: 'المجموعة المسائية', titleEn: 'Evening group',
+    program: { nameEn: `Robotics ${id}`, ageMin: 4, ageMax: 18, color: '#2160dc' },
+  }));
+  const cartItem = (courseRunId: number, student = students[1]) => ({
+    studentId: student.id, studentName: student.firstName, courseRunId, programNameEn: `Robotics ${courseRunId}`,
+    weekday: 1, time: '17:00', totalSar: 300, kitSar: 0, discountPct: 0,
+  });
+  const items = [cartItem(1, rejectFirst ? students[0] : students[1])];
+  let attempts = 0;
+  await page.route('**/svc/account/me', r => r.fulfill({ json: { students } }));
+  await page.route('**/svc/enroll/runs', r => r.fulfill({ json: { runs } }));
+  await page.route('**/svc/tabby-test', r => r.fulfill({ json: null }));
+  await page.route('**/svc/pay/config', r => r.fulfill({ json: { moyasar: false, tamara: false } }));
+  await page.route('**/svc/enroll/cart*', r => {
+    if (r.request().method() === 'POST') {
+      expect(r.request().postDataJSON()).toMatchObject({ studentId: 201, courseRunId: 2 });
+      attempts++;
+      if (rejectFirst && attempts === 1) {
+        return r.fulfill({ status: 409, json: { error: 'run_full' } });
+      }
+      items.push(cartItem(2));
+    }
+    if (r.request().method() === 'DELETE') {
+      const id = new URL(r.request().url()).searchParams.get('courseRunId');
+      expect(id).toBe('1');
+      items.shift();
+    }
+    const totalSar = items.length * 300;
+    return r.fulfill({ json: { items, subtotalSar: totalSar, totalSar, discountSar: 0, kitSar: 0, needsDelivery: false } });
+  });
+  await page.route('**/svc/enroll/checkout', r => r.fulfill({ json: { simulated: true, reference: 'TEST', items } }));
+  await page.goto(lang === 'ar' ? '/enroll' : '/en/enroll');
+  return () => attempts;
+}
+
 for (const lang of ['ar', 'en'] as const) {
+  const d = enrollDict[lang];
+  test(`${lang}: rejected add preserves the selected child and sibling’s cart item for one retry`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const attempts = await openCart(page, lang, { rejectFirst: true });
+    const child = page.getByRole('button', { name: /First child/ });
+    const add = page.locator('.enr-run').filter({ hasText: 'Robotics 2' })
+      .getByRole('button', { name: d.addToCart, exact: true });
+    const lines = page.locator('.enr-cart-line');
+    await expect(lines).toContainText('Robotics 1');
+    await expect(lines).toContainText('AlexandriaLongNameForWrapping');
+    const original = (await lines.textContent())!;
+    await child.click();
+    await add.click();
+
+    const error = page.getByRole('alert').filter({ hasText: d.errors.run_full });
+    await expect(error).toBeVisible();
+    await expect(child).toHaveAttribute('aria-pressed', 'true');
+    await expect(lines).toHaveText([original]);
+    await expect(add).toBeEnabled();
+    expect(attempts()).toBe(1);
+
+    await add.click();
+    await expect(lines).toHaveCount(2);
+    await expect(error).toBeHidden();
+    await expect(lines.first()).toHaveText(original);
+    await expect(lines.last()).toContainText('First child');
+    await expect(lines.last()).toContainText('Robotics 2');
+    expect(attempts()).toBe(2);
+  });
+
   for (const [width, height] of [[390, 844], [320, 700]]) {
     test(`${lang} ${width}px: chat leaves class selection, removal and simulated checkout clear`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => localStorage.setItem('fa_consent', 'denied'));
-      const d = enrollDict[lang];
-      const students = [
-        { id: 200, firstName: 'AlexandriaLongNameForWrapping', birthYear: 2017 },
-        { id: 201, firstName: 'First child', birthYear: 2018 },
-      ];
-      const runs = [1, 2].map(id => ({
-        id, weekday: 1, time: '17:00', format: 'online', monthlyPriceSar: 300, kitFeeSar: 0,
-        seatsLeft: 3, titleAr: 'المجموعة المسائية', titleEn: 'Evening group',
-        program: { nameEn: `Robotics ${id}`, ageMin: 4, ageMax: 18, color: '#2160dc' },
-      }));
-      const cartItem = (courseRunId: number) => ({
-        studentId: 201, studentName: 'First child', courseRunId, programNameEn: `Robotics ${courseRunId}`,
-        weekday: 1, time: '17:00', totalSar: 300, kitSar: 0, discountPct: 0,
-      });
-      const items = [cartItem(1)];
-      await page.route('**/svc/account/me', r => r.fulfill({ json: { students } }));
-      await page.route('**/svc/enroll/runs', r => r.fulfill({ json: { runs } }));
-      await page.route('**/svc/tabby-test', r => r.fulfill({ json: null }));
-      await page.route('**/svc/pay/config', r => r.fulfill({ json: { moyasar: false, tamara: false } }));
-      await page.route('**/svc/enroll/cart*', r => {
-        if (r.request().method() === 'POST') {
-          expect(r.request().postDataJSON()).toMatchObject({ studentId: 201, courseRunId: 2 });
-          items.push(cartItem(2));
-        }
-        if (r.request().method() === 'DELETE') {
-          const id = new URL(r.request().url()).searchParams.get('courseRunId');
-          expect(id).toBe('1');
-          items.shift();
-        }
-        const totalSar = items.length * 300;
-        return r.fulfill({ json: { items, subtotalSar: totalSar, totalSar, discountSar: 0, kitSar: 0, needsDelivery: false } });
-      });
-      await page.route('**/svc/enroll/checkout', r => r.fulfill({ json: { simulated: true, reference: 'TEST', items } }));
-      await page.goto(lang === 'ar' ? '/enroll' : '/en/enroll');
+      await openCart(page, lang);
       const launcher = page.getByTestId('button-open-chat');
       const remove = page.getByRole('button', { name: d.remove, exact: true });
       await expect(remove).toHaveCount(1);
