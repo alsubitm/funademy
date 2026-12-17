@@ -25,6 +25,7 @@ import { CHAT_VISITOR_COOKIE, chatExpiry, visitorTokenHash } from '@/lib/chat-au
 import { answerWithOpenAI } from '@/lib/chat-openai';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import { resetTrialCalendar } from './trial-test-helpers';
 import { nextOccurrence } from '@/lib/appointments';
 import { executeChatAction, prepareChatAction } from '@/lib/chat-tools';
 import { POST as conversationsPOST, GET as conversationsGET } from '@/app/(ar)/svc/chat/conversations/route';
@@ -79,6 +80,7 @@ async function conversation(familyId: number | null, visitor = 'visitor-token-te
 }
 
 beforeEach(async () => {
+  await resetTrialCalendar();
   cookies.clear();
   mockAnswer.mockReset();
   mockAnswer.mockResolvedValue('Safe answer [catalog]');

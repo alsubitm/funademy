@@ -38,6 +38,7 @@ import { POST as appointmentsPOST } from '@/app/(ar)/svc/appointments/route';
 import { POST as bookingsPOST } from '@/app/(ar)/svc/bookings/route';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import { resetTrialCalendar, setFamiliesPerTrialTime } from './trial-test-helpers';
 import { processDueTrialCommunications } from '@/lib/trial-communications';
 
 const mockCreate = vi.mocked(createMeetEvent);
@@ -74,11 +75,16 @@ const families: number[] = [];
 afterAll(async () => {
   await prisma.family.deleteMany({ where: { id: { in: families } } });
 });
-beforeEach(async () => {
+/** Book the next request as a different verified family. */
+async function switchFamily() {
   const family = await prisma.family.create({ data: { phone: freshPhone(), parentName: 'Verified parent' } });
   auth.familyId = family.id;
   verifiedPhone = family.phone;
   families.push(family.id);
+}
+beforeEach(async () => {
+  await resetTrialCalendar();
+  await switchFamily();
   mockCreate.mockReset();
   mockAddAttendee.mockReset();
   mockCreate.mockImplementation(async (opts) => ({
@@ -344,7 +350,8 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     auth.familyId = 2147483647;
     expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(program.id, slot.id)))).status).toBe(401);
     expect(await prisma.booking.count({ where: { slotId: slot.id } })).toBe(0);
-    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(12);
+    // Capacity 12, but one family per trial time by default.
+    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(1);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -361,6 +368,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
 
   it('stores the Google click id and the cookie choice with the booking, whatever the choice', async () => {
     const { program, slot } = await createProgramWithSlot();
+    await setFamiliesPerTrialTime(4); // four different families at the same time
     // No cookie consent: the Google click id is still kept server-side; the
     // consent-gated adClickId stays empty, as before.
     const res = await bookingsPOST(jsonReq('/svc/bookings', {
@@ -372,6 +380,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     const b = await prisma.booking.findUniqueOrThrow({ where: { id: (await res.json()).id } });
     expect(b).toMatchObject({ adSource: 'google_ads', adClickId: null, googleClickId: 'WB-1_x.y', googleClickIdType: 'wbraid', adConsentChoice: 'none' });
 
+    await switchFamily();
     const req = jsonReq('/svc/bookings', {
       ...bookingBody(program.id, slot.id),
       attribution: { source: 'google_ads', clickId: 'G-1' },
@@ -384,6 +393,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(b2).toMatchObject({ adClickId: 'G-1', googleClickId: 'G-1', googleClickIdType: 'gclid', adConsentChoice: 'accepted' });
 
     // "No thanks" is stored as declined, separately from no answer.
+    await switchFamily();
     const declinedReq = jsonReq('/svc/bookings', {
       ...bookingBody(program.id, slot.id), googleClick: { id: 'G-2', type: 'gclid' },
     });
@@ -394,6 +404,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(b4).toMatchObject({ googleClickId: 'G-2', adClickId: null, adConsentChoice: 'declined' });
 
     // A malformed click id or kind is dropped, never an error.
+    await switchFamily();
     const res3 = await bookingsPOST(jsonReq('/svc/bookings', {
       ...bookingBody(program.id, slot.id), googleClick: { id: 'bad id;', type: 'gclid' },
     }));
@@ -404,12 +415,17 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
 
   it('atomically limits a verified phone across changing children, slots and submitted phones', async () => {
     const { program, slot } = await createProgramWithSlot();
-    const other = await prisma.scheduleSlot.create({
-      data: { programId: program.id, weekday: 2, time: '18:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 12, seatsLeft: 12 },
-    });
-    const outcomes = await Promise.allSettled(Array.from({ length: 8 }, (_, i) =>
+    // Eight different, non-overlapping trial times (one family may not hold
+    // two trials at the same time, so each claim needs its own time).
+    const slots = [slot];
+    for (const [weekday, time] of [[1, '10:00'], [1, '14:00'], [2, '10:00'], [2, '14:00'], [3, '10:00'], [3, '14:00'], [4, '10:00']] as const) {
+      slots.push(await prisma.scheduleSlot.create({
+        data: { programId: program.id, weekday, time, format: 'in_person', location: 'Synthetic Test Centre', capacity: 12, seatsLeft: 12 },
+      }));
+    }
+    const outcomes = await Promise.allSettled(slots.map((s, i) =>
       createTrialBooking({
-        ...bookingBody(program.id, i % 2 ? slot.id : other.id),
+        ...bookingBody(program.id, s.id),
         familyId: auth.familyId, phone: freshPhone(), childFirstName: `child-${i}`,
       }),
     ));
@@ -417,8 +433,9 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(outcomes.filter((r) => r.status === 'rejected').every((r) =>
       r.status === 'rejected' && r.reason.message === 'trial_limit')).toBe(true);
     expect(await prisma.booking.count({ where: { phone: verifiedPhone } })).toBe(5);
-    const remaining = await withTrialSeats([slot, other]);
-    expect(remaining.reduce((sum, s) => sum + s.seatsLeft, 0)).toBe(19);
+    // One family per time: the 5 booked times are full, the 3 others have 1 place.
+    const remaining = await withTrialSeats(slots);
+    expect(remaining.reduce((sum, s) => sum + s.seatsLeft, 0)).toBe(3);
   });
 
   it('second booking into the same program/time reuses the event and adds the guest', async () => {
@@ -432,6 +449,9 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ inPerson: true }));
 
+    // A second family at the same time (the owner allows two per time here).
+    await setFamiliesPerTrialTime(2);
+    await switchFamily();
     const r2 = await bookingsPOST(
       jsonReq('/svc/bookings', bookingBody(program.id, slot.id, 'family@example.com')),
     );
@@ -503,6 +523,8 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
       meetUrl: null,
     });
 
+    await setFamiliesPerTrialTime(2);
+    await switchFamily();
     const second = await bookingsPOST(
       jsonReq('/svc/bookings', bookingBody(program.id, slot.id, 'second@example.com')),
     );
@@ -542,7 +564,9 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(json.id).toBeTruthy();
     expect(json.appointment).toBeNull();
     expect(await prisma.booking.findUnique({ where: { id: json.id } })).toBeTruthy();
-    // Cancelled/failed meeting must not be "reused" by the next booking.
+    // Cancelled/failed meeting must not be "reused" by the next booking (another family).
+    await setFamiliesPerTrialTime(2);
+    await switchFamily();
     const r2 = await bookingsPOST(jsonReq('/svc/bookings', bookingBody(program.id, slot.id)));
     expect(r2.status).toBe(201);
     const retried = await r2.json();
@@ -554,8 +578,10 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
 
   it('books without an email: phone contact, no guest invitation, no email reminders', async () => {
     const { program, slot } = await createProgramWithSlot();
-    // Omitted, blank and null emails; each with a different child (same occurrence).
+    // Omitted, blank and null emails; each from a different family (same occurrence).
+    await setFamiliesPerTrialTime(3);
     for (const email of [undefined, '   ', null]) {
+      await switchFamily();
       const { email: _omit, ...withoutEmail } = bookingBody(program.id, slot.id);
       const body = email === undefined ? withoutEmail : { ...withoutEmail, email };
       mockCreate.mockClear();
@@ -621,7 +647,7 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     const json = await res.json();
     expect(json.appointment).toMatchObject({ meetUrl: 'https://meet.google.com/test-mock' });
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ inPerson: false, location: undefined }));
-    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(11);
+    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(0); // one family per time by default
   });
 
   it.each([null, 'Riyadh', 'الرياض'])('rejects an IN-PERSON slot without a confirmed venue at the route (%j)', async (location) => {
@@ -650,6 +676,67 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(await prisma.booking.count({
       where: { id: json.id, programId: program.id, slotId: slot.id, phone: body.phone },
     })).toBe(1);
-    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(11);
+    expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(0); // one family per time by default
+  });
+  // ——— Owner, 17 Dec 2026: no double-booking of trial times ———
+
+  it('holds ONE family per trial time across all programmes by default, and the owner can raise it', async () => {
+    const a = await createProgramWithSlot();
+    const b = await createProgramWithSlot(); // a different programme at the same day and time
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(a.program.id, a.slot.id)))).status).toBe(201);
+
+    await switchFamily();
+    const blocked = await bookingsPOST(jsonReq('/svc/bookings', bookingBody(b.program.id, b.slot.id)));
+    expect(blocked.status).toBe(409);
+    expect((await blocked.json()).error).toBe('slot_full');
+    expect((await withTrialSeats([a.slot, b.slot])).map((s) => s.seatsLeft)).toEqual([0, 0]);
+    expect(await prisma.booking.count({ where: { slotId: b.slot.id } })).toBe(0);
+
+    await setFamiliesPerTrialTime(2);
+    expect((await withTrialSeats([b.slot]))[0].seatsLeft).toBe(1);
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(b.program.id, b.slot.id)))).status).toBe(201);
+    expect((await withTrialSeats([a.slot, b.slot])).map((s) => s.seatsLeft)).toEqual([0, 0]);
+  });
+
+  it('never lets one family hold two trials at the same (or an overlapping) time', async () => {
+    await setFamiliesPerTrialTime(5); // room for other families: only the family rule applies
+    const a = await createProgramWithSlot();
+    const b = await createProgramWithSlot();
+    const overlapping = await prisma.scheduleSlot.create({
+      data: { programId: b.program.id, weekday: 0, time: '17:30', format: 'in_person', location: 'Synthetic Test Centre', capacity: 12, seatsLeft: 12 },
+    });
+    const later = await prisma.scheduleSlot.create({
+      data: { programId: b.program.id, weekday: 0, time: '19:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 12, seatsLeft: 12 },
+    });
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(a.program.id, a.slot.id)))).status).toBe(201);
+
+    // Same family, another programme and another child, same time: refused.
+    for (const slotId of [b.slot.id, overlapping.id]) {
+      const res = await bookingsPOST(jsonReq('/svc/bookings', bookingBody(b.program.id, slotId)));
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe('time_conflict');
+    }
+    expect(await createTrialBooking({ ...bookingBody(b.program.id, b.slot.id), familyId: auth.familyId }).catch((e) => e.message)).toBe('time_conflict');
+    // A time that does not overlap is fine.
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(b.program.id, later.id)))).status).toBe(201);
+    expect(await prisma.booking.count({ where: { phone: verifiedPhone } })).toBe(2);
+    // Another family can still take the shared time.
+    await switchFamily();
+    expect((await bookingsPOST(jsonReq('/svc/bookings', bookingBody(b.program.id, b.slot.id)))).status).toBe(201);
+  });
+
+  it('lets only one of two families win the last place when they book at the same moment', async () => {
+    const a = await createProgramWithSlot();
+    const b = await createProgramWithSlot();
+    const first = auth.familyId;
+    await switchFamily();
+    const second = auth.familyId;
+    const outcomes = await Promise.allSettled([
+      createTrialBooking({ ...bookingBody(a.program.id, a.slot.id), familyId: first }),
+      createTrialBooking({ ...bookingBody(b.program.id, b.slot.id), familyId: second }),
+    ]);
+    expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = outcomes.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason.message).toBe('slot_full');
   });
 });
