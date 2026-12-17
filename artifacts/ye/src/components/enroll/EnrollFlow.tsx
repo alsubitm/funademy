@@ -357,7 +357,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       </div>
 
       {/* Right: cart + payment */}
-      <div className="enr-box">
+      <div className="enr-box enr-cart">
         <h3>{d.cartTitle}</h3>
         {cart.items.length === 0 ? (
           <div className="acct-empty">{d.cartEmpty}</div>

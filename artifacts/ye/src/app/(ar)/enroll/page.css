@@ -92,6 +92,18 @@
 .enr-cart-line .c-price .final { font-family: var(--font-display); font-weight: 800; color: var(--blue-deep); }
 .enr-cart-line .c-price .tag { display: inline-block; font-size: 10.5px; background: rgba(255, 202, 23, 0.2); color: #8a6d00; border-radius: 999px; padding: 1px 8px; margin-top: 2px; }
 
+@media (max-width: 640px) {
+  /* The 56px chat launcher sits 14px from inline-end. Keep an 8px gap
+     throughout scrolling, counting the page wrapper's 22px padding. */
+  .enr-grid { grid-template-columns: minmax(0, 1fr); }
+  .enr-cart { margin-inline-end: 56px; overflow-wrap: anywhere; }
+  .enr-cart .enr-delivery { min-inline-size: 0; }
+  .enr-cart .enr-cart-line { flex-wrap: wrap; }
+  .enr-cart .c-info { flex-basis: 100%; }
+  .enr-cart .c-price { flex: 1; white-space: normal; text-align: start; }
+  .enr-cart .acct-btn.danger { min-height: 44px; }
+}
+
 .enr-totals { margin-top: 14px; font-size: 14px; }
 .enr-totals .row { display: flex; justify-content: space-between; padding: 4px 0; color: var(--mut); }
 .enr-totals .row.grand { font-family: var(--font-display); font-weight: 800; font-size: 18px; color: var(--ink); border-top: 2px solid var(--line); margin-top: 8px; padding-top: 10px; }
