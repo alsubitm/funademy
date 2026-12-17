@@ -1,5 +1,6 @@
 'use client';
 
+import { TabbyPreview } from '@/components/TabbyPreview';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { track } from '@/lib/tracking';
 import { enrollDict } from '@/app/(ar)/enroll/dict';
@@ -226,6 +227,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
               <p>{new Date(r.startDate).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { timeZone: 'Asia/Riyadh' })} – {new Date(r.endDate).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', { timeZone: 'Asia/Riyadh' })}</p>
               {r.format === 'in_person' && <ClassroomLocation location={r.location} lang={lang} />}
               <p>{fmt(lang, r.monthlyPriceSar)} {d.perMonth}</p>
+              <TabbyPreview amount={r.monthlyPriceSar} lang={lang} source="product" />
               {r.kitFeeSar > 0 && <p>{d.kitOnce(fmt(lang, r.kitFeeSar))}</p>}
               <p>{lang === 'ar' ? 'السعر شامل ضريبة القيمة المضافة، وحصة واحدة في الأسبوع. يتجدد الاشتراك شهريًا من حساب العائلة. خصم ١٠٪ للإخوة على رسوم الحصص.' : 'Price includes VAT; one lesson a week. Renew monthly from your family account. 10% sibling discount on class fees.'}</p>
               {unconfirmed ? <p>{lang === 'ar' ? 'المقر قيد التأكيد — التسجيل غير متاح لهذه المجموعة.' : 'Venue to be confirmed — enrollment unavailable for this group.'}</p>
@@ -417,6 +419,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
               </div>
             </div>
 
+            <TabbyPreview amount={cart.totalSar} lang={lang} source="cart" />
             {cart.needsDelivery && (
               <fieldset className="enr-delivery" style={{ marginTop: 20, border: 0, padding: 0 }}>
                 <legend><h3 style={{ margin: 0 }}>{d.deliveryTitle}</h3></legend>
