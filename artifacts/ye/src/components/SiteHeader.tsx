@@ -28,7 +28,7 @@ export function SiteHeader({ lang }: { lang: 'ar' | 'en' }) {
         <div className="wrap nav-in">
           <Link href={lang === 'ar' ? '/' : '/en'} className="brand" aria-label={lang === 'ar' ? 'FunAdemy — الصفحة الرئيسية' : 'FunAdemy — Home'}>
             <FlipMark size={42} />
-            <Wordmark lang={lang} style={{ fontSize: 26, lineHeight: 1 }} />
+            <Wordmark lang={lang} className="nav-wordmark" />
           </Link>
           <div className="links">
             <a href={`${home}#our-way`}>{d.navPath}</a>
