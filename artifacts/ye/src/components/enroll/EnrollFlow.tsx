@@ -344,7 +344,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                         disabled={busy || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
                         onClick={() => addToCart(r.id)}
                       >
-                        {busy ? d.adding : d.addToCart}
+                        {inCart ? d.inCart : full ? d.full : busy ? d.adding : d.addToCart}
                       </button>
                     </div>
                   </div>
