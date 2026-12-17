@@ -4,7 +4,7 @@ import { addAttendeeToEvent, createMeetEvent } from '@/lib/google-calendar';
 import { CONSULT_DURATION_MIN, consultAvailability, nextOccurrence } from '@/lib/appointments';
 import { CATALOG } from '@/lib/catalog';
 import { classroomLocation, classroomMapUrl, isCityOnlyLocation } from '@/lib/classroom-location';
-import { trialSeatsLeftAt } from '@/lib/trial-capacity';
+import { familyTrialClash, trialMinutes, trialSeatsLeftAt } from '@/lib/trial-capacity';
 import { getSiteSettings } from '@/lib/site-settings';
 import type { BookingSource, ConsentChoice, GoogleClick } from '@/lib/booking-source';
 
@@ -28,7 +28,9 @@ export async function createTrialBooking(input: TrialInput) {
   // All callers must supply a server-authenticated family, never a body field.
   if (!input.familyId) throw new Error('unauthorized');
   // Owner panel switch: trial bookings paused (site form, chat assistant, everything).
-  if (!(await getSiteSettings())['switch.trialBookingOpen']) throw new Error('booking_closed');
+  const settings = await getSiteSettings();
+  if (!settings['switch.trialBookingOpen']) throw new Error('booking_closed');
+  const familiesPerTime = Math.max(1, Number(settings['trial.familiesPerTime']) || 1);
   const family = await prisma.family.findUnique({ where: { id: input.familyId } });
   if (!family) throw new Error('unauthorized');
   input = { ...input, phone: family.phone, parentName: family.parentName };
@@ -47,27 +49,26 @@ export async function createTrialBooking(input: TrialInput) {
         if (age < slot.program.ageMin || age > slot.program.ageMax) throw new Error('program_not_eligible');
         const trialStartsAt = input.trialStartsAt ?? nextOccurrence(slot.weekday, slot.time);
         if (trialStartsAt.getTime() <= Date.now()) throw new Error('slot_unavailable');
-        // Serialise a family's claim for this concrete occurrence. The database
-        // has no occurrence column suitable for a unique constraint on legacy
-        // Booking rows, so this closes the check/create race without broad locks.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`trial:${input.phone}:${input.slotId}:${trialStartsAt.toISOString()}`}))`;
+        const minutes = trialMinutes(slot.program.slug);
+        // Serialise every claim by this verified phone (any slot, any child).
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`trial-quota:${input.phone}`}))`;
         const duplicate = await tx.booking.findFirst({
           where: { programId: input.programId, slotId: input.slotId, phone: input.phone, childFirstName: input.childFirstName, childBirthYear: input.childBirthYear, trialStartsAt },
           select: { id: true },
         });
         if (duplicate) throw new Error('already_booked');
-        // Serialize across slots and child identities for this verified phone.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`trial-quota:${input.phone}`}))`;
         const recent = await tx.booking.count({
           where: { phone: input.phone, createdAt: { gte: new Date(Date.now() - 86400_000) } },
         });
         if (recent >= 5) throw new Error('trial_limit');
-        // Capacity is per concrete trial date (see trial-capacity.ts): serialise
-        // claims for this occurrence, then count its bookings. Lock order
-        // (family occurrence → family quota → occurrence seats) is the same in
-        // every transaction, so these locks cannot deadlock.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`trial-seats:${input.slotId}:${trialStartsAt.toISOString()}`}))`;
-        if ((await trialSeatsLeftAt(tx, slot, trialStartsAt)) <= 0) throw new Error('slot_full');
+        // Trial times are shared by ALL programmes (owner, 17 Dec 2026): one
+        // lock for every trial claim, then (a) this family may not hold two
+        // trials at the same time and (b) at most `trial.familiesPerTime`
+        // families per time. Lock order (family quota → trial times) is the
+        // same in every transaction, so these locks cannot deadlock.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('trial-times'))`;
+        if (await familyTrialClash(tx, input.phone, trialStartsAt, minutes)) throw new Error('time_conflict');
+        if ((await trialSeatsLeftAt(tx, slot, minutes, trialStartsAt, familiesPerTime)) <= 0) throw new Error('slot_full');
         const reminderAt = new Date(trialStartsAt.getTime() - 24 * 60 * 60_000);
         const followUpAt = new Date(trialStartsAt.getTime() + 60 * 60_000);
         // Email is optional. Without one the family is reached by phone/WhatsApp

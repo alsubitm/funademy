@@ -215,6 +215,10 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
           go(5);
         } else if (data?.error === 'already_booked') {
           setError(d.alreadyBooked);
+        } else if (data?.error === 'time_conflict') {
+          setError(d.timeConflict);
+          setSlotId(null);
+          go(3);
         } else if (data?.error === 'booking_closed') {
           setError(d.bookingClosed);
         } else if (data?.error === 'program_not_eligible') {

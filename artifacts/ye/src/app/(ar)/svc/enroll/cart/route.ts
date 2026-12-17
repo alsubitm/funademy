@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { isCityOnlyLocation } from '@/lib/classroom-location';
+import { childClassClash } from '@/lib/class-time';
 import { CART_COOKIE, CART_COOKIE_OPTIONS, encodeCart, priceCart, readCart } from '@/lib/cart';
 
 export const dynamic = 'force-dynamic';
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
   if (run.format === 'in_person' && isCityOnlyLocation(run.location)) return NextResponse.json({ error: 'venue_unconfirmed' }, { status: 409 });
   if (run.seatsLeft <= 0) return NextResponse.json({ error: 'run_full' }, { status: 409 });
   if (existing) return NextResponse.json({ error: 'already_enrolled' }, { status: 409 });
+  // A child cannot be in two classes at the same day and time.
+  if (await childClassClash(prisma, studentId, run)) return NextResponse.json({ error: 'time_conflict' }, { status: 409 });
   const normalizePhone = (value: string) => {
     const digits = value.replace(/\D/g, '');
     return digits.startsWith('966') ? `+${digits}` : digits.startsWith('0') ? `+966${digits.slice(1)}` : `+966${digits}`;
