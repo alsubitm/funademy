@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { ProgramSchedule } from '@/app/(ar)/programs/[slug]/ProgramSchedule';
 
-const { states, findUnique, withTrialSeats } = vi.hoisted(() => ({
+const { states, findUnique, withTrialSeats, effect } = vi.hoisted(() => ({
+  effect: vi.fn(),
   states: { values: [] as unknown[], cursor: 0 }, findUnique: vi.fn(), withTrialSeats: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({ prisma: { program: { findUnique } } }));
@@ -11,6 +12,7 @@ vi.mock('@/lib/trial-capacity', () => ({ withTrialSeats }));
 // Retain hook state across static renders so we can exercise the actual button handler.
 vi.mock('react', async importOriginal => ({
   ...await importOriginal<typeof import('react')>(),
+  useEffect: effect,
   useState(initial: unknown) {
     const i = states.cursor++;
     if (!(i in states.values)) states.values[i] = initial;
@@ -62,4 +64,31 @@ it.each([
   expect(done.click).toBeUndefined();
   expect(done.html).not.toContain('unknown');
   for (const label of labels) expect(done.html).toContain(label);
+
+  vi.useFakeTimers();
+  const cleanup = effect.mock.lastCall![0]();
+  try {
+    vi.advanceTimersByTime(299_999);
+    expect(render().click).toBeUndefined();
+    vi.advanceTimersByTime(1);
+    const refresh = render();
+    expect(refresh.html).toContain(lang === 'ar' ? 'تحديث توفر المقاعد' : 'Refresh seat availability');
+    const times = refresh.html.match(/<time.*?<\/time>/g);
+    withTrialSeats.mockRejectedValueOnce(new Error('offline'));
+    const request = refresh.click!();
+    expect(render().html).toContain(checking);
+    await request;
+    const stale = render();
+    expect(stale.html.match(/<time.*?<\/time>/g)).toEqual(times);
+    expect(stale.html.match(/sched-seats unknown/g)).toHaveLength(3);
+    for (const label of labels) expect(stale.html).not.toContain(label);
+    expect(stale.html).toContain(retry);
+    withTrialSeats.mockResolvedValueOnce(stored);
+    await stale.click!();
+    expect(render().click).toBeUndefined();
+    expect(render().html).not.toContain('unknown');
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
 });

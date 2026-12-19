@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatTrialWhen } from '@/lib/trial-when';
 import { arabicDigits } from '@/lib/constants';
 import type { ProgramSlot } from '@/lib/program-detail-data';
@@ -12,22 +12,34 @@ export function ProgramSchedule({ slug, initialSlots, lang }: {
   initialSlots: ProgramSlot[];
   lang: 'ar' | 'en';
 }) {
-  const [confirmed, setConfirmed] = useState<ProgramSlot[] | null>(null);
+  const [updatedSlots, setUpdatedSlots] = useState<ProgramSlot[] | null>(null);
+  const [refreshDue, setRefreshDue] = useState(false);
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState(false);
-  const slots = confirmed ?? initialSlots;
+  const slots = updatedSlots ?? initialSlots;
+  const unconfirmed = slots.some(slot => slot.seatsLeft === null);
   const d = programDict[lang];
   const isAr = lang === 'ar';
+
+  useEffect(() => {
+    setRefreshDue(false);
+    if (!slots.length || unconfirmed) return;
+    const timer = setTimeout(() => setRefreshDue(true), 5 * 60_000);
+    return () => clearTimeout(timer);
+  }, [slots, unconfirmed]);
 
   async function retry() {
     setChecking(true);
     setFailed(false);
     try {
-      const fresh = await retryProgramSchedule(slug);
-      if (fresh) setConfirmed(fresh);
-      else setFailed(true);
-    } catch {
-      setFailed(true);
+      const fresh = await retryProgramSchedule(slug).catch(() => null);
+      if (fresh) {
+        setUpdatedSlots(fresh);
+        setRefreshDue(false);
+      } else {
+        setUpdatedSlots(slots.map(slot => ({ ...slot, seatsLeft: null })));
+        setFailed(true);
+      }
     } finally {
       setChecking(false);
     }
@@ -63,10 +75,10 @@ export function ProgramSchedule({ slug, initialSlots, lang }: {
           })}
         </div>
       )}
-      {slots.some(slot => slot.seatsLeft === null) && (
+      {(unconfirmed || refreshDue) && (
         <>
           <button type="button" className="btn-ghost-dark mt-3" disabled={checking} onClick={retry}>
-            {checking ? d.checkingSeats : d.retrySeats}
+            {checking ? d.checkingSeats : unconfirmed ? d.retrySeats : d.refreshSeats}
           </button>
           {failed && <p>{d.retryFailed}</p>}
         </>
