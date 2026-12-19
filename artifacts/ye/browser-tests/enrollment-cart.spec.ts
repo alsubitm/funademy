@@ -58,6 +58,22 @@ async function openCart(page: Page, lang: 'ar' | 'en', {
 
 for (const lang of ['ar', 'en'] as const) {
   const d = enrollDict[lang];
+  test(`${lang}: adding a class returns focus to child selection and Tab reaches the first child`, async ({ page }) => {
+    await openCart(page, lang);
+    const children = page.getByRole('group', { name: d.chooseChild }).getByRole('button');
+    await children.last().press('Enter');
+    const add = page.getByRole('button', { name: d.addToCart, exact: true });
+    await add.press('Enter');
+    await expect(page.locator('.enr-cart-line')).toHaveCount(2);
+    await expect(add).toHaveCount(0);
+    await expect(children.last()).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('heading', { name: d.chooseChild })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(children.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(children.first()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   for (const failRemoval of ['http', 'network'] as const) {
     test(`${lang}: ${failRemoval} removal failure preserves totals and retry removes only the selected sibling`, async ({ page }) => {
       await openCart(page, lang, { failRemoval });

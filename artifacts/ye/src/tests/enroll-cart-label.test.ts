@@ -79,7 +79,7 @@ describe.each([
   });
 
   it('announces successful changes in the same polite region, not the saved cart', async () => {
-    const { document, click } = await renderEnrollment(lang, full, true);
+    const { document, click } = await renderEnrollment(lang, full, 10);
     const status = document.querySelector<HTMLElement>('.enr-cart [role="status"]')!;
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.getAttribute('aria-atomic')).toBe('true');
@@ -89,6 +89,19 @@ describe.each([
     expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ٠. الإجمالي الشهري: ٠ ريال.' : 'Cart updated. Classes: 0. Monthly total: 0 SAR.');
     expect(status.isConnected).toBe(true);
     expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('focuses the child heading with the first child next in tab order after adding', async () => {
+    const { click, document } = await renderEnrollment(lang, full);
+    const heading = document.querySelector<HTMLElement>('.enr-picker h3')!;
+    const focus = vi.spyOn(heading, 'focus');
+    await click('.r-actions button');
+    expect(document.querySelector('.r-actions')).toBeNull();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    const first = document.querySelector('.enr-kid');
+    expect(heading.nextElementSibling?.firstElementChild).toBe(first);
+    expect(first?.matches('button:not([disabled]):not([tabindex="-1"])[aria-pressed="false"]')).toBe(true);
   });
 
   it('shows the cart state for the selected child and class', async () => {

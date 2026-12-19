@@ -51,6 +51,8 @@ const fmt = (lang: Lang, v: number | string) => (lang === 'ar' ? arabicDigits(v)
 
 export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lang: Lang; preselectProgramSlug?: string; trialBookingId?: number }) {
   const childHeadingId = useId();
+  const childHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterAdd = useRef(false);
   const d = enrollDict[lang];
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
   const accountHref = lang === 'ar' ? '/account' : '/en/account';
@@ -77,6 +79,12 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   const [badField, setBadField] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [cartStatus, setCartStatus] = useState('');
+
+  useLayoutEffect(() => {
+    if (!focusAfterAdd.current || childId !== null) return;
+    focusAfterAdd.current = false;
+    childHeading.current?.focus();
+  }, [childId]);
 
   useLayoutEffect(() => {
     const index = removedIndex.current;
@@ -187,6 +195,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? 'generic');
+      focusAfterAdd.current = true;
       applyCartChange(data);
       setChildId(null);
     } catch {
@@ -337,7 +346,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       {/* Left: pick child + run */}
       <div className="enr-box enr-picker">
         {error && error !== 'remove_failed' && <div className="acct-err" role="alert">{errMsg(error)}</div>}
-        <h3 id={childHeadingId}>{d.chooseChild}</h3>
+        <h3 id={childHeadingId} ref={childHeading} tabIndex={-1}>{d.chooseChild}</h3>
         <div className="enr-kids" role="group" aria-labelledby={childHeadingId}>
           {students.map((s) => (
             <button key={s.id} type="button" aria-pressed={childId === s.id} className={`enr-kid ${childId === s.id ? 'sel' : ''}`} onClick={() => setChildId(s.id)}>
