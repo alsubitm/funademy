@@ -145,7 +145,7 @@ describe('kit pricing', () => {
     });
     try {
       const run = {
-        programId, format: 'online', weekday: 3, capacity: 12, seatsLeft: 12,
+        programId, format: 'online' as const, weekday: 3, capacity: 12, seatsLeft: 12,
         startDate: new Date(), endDate: new Date(Date.now() + 90 * 86_400_000),
       };
       // The cheapest class costs more with its kit than the middle class.
