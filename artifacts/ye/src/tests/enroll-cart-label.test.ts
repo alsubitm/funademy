@@ -1,27 +1,29 @@
 import { parseHTML } from 'linkedom';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { EnrollFlow } from '@/components/enroll/EnrollFlow';
 
 vi.mock('@/components/TabbyPreview', () => ({ TabbyPreview: () => null }));
 
-it.each([
-  ['en', 'Add to cart', 'Already in cart', 'Full'],
-  ['ar', 'أضف إلى السلة', 'مضاف إلى السلة', 'مكتمل'],
-] as const)('shows the cart state for the selected child and class (%s)', async (lang, add, added, full) => {
+async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = false) {
   const { window, document } = parseHTML('<html><body><div></div></body></html>');
   vi.stubGlobal('location', { search: '' });
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', document);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const root = createRoot(document.querySelector('div')!);
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
   const students = [1, 2].map(id => ({ id, firstName: `Child ${id}`, birthYear: new Date().getFullYear() - 8 }));
-  const runs = [3, 0].map((seatsLeft, index) => ({
+  const runs = [savedFullRun ? 0 : 3, 0].map((seatsLeft, index) => ({
     id: index + 10, seatsLeft, program: { ageMin: 6, ageMax: 10, nameEn: 'Robotics' },
     format: 'online', monthlyPriceSar: 100, weekday: 1, time: '12:00',
   }));
-  const cart = { items: [] as object[], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
+  const savedItem = { studentId: 1, courseRunId: 10, totalSar: 100, studentName: 'Child 1', weekday: 1 };
+  const cart = { items: savedFullRun ? [savedItem] : [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (init.method === 'POST') {
       cart.items = [{ ...JSON.parse(String(init.body)), totalSar: 100, studentName: 'Child 1', weekday: 1 }];
@@ -36,9 +38,17 @@ it.each([
     const buttons = document.querySelectorAll<HTMLButtonElement>('.r-actions button');
     expect([...buttons].map(b => [b.textContent, b.disabled])).toEqual([[label, disabled], [full, true]]);
   };
-  try {
-    await act(async () => { root.render(createElement(EnrollFlow, { lang })); });
-    await click('.enr-kid');
+  await act(async () => { root.render(createElement(EnrollFlow, { lang })); });
+  await click('.enr-kid');
+  return { click, check, document };
+}
+
+describe.each([
+  ['en', 'Add to cart', 'Already in cart', 'Full'],
+  ['ar', 'أضف إلى السلة', 'مضاف إلى السلة', 'مكتمل'],
+] as const)('cart labels (%s)', (lang, add, added, full) => {
+  it('shows the cart state for the selected child and class', async () => {
+    const { click, check } = await renderEnrollment(lang, full);
     check(add, false);
     await click('.r-actions button');
     await click('.enr-kid');
@@ -49,8 +59,15 @@ it.each([
     check(added, true);
     await click('.enr-cart-line button');
     check(add, false);
-  } finally {
-    await act(async () => root.unmount());
-    vi.unstubAllGlobals();
-  }
+  });
+
+  it('shows both cart and full status when a saved class fills before returning', async () => {
+    const { click, check, document } = await renderEnrollment(lang, full, true);
+    check(added, true);
+    expect(document.querySelector('.enr-run')?.querySelector('.r-seats')?.textContent).toBe(full);
+
+    await click('.enr-cart-line button');
+    expect(document.querySelector('.enr-cart-line')).toBeNull();
+    check(full, true);
+  });
 });
