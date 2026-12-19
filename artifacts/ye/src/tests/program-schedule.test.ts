@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import { formatTrialWhen } from '@/lib/trial-when';
 import { prisma } from '@/lib/db';
 import { trialMinutes } from '@/lib/trial-capacity';
 import * as settings from '@/lib/site-settings';
@@ -83,18 +82,21 @@ it.each(locales)('renders single, full and plural program slots in $lang', ({ la
   expect(seats.map(match => match[1])).toEqual(['', 'full', '']);
 });
 
-it.each(locales)('reopens the weekly trial on the $lang program page after its start', async ({ page, labels, lang }) => {
+it.each(locales)('shows the Riyadh new year and reopens the weekly trial after its start in $lang', async ({ page, labels, lang }) => {
   const slug = `weekly-trial-${crypto.randomUUID()}`;
   const stored = await prisma.program.create({
     data: {
       ...program, slug,
       // Keep the legacy counter at zero even when next Sunday opens.
-      slots: { create: { weekday: 0, time: '17:00', format: 'online', capacity: 1, seatsLeft: 0 } },
+      slots: { create: { weekday: 0, time: '00:15', format: 'online', capacity: 1, seatsLeft: 0 } },
     },
     include: { slots: true },
   });
   const programId = stored.id;
-  const start = new Date('2040-01-01T17:00:00+03:00'); // Sunday in Riyadh
+  const start = new Date('2039-12-31T21:15:00Z'); // Sunday, 1 January 2040 at 00:15 in Riyadh
+  const [firstSunday, nextSunday] = lang === 'ar'
+    ? ['الأحد، ١ يناير ٢٠٤٠ — ١٢:١٥ ص', 'الأحد، ٨ يناير ٢٠٤٠ — ١٢:١٥ ص']
+    : ['Sunday, 1 January 2040 — 12:15 AM', 'Sunday, 8 January 2040 — 12:15 AM'];
   try {
     await prisma.booking.create({ data: {
       programId, slotId: stored.slots[0].id, trialStartsAt: start,
@@ -102,14 +104,14 @@ it.each(locales)('reopens the weekly trial on the $lang program page after its s
       childBirthYear: 2035, neighborhood: 'riyadh',
     } });
     vi.useFakeTimers({ toFake: ['Date'] });
-    async function scheduleAt(time: number, expected: Date) {
+    async function scheduleAt(time: number, expected: string) {
       vi.setSystemTime(time);
       const html = renderToStaticMarkup(await page({ params: Promise.resolve({ slug }) }));
-      expect(html).toContain(formatTrialWhen(expected, lang));
+      expect(html.match(/<time class="sched-time"[^>]*>([^<]*)<\/time>/)?.[1]).toBe(expected);
       return [...html.matchAll(/class="sched-seats\s*([^"]*)">([^<]*)</g)].map(match => match.slice(1));
     }
-    expect(await scheduleAt(start.getTime() - 1, start)).toEqual([['full', labels[1]]]);
-    expect(await scheduleAt(start.getTime(), new Date('2040-01-08T17:00:00+03:00'))).toEqual([['', labels[0]]]);
+    expect(await scheduleAt(start.getTime() - 1, firstSunday)).toEqual([['full', labels[1]]]);
+    expect(await scheduleAt(start.getTime(), nextSunday)).toEqual([['', labels[0]]]);
   } finally {
     vi.useRealTimers();
     await prisma.booking.deleteMany({ where: { programId } });
