@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { formatTrialWhen } from '@/lib/trial-when';
 import { prisma } from '@/lib/db';
+import { trialMinutes } from '@/lib/trial-capacity';
+import * as settings from '@/lib/site-settings';
 import ArabicPage from '@/app/(ar)/programs/[slug]/page';
 import EnglishPage from '@/app/en/programs/[slug]/page';
 import { ProgramDetail } from '@/app/(ar)/programs/[slug]/ProgramDetail';
@@ -22,6 +24,47 @@ const locales = [
   { lang: 'en', page: EnglishPage, labels: ['1 seat left', 'Full - Waitlist', '3 seats left'] },
   { lang: 'ar', page: ArabicPage, labels: ['تبقّى مقعد واحد', 'مكتمل - قائمة انتظار', '٣ مقاعد متبقية'] },
 ] as const;
+
+it.each(locales)('shares the teacher across overlapping programs on the $lang page', async ({ page, labels }) => {
+  const slug = `shared-trial-${crypto.randomUUID()}`;
+  const otherSlug = `earlier-${slug}`;
+  const start = new Date('2040-01-01T16:30:00+03:00'); // Sunday in Riyadh
+  const duration = trialMinutes(otherSlug);
+  expect(duration).toBeGreaterThan(30);
+  const endMinutes = 16 * 60 + 30 + duration;
+  const nextTime = [Math.floor(endMinutes / 60), endMinutes % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+  const slot = { weekday: 0, format: 'online' as const, capacity: 8, seatsLeft: 8 };
+  const [earlier, displayed] = await prisma.$transaction([
+    prisma.program.create({
+      data: { ...program, slug: otherSlug, slots: { create: { ...slot, time: '16:30' } } },
+      include: { slots: true },
+    }),
+    prisma.program.create({
+      data: { ...program, slug, slots: { create: ['17:00', nextTime].map(time => ({ ...slot, time })) } },
+    }),
+  ]);
+  try {
+    await prisma.booking.create({ data: {
+      programId: earlier.id, slotId: earlier.slots[0].id, trialStartsAt: start,
+      parentName: 'Parent', phone: '0500000000', childFirstName: 'Child',
+      childBirthYear: 2035, neighborhood: 'riyadh',
+    } });
+    vi.spyOn(settings, 'getSiteSettings').mockResolvedValue({
+      ...await settings.getSiteSettings(), 'trial.familiesPerTime': 1,
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(start.getTime() - 1000);
+    const html = renderToStaticMarkup(await page({ params: Promise.resolve({ slug }) }));
+    const seats = [...html.matchAll(/class="sched-seats\s*([^"]*)">([^<]*)</g)];
+    expect(seats.map(match => match.slice(1))).toEqual([['full', labels[1]], ['', labels[0]]]);
+  } finally {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    await prisma.booking.deleteMany({ where: { programId: earlier.id } });
+    await prisma.program.deleteMany({ where: { id: { in: [earlier.id, displayed.id] } } });
+  }
+});
 
 it.each(locales)('renders single, full and plural program slots in $lang', ({ lang, labels }) => {
   const html = renderToStaticMarkup(createElement(ProgramDetail, {
