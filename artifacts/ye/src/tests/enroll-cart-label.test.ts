@@ -130,6 +130,41 @@ describe.each([
     else checkTotal('1', '140 SAR');
   });
 
+  it('returns to monthly totals and hides delivery when only a kit-free class remains', async () => {
+    const { document, click, cart, revisit } = await renderEnrollment(lang, full);
+    const saved = {
+      studentId: 1, studentName: 'Child 1', courseRunId: 11 as const, weekday: 1, time: '15:00',
+      programNameEn: 'Coding', baseSar: 100, discountPct: 0, kitSar: 0, totalSar: 100,
+    };
+    cart.items = [saved];
+    await revisit();
+    const kit = { ...saved, courseRunId: 10, weekday: 1, time: '12:00', programNameEn: 'Robotics', kitSar: 40, totalSar: 140 };
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...cart, items: [saved, kit], subtotalSar: 240, kitSar: 40, totalSar: 240, needsDelivery: true }))
+      .mockResolvedValueOnce(Response.json({ ...cart, needsDelivery: false }));
+    vi.stubGlobal('fetch', request);
+    const status = document.querySelector('.enr-cart [role="status"]')!;
+    const summary = () => [...document.querySelectorAll('.enr-totals .grand span')].map(span => span.textContent);
+
+    await click('.r-actions button');
+    expect(summary()).toEqual(lang === 'ar'
+      ? ['إجمالي الدفعة الأولى (يشمل الطقم)', '٢٤٠ ريال'] : ['First payment total (includes kit)', '240 SAR']);
+    expect(status.textContent).toBe(lang === 'ar'
+      ? 'تم تحديث السلة. عدد الحصص: ٢. إجمالي الدفعة الأولى (يشمل الطقم): ٢٤٠ ريال.'
+      : 'Cart updated. Classes: 2. First payment total (includes kit): 240 SAR.');
+    expect(document.querySelector('.enr-delivery input')).not.toBeNull();
+
+    await click('.enr-cart-line button', 1);
+    expect(request).toHaveBeenLastCalledWith('/svc/enroll/cart?studentId=1&courseRunId=10', expect.objectContaining({ method: 'DELETE' }));
+    expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(1);
+    expect(document.querySelector('.enr-cart-line')?.textContent).toContain('15:00');
+    expect(summary()).toEqual(lang === 'ar' ? ['الإجمالي الشهري', '١٠٠ ريال'] : ['Monthly total', '100 SAR']);
+    expect(status.textContent).toBe(lang === 'ar'
+      ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.'
+      : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
+    expect(document.querySelector('.enr-delivery')).toBeNull();
+  });
+
   it('announces successful changes in the same polite region, not the saved cart', async () => {
     const { document, click } = await renderEnrollment(lang, full, 10);
     const status = document.querySelector<HTMLElement>('.enr-cart [role="status"]')!;
