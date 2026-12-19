@@ -8,7 +8,6 @@ import { formatTrialDate, formatTrialTime } from '@/lib/trial-when';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { BookingFlow } from '@/components/book/BookingFlow';
 import { bookDict } from '@/app/(ar)/book/dict';
 import '@/app/(ar)/book/page.css';
@@ -117,7 +116,6 @@ export default async function BookPageEn({ searchParams }: { searchParams: Promi
 
       <SandStripe />
       <SiteFooter lang="en" />
-      <WhatsAppFloat lang="en" />
     </>
   );
 }
