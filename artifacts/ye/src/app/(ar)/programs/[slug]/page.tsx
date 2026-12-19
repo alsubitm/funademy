@@ -1,10 +1,9 @@
 export const revalidate = 60;
-import { getProgramDetail, getProgramSiblings } from '@/lib/program-detail-data';
+import { getProgramDetail, getProgramSiblings, loadProgramSchedule } from '@/lib/program-detail-data';
 import { loadProgramPricing } from '@/lib/program-pricing';
 import { Metadata } from 'next';
 import { prisma } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
-import { withTrialSeats } from '@/lib/trial-capacity';
 import { notFound } from 'next/navigation';
 import { ProgramDetail } from './ProgramDetail';
 import { siteUrl, ogImageUrl } from '@/lib/site-url';
@@ -61,16 +60,14 @@ export async function generateStaticParams() {
 
 export default async function ProgramPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
-  const stored = await getProgramDetail(slug);
+  const program = await getProgramDetail(slug);
 
-  if (stored === null) notFound();
-  const program = { ...stored };
+  if (program === null) notFound();
   const [slots, pricingRuns, allProgs] = await Promise.all([
-    safeQuery(() => withTrialSeats(program.slots), program.slots, 'program:trialSeats'),
+    loadProgramSchedule(program.slots),
     loadProgramPricing(program.id),
     getProgramSiblings(),
   ]);
-  program.slots = slots;
   const idx = allProgs.findIndex(p => p.id === program.id);
   const prevProg = idx > 0 ? allProgs[idx - 1] : null;
   const nextProg = idx < allProgs.length - 1 ? allProgs[idx + 1] : null;
@@ -85,7 +82,7 @@ export default async function ProgramPage(props: { params: Promise<{ slug: strin
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(programJsonLd) }}
       />
-      <ProgramDetail program={program} pricingRuns={pricingRuns} prevProg={prevProg} nextProg={nextProg} lang="ar" />
+      <ProgramDetail program={{ ...program, slots }} pricingRuns={pricingRuns} prevProg={prevProg} nextProg={nextProg} lang="ar" />
     </>
   );
 }

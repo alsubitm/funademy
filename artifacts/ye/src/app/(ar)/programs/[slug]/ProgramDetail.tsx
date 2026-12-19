@@ -11,7 +11,7 @@ import { ProgramPricing } from './ProgramPricing';
 import { BricksChallengeFaq } from './BricksChallengeFaq';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
 
-type ProgWithSlots = Program & { slots: ScheduleSlot[] };
+type ProgWithSlots = Program & { slots: (Omit<ScheduleSlot, 'seatsLeft'> & { seatsLeft: number | null })[] };
 
 export function ProgramDetail({
   program,
@@ -191,15 +191,16 @@ export function ProgramDetail({
               ) : (
                 <div className="sched-list">
                   {program.slots.map(slot => {
-                    const isFull = slot.seatsLeft <= 0;
+                    const isFull = slot.seatsLeft !== null && slot.seatsLeft <= 0;
                     return (
                       <div key={slot.id} className={`sched-item ${isFull ? 'full' : ''}`}>
                         <div>
                           <div className="sched-time">{weekdays[slot.weekday]} — {isAr ? arabicDigits(slot.time) : slot.time}</div>
                           {slot.location && <div className="sched-loc">{slot.location}</div>}
                         </div>
-                        <div className={`sched-seats ${isFull ? 'full' : ''}`}>
-                          {isFull ? d.fullWaitlist
+                        <div className={`sched-seats ${slot.seatsLeft === null ? 'unknown' : isFull ? 'full' : ''}`}>
+                          {slot.seatsLeft === null ? d.availabilityUnconfirmed
+                            : isFull ? d.fullWaitlist
                             : slot.seatsLeft === 1 ? d.oneSeat
                             : `${isAr ? arabicDigits(slot.seatsLeft) : slot.seatsLeft} ${d.seatsLeft}`}
                         </div>
