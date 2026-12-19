@@ -153,13 +153,14 @@ describe.each([
     const secondSeats = () => document.querySelectorAll('.enr-run .r-seats')[1].textContent;
     const secondAction = () => document.querySelectorAll<HTMLButtonElement>('.r-actions button')[1];
     check(add, false);
+    expect(document.querySelector('.enr-run .r-seats')?.textContent).toBe(lang === 'ar' ? '٣ مقعداً متبقياً' : '3 seats left');
     expect(secondSeats()).toBe(full);
 
     runs[1].seatsLeft = 1;
     await revisit();
     expect(cart.items).toEqual([]);
     expect(document.querySelector('.enr-cart-line')).toBeNull();
-    expect(secondSeats()).toBe(lang === 'ar' ? '١ مقعداً متبقياً' : '1 seats left');
+    expect(secondSeats()).toBe(lang === 'ar' ? 'تبقّى مقعد واحد' : '1 seat left');
     expect(secondAction().textContent).toBe(add);
     expect(secondAction().disabled).toBe(false);
 

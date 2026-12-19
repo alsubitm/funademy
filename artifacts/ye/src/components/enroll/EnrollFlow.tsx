@@ -374,7 +374,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                         {' · '}{r.format === 'online' ? ONLINE_PLACE[lang] : <ClassroomLocation location={r.location} lang={lang} />}
                       </div>
                       <div className={`r-seats ${r.seatsLeft <= 3 ? 'low' : ''}`}>
-                        {full ? d.full : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
+                        {full ? d.full : r.seatsLeft === 1 ? d.oneSeat : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
                       </div>
                     </div>
                     <div className="r-actions">
