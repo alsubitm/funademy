@@ -44,6 +44,8 @@ export const enrollDict = {
     } as Record<string, string>,
     sar: 'ريال',
     remove: 'إزالة',
+    removeClass: (child: string, program: string, day: string, time: string) =>
+      `إزالة تسجيل ${child} في ${program}، ${day} الساعة ${time}`,
     addAnother: '+ تسجيل طفل آخر',
     payTitle: 'اختر وسيلة الدفع',
     stubNote: 'وضع تجريبي — لن يتم خصم أي مبلغ. الدفع الحقيقي (ميسر وتمارا) يُفعَّل لاحقاً.',
@@ -126,6 +128,8 @@ export const enrollDict = {
     } as Record<string, string>,
     sar: 'SAR',
     remove: 'Remove',
+    removeClass: (child: string, program: string, day: string, time: string) =>
+      `Remove ${child} from ${program}, ${day} at ${time}`,
     addAnother: '+ Enroll another child',
     payTitle: 'Choose a payment method',
     stubNote: 'Test mode — nothing will be charged. Real payments (Moyasar & Tamara) activate later.',

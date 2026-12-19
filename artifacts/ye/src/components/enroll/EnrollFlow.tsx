@@ -382,7 +382,11 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                   {it.discountPct > 0 && <span className="tag">{d.siblingDiscount}</span>}
                   {it.kitSar > 0 && <div className="base">{d.kitIncluded(fmt(lang, it.kitSar))}</div>}
                 </div>
-                <button className="acct-btn danger" onClick={() => removeItem(it)}>
+                <button
+                  className="acct-btn danger"
+                  aria-label={d.removeClass(it.studentName, it.programNameEn, weekdays[it.weekday], it.time)}
+                  onClick={() => removeItem(it)}
+                >
                   {d.remove}
                 </button>
               </div>

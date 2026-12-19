@@ -68,6 +68,12 @@ for (const lang of ['ar', 'en'] as const) {
 
     await add.click();
     await expect(lines).toHaveCount(2);
+    for (const [index, child] of ['AlexandriaLongNameForWrapping', 'First child'].entries()) {
+      const name = lang === 'ar'
+        ? `إزالة تسجيل ${child} في Robotics ${index + 1}، الاثنين الساعة 17:00`
+        : `Remove ${child} from Robotics ${index + 1}, Monday at 17:00`;
+      await expect(lines.nth(index).getByRole('button', { name, exact: true })).toHaveText(d.remove);
+    }
     await expect(error).toBeHidden();
     await expect(lines.first()).toHaveText(original);
     await expect(lines.last()).toContainText('First child');
@@ -80,7 +86,7 @@ for (const lang of ['ar', 'en'] as const) {
       await page.setViewportSize({ width, height });
       await openCart(page, lang);
       const launcher = page.getByTestId('button-open-chat');
-      const remove = page.getByRole('button', { name: d.remove, exact: true });
+      const remove = page.getByRole('button', { name: d.remove });
       await expect(remove).toHaveCount(1);
       await expect(launcher).toBeVisible();
       await page.getByRole('button', { name: /First child/ }).click();
