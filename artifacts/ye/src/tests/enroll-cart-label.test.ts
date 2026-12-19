@@ -71,3 +71,39 @@ describe.each([
     check(full, true);
   });
 });
+
+it.each(['en', 'ar'] as const)('focuses the next removal button, previous button, then empty cart heading (%s)', async lang => {
+  const { window, document } = parseHTML('<html><body><div></div></body></html>');
+  vi.stubGlobal('location', { search: '' });
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const root = createRoot(document.querySelector('div')!);
+  const students = [1, 2, 3].map(id => ({ id, firstName: `Child ${id}`, birthYear: 2018 }));
+  let items = students.map(s => ({ studentId: s.id, studentName: s.firstName, courseRunId: 10,
+    programNameEn: 'Robotics', weekday: 1, time: '12:00', totalSar: 100 }));
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'DELETE') {
+      const id = Number(new URL(url, 'https://example.org').searchParams.get('studentId'));
+      items = items.filter(item => item.studentId !== id);
+    }
+    const totalSar = items.length * 100;
+    return Response.json(url.endsWith('/me') ? { students } : url.endsWith('/runs') ? { runs: [] } :
+      url.endsWith('/config') ? {} : { items, totalSar, subtotalSar: totalSar, discountSar: 0, kitSar: 0 });
+  });
+  try {
+    await act(async () => { root.render(createElement(EnrollFlow, { lang })); });
+    const [first, middle, last] = document.querySelectorAll<HTMLButtonElement>('.enr-cart-line button');
+    const heading = document.querySelector<HTMLElement>('.enr-cart h3')!;
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    for (const [button, target] of [[middle, last], [last, first], [first, heading]] as const) {
+      const focus = vi.spyOn(target, 'focus');
+      await act(async () => { button.click(); });
+      expect(button.isConnected).toBe(false);
+      expect(focus).toHaveBeenCalledOnce();
+    }
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { TabbyPreview } from '@/components/TabbyPreview';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { track } from '@/lib/tracking';
 import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
@@ -61,6 +61,9 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   const [students, setStudents] = useState<Student[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [cart, setCart] = useState<Cart>(EMPTY_CART);
+  const cartHeading = useRef<HTMLHeadingElement>(null);
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const removedIndex = useRef<number | null>(null);
 
   const [childId, setChildId] = useState<number | null>(null);
   const [provider, setProvider] = useState<string>('moyasar_mada');
@@ -73,6 +76,15 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   const [delivery, setDelivery] = useState<Delivery>({ recipientName: '', recipientPhone: '', city: '', district: '', addressLine: '', nationalAddressCode: '', postalCode: '' });
   const [badField, setBadField] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+
+  useLayoutEffect(() => {
+    const index = removedIndex.current;
+    if (index === null || removing) return;
+    removedIndex.current = null;
+    // The next class takes the removed row's position unless it was last.
+    const target = removeButtons.current[Math.min(index, cart.items.length - 1)];
+    (target ?? cartHeading.current)?.focus();
+  }, [cart, removing]);
 
   const errMsg = (k: string | null) => (k ? d.errors[k] ?? d.errors.generic : null);
 
@@ -174,13 +186,15 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     }
   }
 
-  async function removeItem(it: CartItem) {
+  async function removeItem(it: CartItem, index: number) {
     setRemoving(true);
     setError(null);
     try {
       const res = await fetch(`/svc/enroll/cart?studentId=${it.studentId}&courseRunId=${it.courseRunId}`, { method: 'DELETE' });
       if (!res.ok) return setError('remove_failed');
-      setCart(await res.json());
+      const updated: Cart = await res.json();
+      removedIndex.current = index;
+      setCart(updated);
     } catch {
       setError('remove_failed');
     } finally {
@@ -367,12 +381,12 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
 
       {/* Right: cart + payment */}
       <div className="enr-box enr-cart">
-        <h3>{d.cartTitle}</h3>
+        <h3 ref={cartHeading} tabIndex={-1}>{d.cartTitle}</h3>
         {cart.items.length === 0 ? (
           <div className="acct-empty">{d.cartEmpty}</div>
         ) : (
           <>
-            {cart.items.map((it) => (
+            {cart.items.map((it, index) => (
               <div key={`${it.studentId}-${it.courseRunId}`} className="enr-cart-line">
                 <div className="c-info">
                   <div className="c-kid">{it.studentName}</div>
@@ -396,7 +410,8 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                   className="acct-btn danger"
                   disabled={busy || removing}
                   aria-label={d.removeClass(it.studentName, it.programNameEn, weekdays[it.weekday], it.time)}
-                  onClick={() => removeItem(it)}
+                  ref={(button) => { removeButtons.current[index] = button; }}
+                  onClick={() => removeItem(it, index)}
                 >
                   {d.remove}
                 </button>
