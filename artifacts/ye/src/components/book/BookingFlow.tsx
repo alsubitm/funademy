@@ -59,7 +59,10 @@ const toFamily = (me: { phone?: string; parentName?: string; students?: Family['
 });
 
 /**
- * Free-trial booking: programme → online/in-person → time → parent & child
+ * Free-trial booking (owner, 19 Dec 2026: "age first"): the child's birth year
+ * comes FIRST and only the programmes that fit that age are offered, so a
+ * parent can never pick a trial class that does not suit the child.
+ * Birth year + programme → online/in-person → time → parent & child
  * details → phone verification LAST (reuses the family OTP sign-in; the server
  * only books for a verified family session) → booking is created automatically
  * with the saved details.
@@ -124,6 +127,15 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     setAgeFilterState(a);
     saveAge(a);
   };
+  // An age remembered from other pages (or ?age=) pre-fills the birth year.
+  useEffect(() => {
+    if (ageFilter === null) return;
+    setDetails((prev) => (prev.childBirthYear ? prev : { ...prev, childBirthYear: String(new Date().getFullYear() - ageFilter) }));
+  }, [ageFilter]);
+  const setBirthYear = (year: string) => {
+    setDetails((prev) => ({ ...prev, childBirthYear: year }));
+    setAgeFilter(year ? new Date().getFullYear() - Number(year) : null);
+  };
   const setField = <K extends keyof Details>(key: K, value: Details[K]) => setDetails((prev) => ({ ...prev, [key]: value }));
 
   // Derived
@@ -144,7 +156,9 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
   const chosenYear = Number(details.childBirthYear);
   const years = chosenYear && !baseYears.includes(chosenYear) ? [chosenYear, ...baseYears] : baseYears;
   const childAge = chosenYear ? currentYear - chosenYear : null;
-  const ageOk = !selectedProgram || childAge === null || (childAge >= selectedProgram.ageMin && childAge <= selectedProgram.ageMax);
+  const fits = (p: Program) => childAge !== null && childAge >= p.ageMin && childAge <= p.ageMax;
+  const fittingPrograms = programs.filter(fits);
+  const ageOk = !selectedProgram || childAge === null || fits(selectedProgram);
   const email = details.email.trim();
   const emailOk = !email || (email.length <= 254 && EMAIL_RE.test(email));
   const invalidFields = {
@@ -165,6 +179,14 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     if (!emailOk) return d.emailError;
     return '';
   };
+
+  useEffect(() => {
+    if (childAge === null || !selectedProgram || fits(selectedProgram)) return;
+    setProgramId(null);
+    setFormat(null);
+    setSlotId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [childAge, programId]);
 
   const go = (next: Step) => {
     setStep(next);
@@ -241,7 +263,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
   const nextStep = () => {
     setError('');
     if (step === 1) {
-      if (!selectedProgram) return setError(d.valError);
+      if (childAge === null) return setError(d.birthYearFirstError);
+      if (!selectedProgram || !fits(selectedProgram)) return setError(d.pickProgramError);
       trackTrialStep(milestones.current, 'trial_program_selected', lang, selectedProgram.slug);
       if (!format || !formats.includes(format)) setFormat(formats.length === 1 ? formats[0] : null);
       return go(2);
@@ -357,44 +380,66 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
       <div className="w-content">
         {step === 1 && (
           <>
-            <div className="fmt-question">
-              <span className="fmt-q-label">{d.ageQ}</span>
-              <div className="fmt-q-opts" role="group" aria-label={d.ageQ} style={{ flexWrap: 'wrap' }}>
-                <button type="button" aria-pressed={ageFilter === null} className={`fmt-q-btn ${ageFilter === null ? 'sel' : ''}`} onClick={() => setAgeFilter(null)}>
-                  {d.ageAll}
-                </button>
-                {Array.from({ length: 15 }, (_, i) => i + 4).map((a) => (
-                  <button key={a} type="button" aria-pressed={ageFilter === a} className={`fmt-q-btn ${ageFilter === a ? 'sel' : ''}`} onClick={() => setAgeFilter(a)}>
-                    {a}
-                  </button>
-                ))}
+            {family && family.students.length > 0 && (
+              <div className="bk-kids" role="group" aria-label={d.pickChild}>
+                <span>{d.pickChild}</span>
+                {family.students.map((kid) => {
+                  const picked = details.childFirstName === kid.firstName && details.childBirthYear === String(kid.birthYear);
+                  return (
+                    <button
+                      key={kid.id}
+                      type="button"
+                      aria-pressed={picked}
+                      className={`fmt-q-btn ${picked ? 'sel' : ''}`}
+                      onClick={() => {
+                        setField('childFirstName', kid.firstName);
+                        setBirthYear(String(kid.birthYear));
+                      }}
+                    >
+                      {kid.firstName}
+                    </button>
+                  );
+                })}
               </div>
+            )}
+            <div className="f-group bk-age-first">
+              <label htmlFor="book-birth-year-first">{d.birthYearFirst}</label>
+              <select id="book-birth-year-first" value={details.childBirthYear} onChange={(e) => setBirthYear(e.target.value)}>
+                <option value="">--</option>
+                {years.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <small className="f-hint">{childAge === null ? d.birthYearFirstHint : fittingPrograms.length > 0 ? d.childAgeIs(childAge) : d.childAgeOnly(childAge)}</small>
             </div>
-            <div className="prog-grid">
-              {programs.filter((p) => ageFilter === null || (ageFilter >= p.ageMin && ageFilter <= p.ageMax) || p.id === programId).map((p) => {
-                const isSelected = p.id === programId;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    className={`prog-card ${isSelected ? 'sel' : ''}`}
-                    onClick={() => {
-                      if (p.id !== programId) {
-                        setFormat(null);
-                        setSlotId(null);
-                      }
-                      setProgramId(p.id);
-                    }}
-                  >
-                    <div className="check">✓</div>
-                    {p.kitCode && <div className="p-code">{p.kitCode}</div>}
-                    <h4><bdi>{p.nameEn}</bdi></h4>
-                    <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
-                  </button>
-                );
-              })}
-            </div>
+            {childAge !== null && fittingPrograms.length === 0 && (
+              <div className="bk-empty"><p>{d.noProgramForAge}</p></div>
+            )}
+            {childAge !== null && fittingPrograms.length > 0 && (
+              <div className="prog-grid">
+                {fittingPrograms.map((p) => {
+                  const isSelected = p.id === programId;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={`prog-card ${isSelected ? 'sel' : ''}`}
+                      onClick={() => {
+                        if (p.id !== programId) {
+                          setFormat(null);
+                          setSlotId(null);
+                        }
+                        setProgramId(p.id);
+                      }}
+                    >
+                      <div className="check">✓</div>
+                      {p.kitCode && <div className="p-code">{p.kitCode}</div>}
+                      <h4><bdi>{p.nameEn}</bdi></h4>
+                      <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 
@@ -497,18 +542,18 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                 {d.verifiedAs} <bdo dir="ltr">{family.phone}</bdo>
               </p>
             )}
-            {family && family.students.length > 0 && (
+            {family && family.students.some((kid) => String(kid.birthYear) === details.childBirthYear) && (
               <div className="bk-kids" role="group" aria-label={d.pickChild}>
                 <span>{d.pickChild}</span>
-                {family.students.map((kid) => {
-                  const picked = details.childFirstName === kid.firstName && details.childBirthYear === String(kid.birthYear);
+                {family.students.filter((kid) => String(kid.birthYear) === details.childBirthYear).map((kid) => {
+                  const picked = details.childFirstName === kid.firstName;
                   return (
                     <button
                       key={kid.id}
                       type="button"
                       aria-pressed={picked}
                       className={`fmt-q-btn ${picked ? 'sel' : ''}`}
-                      onClick={() => setDetails((prev) => ({ ...prev, childFirstName: kid.firstName, childBirthYear: String(kid.birthYear) }))}
+                      onClick={() => setField('childFirstName', kid.firstName)}
                       disabled={isPending}
                     >
                       {kid.firstName}
@@ -526,11 +571,11 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
               <input id="book-child-name" {...fieldErrorProps(invalidFields.childFirstName)} type="text" maxLength={40} value={details.childFirstName} onChange={(e) => setField('childFirstName', e.target.value)} disabled={isPending} />
             </div>
             <div className="f-group">
-              <label htmlFor="book-birth-year">{d.birthYear}</label>
-              <select id="book-birth-year" {...fieldErrorProps(invalidFields.childBirthYear)} value={details.childBirthYear} onChange={(e) => setField('childBirthYear', e.target.value)} disabled={isPending}>
-                <option value="">--</option>
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
+              <span className="f-label" id="book-birth-year">{d.birthYear}</span>
+              <p className="bk-fixed-year" aria-labelledby="book-birth-year">
+                <bdi>{details.childBirthYear}</bdi>{childAge !== null && <> · {d.childAgeIs(childAge)}</>}{' '}
+                <button type="button" className="bk-link" onClick={() => go(1)} disabled={isPending}>{d.changeAge}</button>
+              </p>
             </div>
             <div className="f-group">
               <label htmlFor="book-email">{d.email}</label>

@@ -461,3 +461,13 @@
   .bk-sum > div { flex-direction: column; gap: 2px; }
   .bk-sum dd { text-align: start; }
 }
+
+/* Age first (owner, 19 Dec 2026): birth year before the programme choice. */
+.bk-age-first { max-width: 420px; margin: 0 auto 22px; }
+.bk-age-first label { font-size: 16px; }
+.bk-age-first .f-hint { font-size: 14px; }
+.bk-age-first + .prog-grid { margin-top: 4px; }
+.w-content > .bk-kids { margin-bottom: 16px; justify-content: center; }
+.f-label { font-weight: 700; font-size: 14px; color: var(--ink); }
+.bk-fixed-year { margin: 0; padding: 14px 18px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bk-link { background: none; border: none; padding: 0; color: var(--blue); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; margin-inline-start: auto; }
