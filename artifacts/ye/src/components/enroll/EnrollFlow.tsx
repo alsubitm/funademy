@@ -49,6 +49,15 @@ type Done = { reference: string; totalSar: number; discountSar: number; items: D
 
 const fmt = (lang: Lang, v: number | string) => (lang === 'ar' ? arabicDigits(v) : String(v));
 
+function seatLabel(lang: Lang, count: number) {
+  const d = enrollDict[lang];
+  if (count <= 0) return d.full;
+  if (count === 1) return d.oneSeat;
+  if (lang === 'ar' && count === 2) return enrollDict.ar.twoSeats;
+  const suffix = lang === 'ar' && count >= 3 && count <= 10 ? enrollDict.ar.fewSeats : d.seats;
+  return `${fmt(lang, count)} ${suffix}`;
+}
+
 export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lang: Lang; preselectProgramSlug?: string; trialBookingId?: number }) {
   const childHeadingId = useId();
   const childHeading = useRef<HTMLHeadingElement>(null);
@@ -374,7 +383,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                         {' · '}{r.format === 'online' ? ONLINE_PLACE[lang] : <ClassroomLocation location={r.location} lang={lang} />}
                       </div>
                       <div className={`r-seats ${r.seatsLeft <= 3 ? 'low' : ''}`}>
-                        {full ? d.full : r.seatsLeft === 1 ? d.oneSeat : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
+                        {seatLabel(lang, r.seatsLeft)}
                       </div>
                     </div>
                     <div className="r-actions">

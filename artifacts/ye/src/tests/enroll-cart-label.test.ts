@@ -48,6 +48,18 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?
   return { click, check, document, runs, cart, revisit };
 }
 
+it.each([
+  [2, 'تبقّى مقعدان'],
+  [3, '٣ مقاعد متبقية'],
+  [10, '١٠ مقاعد متبقية'],
+  [11, '١١ مقعداً متبقياً'],
+] as const)('shows the Arabic label for %i remaining seats', async (count, label) => {
+  const { runs, revisit, document } = await renderEnrollment('ar', 'مكتمل');
+  runs[0].seatsLeft = count;
+  await revisit();
+  expect(document.querySelector('.enr-run .r-seats')?.textContent).toBe(label);
+});
+
 describe.each([
   ['en', 'Add to cart', 'Already in cart', 'Full'],
   ['ar', 'أضف إلى السلة', 'مضاف إلى السلة', 'مكتمل'],
@@ -176,7 +188,7 @@ describe.each([
       };
     })).toEqual([
       { schedule: expect.stringContaining('15:00'), seats: full, label: added, disabled: true },
-      { schedule: expect.stringContaining('12:00'), seats: lang === 'ar' ? '٣ مقعداً متبقياً' : '3 seats left', label: add, disabled: false },
+      { schedule: expect.stringContaining('12:00'), seats: lang === 'ar' ? '٣ مقاعد متبقية' : '3 seats left', label: add, disabled: false },
     ]);
   });
 
@@ -185,7 +197,7 @@ describe.each([
     const secondSeats = () => document.querySelectorAll('.enr-run .r-seats')[1].textContent;
     const secondAction = () => document.querySelectorAll<HTMLButtonElement>('.r-actions button')[1];
     check(add, false);
-    expect(document.querySelector('.enr-run .r-seats')?.textContent).toBe(lang === 'ar' ? '٣ مقعداً متبقياً' : '3 seats left');
+    expect(document.querySelector('.enr-run .r-seats')?.textContent).toBe(lang === 'ar' ? '٣ مقاعد متبقية' : '3 seats left');
     expect(secondSeats()).toBe(full);
 
     runs[1].seatsLeft = 1;

@@ -15,6 +15,8 @@ export const enrollDict = {
     ageNote: (age: number) => `العمر التقريبي: ${age} سنوات`,
     noEligible: 'لا توجد دفعات متاحة تناسب عمر هذا الطفل حالياً',
     oneSeat: 'تبقّى مقعد واحد',
+    twoSeats: 'تبقّى مقعدان',
+    fewSeats: 'مقاعد متبقية',
     seats: 'مقعداً متبقياً',
     full: 'مكتمل',
     perMonth: 'ريال / شهرياً',
