@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { parseHTML } from 'linkedom';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { EnrollFlow } from '@/components/enroll/EnrollFlow';
+import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { loadTabbyWidget } from '@/components/TabbyPreview';
 import { checkout, hookKey, receipt, settle, testConfig } from '@/lib/tabby-test';
 import { GET, POST } from '@/app/(ar)/svc/tabby-test/route';
@@ -70,6 +75,89 @@ async function order() {
 }
 
 describe('Tabby test-only web checkout', () => {
+  it.each(['ar', 'en'] as const)('%s: keeps one current promo through sibling edits without reload', async (lang) => {
+    const { document, HTMLIFrameElement } = parseHTML('<html><body><main></main></body></html>');
+    const location = new URL(lang === 'ar' ? '/enroll' : '/en/enroll', host);
+    // The SDK keeps its root even after effect cleanup clears the element.
+    // A second constructor on that same element cannot restore the preview.
+    const mounts = new WeakSet<Element>();
+    class TabbyPromo {
+      constructor(options: Record<string, string>) {
+        const node = document.querySelector(options.selector)!;
+        if (mounts.has(node)) return;
+        mounts.add(node);
+        const promo = document.createElement('output');
+        promo.textContent = `${options.source} ${options.lang} ${options.currency} ${options.price}`;
+        node.appendChild(promo);
+      }
+    }
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('location', location);
+    vi.stubGlobal('window', { document, location, HTMLIFrameElement, TabbyPromo });
+
+    const year = new Date().getFullYear();
+    const students = [
+      { id: 1, firstName: 'A', birthYear: year - 8 },
+      { id: 2, firstName: 'B', birthYear: year - 9 },
+    ];
+    const run = {
+      id: 42, format: 'online', seatsLeft: 5, monthlyPriceSar: 1380, kitFeeSar: 0,
+      weekday: 1, time: '16:00',
+      program: { nameEn: 'Bricks Challenge', ageMin: 7, ageMax: 10, color: 'blue' },
+    };
+    const cart = new Set<number>();
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url === '/svc/tabby-test') return json({ publicKey: 'pk_test_sample', merchantCode: 'test' });
+      if (url === '/svc/account/me') return json({ students });
+      if (url === '/svc/enroll/runs') return json({ runs: [run] });
+      if (url === '/svc/pay/config') return json({});
+      const { pathname, searchParams } = new URL(url, host);
+      if (pathname !== '/svc/enroll/cart') throw new Error(`Unexpected request: ${url}`);
+      if (init.method === 'POST') cart.add(JSON.parse(String(init.body)).studentId);
+      if (init.method === 'DELETE') cart.delete(Number(searchParams.get('studentId')));
+      const items = students.filter(s => cart.has(s.id)).map((s, index) => ({
+        studentId: s.id, studentName: s.firstName, courseRunId: run.id,
+        programNameEn: run.program.nameEn, weekday: run.weekday, time: run.time,
+        kitSar: 0, baseSar: 1380, discountPct: index ? 10 : 0, totalSar: index ? 1242 : 1380,
+      }));
+      const subtotalSar = items.length * 1380;
+      const discountSar = items.length === 2 ? 138 : 0;
+      return json({ items, subtotalSar, discountSar, totalSar: subtotalSar - discountSar, kitSar: 0, needsDelivery: false });
+    });
+
+    const container = document.querySelector('main')!;
+    const root = createRoot(container);
+    const click = async (selector: string, index = 0) => {
+      await act(async () => container.querySelectorAll<HTMLButtonElement>(selector)[index].click());
+    };
+    const links = () => container.querySelectorAll('a[href^="/tabby-test"]');
+    const quote = (amount: string) => {
+      expect(Array.from(container.querySelectorAll('output'), el => el.textContent))
+        .toEqual([`cart ${lang} SAR ${amount}`]);
+      expect(links()).toHaveLength(1);
+      expect(links()[0].getAttribute('href')).toBe(`/tabby-test?lang=${lang}&amount=${amount}`);
+    };
+    try {
+      await act(async () => root.render(createElement(EnrollFlow, { lang })));
+      await click('.enr-kid');
+      await click('.enr-run button');
+      quote('1380.00');
+      await click('.enr-kid', 1);
+      await click('.enr-run button');
+      quote('2622.00');
+      await click('.enr-cart-line button', 1);
+      quote('1380.00');
+      await click('.enr-cart-line button');
+      expect(container.querySelector('.acct-empty')?.textContent).toBe(enrollDict[lang].cartEmpty);
+      expect(container.querySelectorAll('output, [id^="tabby-"]')).toHaveLength(0);
+      expect(links()).toHaveLength(0);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   it('waits for the same promo script for every simultaneous price', async () => {
     const appendChild = vi.fn();
     const script = { onload: () => {} };

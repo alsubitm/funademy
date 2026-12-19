@@ -76,6 +76,8 @@
 .enr-run .r-price { font-family: var(--font-display); font-weight: 800; color: var(--blue-deep); font-size: 15px; white-space: nowrap; }
 .enr-run .r-seats { font-size: 12px; color: var(--mut); }
 .enr-run .r-seats.low { color: #B0483B; font-weight: 700; }
+.enr-run .r-actions { text-align: end; }
+.enr-run .r-actions .acct-btn { width: auto; font-size: 13px; padding: 8px 16px; margin-top: 6px; }
 
 .enr-cart-line {
   display: flex;
@@ -91,6 +93,29 @@
 .enr-cart-line .c-price .base.off { text-decoration: line-through; color: var(--mut); font-size: 12px; }
 .enr-cart-line .c-price .final { font-family: var(--font-display); font-weight: 800; color: var(--blue-deep); }
 .enr-cart-line .c-price .tag { display: inline-block; font-size: 10.5px; background: rgba(255, 202, 23, 0.2); color: #8a6d00; border-radius: 999px; padding: 1px 8px; margin-top: 2px; }
+
+@media (max-width: 640px) {
+  /* The 56px chat launcher sits 14px from inline-end. Keep an 8px gap
+     throughout scrolling, counting the page wrapper's 22px padding. */
+  .enr-grid { grid-template-columns: minmax(0, 1fr); }
+  .enr-picker, .enr-cart { margin-inline-end: 56px; min-width: 0; overflow-wrap: anywhere; }
+  .enr-picker .enr-kid { max-width: 100%; min-height: 44px; }
+  .enr-picker .enr-run {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .enr-picker .r-main { min-width: 0; }
+  .enr-picker .r-actions { grid-column: 1 / -1; text-align: start; }
+  .enr-picker .r-price { white-space: normal; }
+  .enr-picker .r-actions .acct-btn { width: 100%; min-height: 44px; }
+  .enr-cart .enr-delivery { min-inline-size: 0; }
+  .enr-cart .enr-cart-line { flex-wrap: wrap; }
+  .enr-cart .c-info { flex-basis: 100%; }
+  .enr-cart .c-price { flex: 1; white-space: normal; text-align: start; }
+  .enr-cart .acct-btn.danger { min-height: 44px; }
+}
 
 .enr-totals { margin-top: 14px; font-size: 14px; }
 .enr-totals .row { display: flex; justify-content: space-between; padding: 4px 0; color: var(--mut); }

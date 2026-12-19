@@ -31,6 +31,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "linkedom": "^0.18.15",
     "postcss": "^8.5.26",
     "postcss-selector-parser": "^7.1.7",
     "prisma": "^6.5.0",

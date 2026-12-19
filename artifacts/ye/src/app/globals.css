@@ -187,6 +187,7 @@ h2{font-weight:800;font-size:clamp(32px,4.5vw,48px);line-height:1.1;letter-spaci
 .nav-in{display:flex;align-items:center;justify-content:space-between;height:84px}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;transition:transform 0.2s ease}
 .brand:hover{transform:scale(1.02)}
+.nav-wordmark{font-size:26px;line-height:1;white-space:nowrap}
 .lg-slot{width:150px;height:46px;border:2px dashed var(--blue);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--blue);text-align:center;line-height:1.25;background:#F0F5FF;font-family:var(--font-mono)}
 .brand .ter{font-family:var(--font-display);font-weight:800;font-size:15px;line-height:1.1;color:var(--mut);padding-inline-start:12px;border-inline-start:2px solid var(--line)}
 .links{display:flex;gap:32px;align-items:center}
@@ -478,15 +479,18 @@ body{background:linear-gradient(180deg,var(--v6-navy) 0%,#091d52 42%,var(--v6-de
 .mobile-menu-panel .btn.y{margin-top:8px;color:var(--ink);text-align:center}
 @media(max-width:920px){
   .hero{padding:90px 0 54px}
-  .nav-in{height:60px}
+  .nav-in{height:60px;gap:12px}
   .brand .ter,.brand img{display:none}
   .brand{gap:7px}
   .brand .flipmark{width:34px!important;height:34px!important}
-  .brand>span:last-child{font-size:23px!important}
+  .nav-wordmark{font-size:clamp(19px,6vw,23px)}
   .links{display:none}
-  .mobile-nav-controls{display:flex}
+  .mobile-nav-controls{display:flex;flex-shrink:0}
   .photo-frame{transform:none!important}
   .floating-badge{display:none}
+}
+@media(max-width:360px){
+  .site-nav .nav-in{padding-inline:14px}
 }
 
 /* v6 hero experiment board */

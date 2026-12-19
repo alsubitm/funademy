@@ -301,7 +301,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   return (
     <div className="enr-grid">
       {/* Left: pick child + run */}
-      <div className="enr-box">
+      <div className="enr-box enr-picker">
         {error && <div className="acct-err" role="alert">{errMsg(error)}</div>}
         <h3 id={childHeadingId}>{d.chooseChild}</h3>
         <div className="enr-kids" role="group" aria-labelledby={childHeadingId}>
@@ -334,18 +334,17 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                         {full ? d.full : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
                       </div>
                     </div>
-                    <div style={{ textAlign: 'end' }}>
+                    <div className="r-actions">
                       <div className="r-price">
                         {fmt(lang, r.monthlyPriceSar)} {d.perMonth}
                       </div>
                       {r.kitFeeSar > 0 && <div className="r-meta">{d.kitOnce(fmt(lang, r.kitFeeSar))}</div>}
                       <button
                         className="acct-btn"
-                        style={{ width: 'auto', fontSize: 13, padding: '8px 16px', marginTop: 6 }}
                         disabled={busy || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
                         onClick={() => addToCart(r.id)}
                       >
-                        {busy ? d.adding : d.addToCart}
+                        {inCart ? d.inCart : full ? d.full : busy ? d.adding : d.addToCart}
                       </button>
                     </div>
                   </div>
@@ -357,7 +356,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       </div>
 
       {/* Right: cart + payment */}
-      <div className="enr-box">
+      <div className="enr-box enr-cart">
         <h3>{d.cartTitle}</h3>
         {cart.items.length === 0 ? (
           <div className="acct-empty">{d.cartEmpty}</div>
