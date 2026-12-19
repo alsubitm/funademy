@@ -24,9 +24,17 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?
   }));
   const savedItem = { studentId: 1, courseRunId: savedFullRunId, totalSar: 100, studentName: 'Child 1', weekday: 1 };
   const cart = { items: savedFullRunId ? [savedItem] : [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
+  const posts: { studentId: number; courseRunId: number }[] = [];
+  let rejectNextAdd = false;
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (url === '/svc/enroll/cart' && init.method === 'POST') {
-      cart.items = [{ ...JSON.parse(String(init.body)), totalSar: 100, studentName: 'Child 1', weekday: 1 }];
+      const item = JSON.parse(String(init.body));
+      posts.push(item);
+      if (rejectNextAdd) {
+        rejectNextAdd = false;
+        return Response.json({ error: 'generic' }, { status: 503 });
+      }
+      cart.items.push({ ...item, totalSar: 100, studentName: `Child ${item.studentId}`, weekday: 1 });
     }
     if (init.method === 'DELETE' && url === '/svc/enroll/cart?studentId=1&courseRunId=10') cart.items = [];
     cart.totalSar = cart.subtotalSar = cart.items.length * 100;
@@ -41,11 +49,11 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?
   };
   await act(async () => { root.render(createElement(EnrollFlow, { lang })); });
   await click('.enr-kid');
-  const revisit = async () => {
+  const revisit = async (childIndex = 0) => {
     await act(async () => { root.render(createElement(EnrollFlow, { lang, key: 'return' })); });
-    await click('.enr-kid');
+    await click('.enr-kid', childIndex);
   };
-  return { click, check, document, runs, cart, revisit };
+  return { click, check, document, runs, cart, revisit, posts, failNextAdd: () => { rejectNextAdd = true; } };
 }
 
 it.each([
@@ -212,6 +220,37 @@ describe.each([
     expect(cart.items).toMatchObject([{ studentId: 1, courseRunId: 11 }]);
     expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(1);
     await click('.enr-kid');
+    expect(secondAction().textContent).toBe(added);
+    expect(secondAction().disabled).toBe(true);
+  });
+
+  it('keeps a reopened class retryable for the selected child after a rejected add', async () => {
+    const { click, check, document, runs, cart, revisit, posts, failNextAdd } = await renderEnrollment(lang, full);
+    const intended = { studentId: 2, courseRunId: 11 };
+    const secondAction = () => document.querySelectorAll<HTMLButtonElement>('.r-actions button')[1];
+    check(add, false);
+    runs[1].seatsLeft = 1;
+    await revisit(1);
+
+    failNextAdd();
+    await click('.r-actions button', 1);
+    expect(posts).toMatchObject([intended]);
+    expect(document.querySelector('.enr-picker [role="alert"]')?.textContent).toBe(
+      lang === 'ar' ? 'حدث خطأ — حاول مرة أخرى' : 'Something went wrong — try again',
+    );
+    expect(cart.items).toEqual([]);
+    expect(document.querySelector('.enr-cart .acct-empty')).not.toBeNull();
+    expect(document.querySelector('.enr-cart-line')).toBeNull();
+    expect(secondAction().textContent).toBe(add);
+    expect(secondAction().disabled).toBe(false);
+
+    await click('.r-actions button', 1);
+    expect(posts).toMatchObject([intended, intended]);
+    expect(cart.items).toMatchObject([intended]);
+    expect(document.querySelector('.enr-picker [role="alert"]')).toBeNull();
+    expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(1);
+    expect(document.querySelector('.enr-cart-line .c-kid')?.textContent).toBe('Child 2');
+    await click('.enr-kid', 1);
     expect(secondAction().textContent).toBe(added);
     expect(secondAction().disabled).toBe(true);
   });
