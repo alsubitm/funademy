@@ -6,9 +6,9 @@ import { EnrollFlow } from '@/components/enroll/EnrollFlow';
 
 vi.mock('@/components/TabbyPreview', () => ({ TabbyPreview: () => null }));
 
-async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = false) {
+async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?: 10 | 11, search = '') {
   const { window, document } = parseHTML('<html><body><div></div></body></html>');
-  vi.stubGlobal('location', { search: '' });
+  vi.stubGlobal('location', { search });
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', document);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -18,12 +18,12 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = 
     vi.unstubAllGlobals();
   });
   const students = [1, 2].map(id => ({ id, firstName: `Child ${id}`, birthYear: new Date().getFullYear() - 8 }));
-  const runs = [savedFullRun ? 0 : 3, 0].map((seatsLeft, index) => ({
+  const runs = [savedFullRunId === 10 ? 0 : 3, 0].map((seatsLeft, index) => ({
     id: index + 10, seatsLeft, program: { ageMin: 6, ageMax: 10, nameEn: 'Robotics' },
-    format: 'online', monthlyPriceSar: 100, weekday: 1, time: '12:00',
+    format: 'online', monthlyPriceSar: 100, weekday: 1, time: index === 0 ? '12:00' : '15:00',
   }));
-  const savedItem = { studentId: 1, courseRunId: 10, totalSar: 100, studentName: 'Child 1', weekday: 1 };
-  const cart = { items: savedFullRun ? [savedItem] : [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
+  const savedItem = { studentId: 1, courseRunId: savedFullRunId, totalSar: 100, studentName: 'Child 1', weekday: 1 };
+  const cart = { items: savedFullRunId ? [savedItem] : [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (url === '/svc/enroll/cart' && init.method === 'POST') {
       cart.items = [{ ...JSON.parse(String(init.body)), totalSar: 100, studentName: 'Child 1', weekday: 1 }];
@@ -109,13 +109,30 @@ describe.each([
   });
 
   it('shows both cart and full status when a saved class fills before returning', async () => {
-    const { click, check, document } = await renderEnrollment(lang, full, true);
+    const { click, check, document } = await renderEnrollment(lang, full, 10);
     check(added, true);
     expect(document.querySelector('.enr-run')?.querySelector('.r-seats')?.textContent).toBe(full);
 
     await click('.enr-cart-line button');
     expect(document.querySelector('.enr-cart-line')).toBeNull();
     check(full, true);
+  });
+
+  it('keeps the saved label and seat notice on the second run when preselected first', async () => {
+    const { document } = await renderEnrollment(lang, full, 11, '?run=11');
+    const cards = [...document.querySelectorAll('.enr-run')];
+    expect(cards.map(card => {
+      const button = card.querySelector<HTMLButtonElement>('.r-actions button')!;
+      return {
+        schedule: card.querySelector('.r-meta')?.textContent,
+        seats: card.querySelector('.r-seats')?.textContent,
+        label: button.textContent,
+        disabled: button.disabled,
+      };
+    })).toEqual([
+      { schedule: expect.stringContaining('15:00'), seats: full, label: added, disabled: true },
+      { schedule: expect.stringContaining('12:00'), seats: lang === 'ar' ? '٣ مقعداً متبقياً' : '3 seats left', label: add, disabled: false },
+    ]);
   });
 
   it('lets a returning family add the previously full second class when one seat opens', async () => {
