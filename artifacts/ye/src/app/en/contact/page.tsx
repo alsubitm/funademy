@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { TrackedWaLink } from '@/components/contact/TrackedWaLink';
 import { contactDict } from '@/app/(ar)/contact/dict';
 import { LICENSE_NO } from '@/lib/constants';
@@ -117,7 +116,6 @@ export default function ContactPageEn() {
 
       <SandStripe />
       <SiteFooter lang="en" />
-      <WhatsAppFloat lang="en" />
     </>
   );
 }

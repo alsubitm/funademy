@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import './blog.css';
 
 type Post = {
@@ -61,7 +60,6 @@ export function BlogList({ posts, lang, unavailable = false }: { posts: Post[]; 
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

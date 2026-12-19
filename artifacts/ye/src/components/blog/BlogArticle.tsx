@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { ArticleBody } from './ArticleBody';
 import './blog.css';
 
@@ -127,7 +126,6 @@ export function BlogArticle({
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }
@@ -149,7 +147,6 @@ export function BlogArticleUnavailable({ lang }: { lang: 'ar' | 'en' }) {
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

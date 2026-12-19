@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 
 /** Shared shell for policy/compliance pages (privacy, terms, NELC readiness). */
 export function LegalShell({
@@ -33,7 +32,6 @@ export function LegalShell({
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

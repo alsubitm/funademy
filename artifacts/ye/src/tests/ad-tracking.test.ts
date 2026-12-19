@@ -242,7 +242,6 @@ describe('wiring', () => {
     const enroll = read('components/enroll/EnrollFlow.tsx');
     expect(enroll).toContain("track('purchase', { id: paidId, value: dp.totalSar })");
     expect(enroll).toContain("track('begin_checkout'");
-    expect(read('components/WhatsAppFloat.tsx')).toContain("track('contact'");
     expect(read('components/contact/TrackedWaLink.tsx')).toContain("track('contact'");
   });
 

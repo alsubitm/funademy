@@ -76,7 +76,6 @@ vi.mock('@/lib/constants', () => ({
   WHATSAPP_NUMBER: '966505551021',
   EMAIL: 'ceo@example.com',
   waLink: (msg: string) => `https://wa.me/966505551021?text=${encodeURIComponent(msg)}`,
-  WA_DEFAULT_AR: 'مرحباً',
 }));
 
 // ── Actual imports come after vi.mock declarations ──
