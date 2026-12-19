@@ -76,6 +76,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   const [delivery, setDelivery] = useState<Delivery>({ recipientName: '', recipientPhone: '', city: '', district: '', addressLine: '', nationalAddressCode: '', postalCode: '' });
   const [badField, setBadField] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [cartStatus, setCartStatus] = useState('');
 
   useLayoutEffect(() => {
     const index = removedIndex.current;
@@ -85,7 +86,6 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     const target = removeButtons.current[Math.min(index, cart.items.length - 1)];
     (target ?? cartHeading.current)?.focus();
   }, [cart, removing]);
-  const [cartStatus, setCartStatus] = useState('');
 
   const errMsg = (k: string | null) => (k ? d.errors[k] ?? d.errors.generic : null);
 
@@ -172,7 +172,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     const discount = next.discountSar > 0
       ? ` ${d.siblingDiscount}: ${fmt(lang, next.discountSar)} ${d.sar}.`
       : '';
-    setCartStatus(`${d.cartUpdated} ${label}: ${fmt(lang, next.totalSar)} ${d.sar}.${discount}`);
+    setCartStatus(`${d.cartUpdated(fmt(lang, next.items.length))} ${label}: ${fmt(lang, next.totalSar)} ${d.sar}.${discount}`);
   }
 
   async function addToCart(courseRunId: number) {

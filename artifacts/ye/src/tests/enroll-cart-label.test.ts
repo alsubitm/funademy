@@ -29,6 +29,7 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = 
       cart.items = [{ ...JSON.parse(String(init.body)), totalSar: 100, studentName: 'Child 1', weekday: 1 }];
     }
     if (init.method === 'DELETE' && url === '/svc/enroll/cart?studentId=1&courseRunId=10') cart.items = [];
+    cart.totalSar = cart.subtotalSar = cart.items.length * 100;
     return Response.json(url.endsWith('/me') ? { students } : url.endsWith('/runs') ? { runs } : url.endsWith('/config') ? {} : cart);
   });
   const click = async (selector: string, index = 0) => {
@@ -67,20 +68,36 @@ describe.each([
     const addedItem = { studentId: 1, courseRunId: 10, studentName: 'Child 1', weekday: 1, totalSar: 90, discountPct: 10 };
     request.mockResolvedValueOnce(Response.json({ ...cart, items: [addedItem, saved], subtotalSar: 200, discountSar: 10, totalSar: 190 }));
     await click('.r-actions button');
-    const discounted = lang === 'ar' ? 'تم تحديث السلة. الإجمالي الشهري: ١٩٠ ريال. خصم الأشقاء ١٠٪: ١٠ ريال.' : 'Cart updated. Monthly total: 190 SAR. 10% sibling discount: 10 SAR.';
+    const discounted = lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ٢. الإجمالي الشهري: ١٩٠ ريال. خصم الأشقاء ١٠٪: ١٠ ريال.' : 'Cart updated. Classes: 2. Monthly total: 190 SAR. 10% sibling discount: 10 SAR.';
     expect(status.textContent).toBe(discounted);
     request.mockResolvedValueOnce(failure());
     await click('.enr-cart-line button');
     expect(status.textContent).toBe(discounted);
     request.mockResolvedValueOnce(Response.json(cart));
     await click('.enr-cart-line button');
-    expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. الإجمالي الشهري: ١٠٠ ريال.' : 'Cart updated. Monthly total: 100 SAR.');
+    expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.' : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
+  });
+
+  it('announces successful changes in the same polite region, not the saved cart', async () => {
+    const { document, click } = await renderEnrollment(lang, full, true);
+    const status = document.querySelector<HTMLElement>('.enr-cart [role="status"]')!;
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.getAttribute('aria-atomic')).toBe('true');
+    expect(status.textContent).toBe('');
+    const focus = vi.spyOn(status, 'focus');
+    await click('.enr-cart-line button');
+    expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ٠. الإجمالي الشهري: ٠ ريال.' : 'Cart updated. Classes: 0. Monthly total: 0 SAR.');
+    expect(status.isConnected).toBe(true);
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it('shows the cart state for the selected child and class', async () => {
-    const { click, check } = await renderEnrollment(lang, full);
+    const { click, check, document } = await renderEnrollment(lang, full);
+    const status = document.querySelector('.enr-cart [role="status"]')!;
+    expect(status.textContent).toBe('');
     check(add, false);
     await click('.r-actions button');
+    expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.' : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
     await click('.enr-kid');
     check(added, true);
     await click('.enr-kid', 1);
