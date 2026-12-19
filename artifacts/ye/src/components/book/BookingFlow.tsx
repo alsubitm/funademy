@@ -400,9 +400,9 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
         {step === 2 && (formats.length === 0 ? (
           <div className="bk-empty">
             <p>{d.noFormats}</p>
-            <a href={waLink(`${d.noFormatsMsg} ${programName}`)} target="_blank" rel="noopener noreferrer" className="btn bk-wa">
-              {d.noFormatsWa}
-            </a>
+            <button type="button" className="btn" onClick={() => go(1)}>
+              {d.otherProgram}
+            </button>
           </div>
         ) : (
           <div className="prog-grid fmt-grid" role="group" aria-label={d.selectFormat}>
@@ -469,16 +469,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
               );
               if (isFull || unconfirmed) {
                 return (
-                  <div key={s.id} className="slot-item full">
+                  <div key={s.id} className="slot-item full" aria-disabled="true">
                     {slotInfo}
-                    <a
-                      href={waLink(`${d.waitlistMsg} ${programName}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn"
-                    >
-                      {d.askAvailability}
-                    </a>
                   </div>
                 );
               }

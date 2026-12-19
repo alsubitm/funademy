@@ -13,7 +13,8 @@ export const NELC_LICENSE_NO = process.env.NELC_LICENSE_NO ?? '';
 export const waLink = (message: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
-export const WA_DEFAULT_AR = 'مرحباً! أريد حجز حصة تجريبية مجانية';
+// Questions only: booking and registration happen on the website (owner, 19 Dec 2026).
+export const WA_DEFAULT_AR = 'مرحباً! عندي استفسار عن برامج فناديمي';
 
 export const WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 export const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

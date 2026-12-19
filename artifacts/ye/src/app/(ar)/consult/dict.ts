@@ -22,7 +22,7 @@ export const consultDict = {
     slotGone: 'عذراً، هذا الموعد حُجز للتو. اختر وقتاً آخر.',
     calendarError: 'تعذّر إنشاء الاجتماع حالياً. حاول مرة أخرى أو تواصل معنا واتساب.',
     genericError: 'حدث خطأ. يرجى المحاولة مرة أخرى.',
-    noSlots: 'لا توجد مواعيد متاحة حالياً — تواصل معنا عبر الواتساب.',
+    noSlots: 'لا توجد مواعيد متاحة حالياً — ارجع لهذه الصفحة قريباً.',
     loading: 'جاري تحميل المواعيد...',
   },
   en: {
@@ -48,7 +48,7 @@ export const consultDict = {
     slotGone: 'Sorry, that time was just taken. Please pick another.',
     calendarError: 'Could not create the meeting right now. Try again or reach us on WhatsApp.',
     genericError: 'An error occurred. Please try again.',
-    noSlots: 'No open times right now — reach us on WhatsApp.',
+    noSlots: 'No open times right now — please check back soon.',
     loading: 'Loading available times...',
   },
 };
