@@ -20,8 +20,8 @@ const program = {
 };
 
 const locales = [
-  { lang: 'en', page: EnglishPage, labels: ['1 seat left', 'Full - Waitlist', '3 seats left'] },
-  { lang: 'ar', page: ArabicPage, labels: ['تبقّى مقعد واحد', 'مكتمل - قائمة انتظار', '٣ مقاعد متبقية'] },
+  { lang: 'en', page: EnglishPage, unconfirmed: 'Seat availability unconfirmed', labels: ['1 seat left', 'Full - Waitlist', '3 seats left'] },
+  { lang: 'ar', page: ArabicPage, unconfirmed: 'تعذّر تأكيد توفّر المقاعد', labels: ['تبقّى مقعد واحد', 'مكتمل - قائمة انتظار', '٣ مقاعد متبقية'] },
 ] as const;
 
 it.each(locales)('shares the teacher across overlapping programs on the $lang page', async ({ page, labels }) => {
@@ -116,5 +116,32 @@ it.each(locales)('shows the Riyadh new year and reopens the weekly trial after i
     vi.useRealTimers();
     await prisma.booking.deleteMany({ where: { programId } });
     await prisma.program.delete({ where: { id: programId } });
+  }
+});
+
+it.each(locales)('hides legacy trial counts during a lookup failure and recovers in $lang', async ({ page, unconfirmed, labels }) => {
+  const slug = `trial-failure-${crypto.randomUUID()}`;
+  const stored = await prisma.program.create({
+    data: {
+      ...program, slug,
+      slots: { create: [0, 3].map((seatsLeft, weekday) => ({
+        weekday, time: '17:00', format: 'online' as const, capacity: 1, seatsLeft,
+      })) },
+    },
+  });
+  const lookup = vi.spyOn(prisma.booking, 'findMany');
+  async function schedule() {
+    const html = renderToStaticMarkup(await page({ params: Promise.resolve({ slug }) }));
+    return [...html.matchAll(/class="sched-seats\s*([^"]*)">([^<]*)</g)].map(match => match.slice(1));
+  }
+  try {
+    lookup.mockRejectedValueOnce(new Error('Trial lookup unavailable'));
+    expect(await schedule()).toEqual([['unknown', unconfirmed], ['unknown', unconfirmed]]);
+    // Other programs share the family limit, so recover with no overlapping bookings.
+    lookup.mockResolvedValueOnce([]);
+    expect(await schedule()).toEqual([['', labels[0]], ['', labels[0]]]);
+  } finally {
+    lookup.mockRestore();
+    await prisma.program.delete({ where: { id: stored.id } });
   }
 });
