@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
+import { formatTrialWhen } from '@/lib/trial-when';
 import { prisma } from '@/lib/db';
 import ArabicPage from '@/app/(ar)/programs/[slug]/page';
 import EnglishPage from '@/app/en/programs/[slug]/page';
@@ -29,6 +30,7 @@ it.each(locales)('renders single, full and plural program slots in $lang', ({ la
       ...program, id: 1,
       slots: [1, 0, 3].map((seatsLeft, weekday) => ({
         id: weekday + 1, programId: 1, weekday, time: '17:00', format: 'online' as const,
+        nextStartsAt: new Date(Date.UTC(2040, 0, 1 + weekday, 14)),
         location: null, capacity: 8, seatsLeft, active: true,
       })),
     },
@@ -38,7 +40,7 @@ it.each(locales)('renders single, full and plural program slots in $lang', ({ la
   expect(seats.map(match => match[1])).toEqual(['', 'full', '']);
 });
 
-it.each(locales)('reopens the weekly trial on the $lang program page after its start', async ({ page, labels }) => {
+it.each(locales)('reopens the weekly trial on the $lang program page after its start', async ({ page, labels, lang }) => {
   const slug = `weekly-trial-${crypto.randomUUID()}`;
   const stored = await prisma.program.create({
     data: {
@@ -57,13 +59,14 @@ it.each(locales)('reopens the weekly trial on the $lang program page after its s
       childBirthYear: 2035, neighborhood: 'riyadh',
     } });
     vi.useFakeTimers({ toFake: ['Date'] });
-    async function scheduleAt(time: number) {
+    async function scheduleAt(time: number, expected: Date) {
       vi.setSystemTime(time);
       const html = renderToStaticMarkup(await page({ params: Promise.resolve({ slug }) }));
+      expect(html).toContain(formatTrialWhen(expected, lang));
       return [...html.matchAll(/class="sched-seats\s*([^"]*)">([^<]*)</g)].map(match => match.slice(1));
     }
-    expect(await scheduleAt(start.getTime() - 1000)).toEqual([['full', labels[1]]]);
-    expect(await scheduleAt(start.getTime() + 1000)).toEqual([['', labels[0]]]);
+    expect(await scheduleAt(start.getTime() - 1, start)).toEqual([['full', labels[1]]]);
+    expect(await scheduleAt(start.getTime(), new Date('2040-01-08T17:00:00+03:00'))).toEqual([['', labels[0]]]);
   } finally {
     vi.useRealTimers();
     await prisma.booking.deleteMany({ where: { programId } });

@@ -1,4 +1,5 @@
 import type { ScheduleSlot } from '@prisma/client';
+import { nextOccurrence } from '@/lib/appointments';
 import { withTrialSeats } from '@/lib/trial-capacity';
 import { cache } from 'react';
 import { prisma } from '@/lib/db';
@@ -24,6 +25,12 @@ export function getProgramSiblings() {
 }
 
 export async function loadProgramSchedule(slots: ScheduleSlot[]) {
-  const checked = await safeQuery(() => withTrialSeats(slots), null, 'program:trialSeats');
-  return checked ?? slots.map(slot => ({ ...slot, seatsLeft: null }));
+  // Keep the date and count on the same week even if the lookup spans kickoff.
+  const now = new Date();
+  const checked = await safeQuery(() => withTrialSeats(slots, now), null, 'program:trialSeats');
+  const schedule = checked ?? slots.map(slot => ({ ...slot, seatsLeft: null }));
+  return schedule.map(slot => ({
+    ...slot,
+    nextStartsAt: nextOccurrence(slot.weekday, slot.time, now),
+  }));
 }

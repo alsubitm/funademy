@@ -27,8 +27,8 @@ const program = {
 const props = { params: Promise.resolve({ slug: program.slug }) };
 
 it.each([
-  { lang: 'en', page: EnglishPage, message: 'Seat availability unconfirmed', times: ['17:00', '18:00', '19:00'] },
-  { lang: 'ar', page: ArabicPage, message: 'تعذّر تأكيد توفّر المقاعد', times: ['١٧:٠٠', '١٨:٠٠', '١٩:٠٠'] },
+  { lang: 'en', page: EnglishPage, message: 'Seat availability unconfirmed', times: ['5:00 PM', '6:00 PM', '7:00 PM'] },
+  { lang: 'ar', page: ArabicPage, message: 'تعذّر تأكيد توفّر المقاعد', times: ['٥:٠٠ م', '٦:٠٠ م', '٧:٠٠ م'] },
 ] as const)('keeps times but hides stored positive and zero counts on lookup failure in $lang', async ({ page, message, times }) => {
   vi.mocked(withTrialSeats).mockRejectedValueOnce(new Error('availability unavailable'));
   const html = renderToStaticMarkup(await page(props));
@@ -46,4 +46,22 @@ it.each([
   const seats = [...html.matchAll(/class="sched-seats\s*([^"]*)">([^<]*)</g)];
   expect(seats.map(match => match[2])).toEqual(labels);
   expect(seats.map(match => match[1])).toEqual(['', 'full', '']);
+});
+
+
+it('keeps the counted date if the trial starts during the seat lookup', async () => {
+  const start = new Date('2040-01-01T17:00:00+03:00');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(start.getTime() - 1);
+    vi.mocked(withTrialSeats).mockImplementationOnce(async () => {
+      vi.setSystemTime(start);
+      return program.slots;
+    });
+    const html = renderToStaticMarkup(await EnglishPage(props));
+    expect(withTrialSeats).toHaveBeenCalledWith(program.slots, new Date(start.getTime() - 1));
+    expect(html).toContain('Sunday, 1 January 2040 — 5:00 PM');
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -2,16 +2,18 @@ import { CATALOG, FIELDS } from '@/lib/catalog';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { waLink, WEEKDAYS_AR, WEEKDAYS_EN, arabicDigits } from '@/lib/constants';
+import { waLink, arabicDigits } from '@/lib/constants';
 import { programDict } from './dict';
 import Link from 'next/link';
 import './page.css';
-import { Program, ScheduleSlot } from '@prisma/client';
+import type { Program } from '@prisma/client';
+import type { loadProgramSchedule } from '@/lib/program-detail-data';
+import { formatTrialWhen } from '@/lib/trial-when';
 import { ProgramPricing } from './ProgramPricing';
 import { BricksChallengeFaq } from './BricksChallengeFaq';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
 
-type ProgWithSlots = Program & { slots: (Omit<ScheduleSlot, 'seatsLeft'> & { seatsLeft: number | null })[] };
+type ProgWithSlots = Program & { slots: Awaited<ReturnType<typeof loadProgramSchedule>> };
 
 export function ProgramDetail({
   program,
@@ -44,7 +46,6 @@ export function ProgramDetail({
   const desc = isAr ? program.descAr : program.descEn;
   const builds = isAr ? program.buildsAr : program.buildsEn;
   const terms = isAr ? program.termsAr : program.termsEn;
-  const weekdays = isAr ? WEEKDAYS_AR : WEEKDAYS_EN;
 
   const waMessage = isAr 
     ? `مرحباً! أريد الاستفسار عن برنامج ${name}.` 
@@ -195,7 +196,9 @@ export function ProgramDetail({
                     return (
                       <div key={slot.id} className={`sched-item ${isFull ? 'full' : ''}`}>
                         <div>
-                          <div className="sched-time">{weekdays[slot.weekday]} — {isAr ? arabicDigits(slot.time) : slot.time}</div>
+                          <time className="sched-time" dateTime={slot.nextStartsAt.toISOString()}>
+                            {formatTrialWhen(slot.nextStartsAt, lang)}
+                          </time>
                           {slot.location && <div className="sched-loc">{slot.location}</div>}
                         </div>
                         <div className={`sched-seats ${slot.seatsLeft === null ? 'unknown' : isFull ? 'full' : ''}`}>
