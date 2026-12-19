@@ -51,6 +51,32 @@ describe.each([
   ['en', 'Add to cart', 'Already in cart', 'Full'],
   ['ar', 'أضف إلى السلة', 'مضاف إلى السلة', 'مكتمل'],
 ] as const)('cart labels (%s)', (lang, add, added, full) => {
+  it('announces totals only after successful cart changes', async () => {
+    const { click, document, cart, revisit } = await renderEnrollment(lang, full);
+    const saved = { studentId: 2, courseRunId: 12, studentName: 'Child 2', weekday: 1, totalSar: 100 };
+    Object.assign(cart, { items: [saved], subtotalSar: 100, totalSar: 100 });
+    await revisit();
+    const status = document.querySelector('.enr-cart [role="status"][aria-live="polite"][aria-atomic="true"]')!;
+    expect(status.textContent).toBe('');
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const failure = () => Response.json({ error: 'generic' }, { status: 409 });
+    request.mockResolvedValueOnce(failure());
+    await click('.r-actions button');
+    expect(status.textContent).toBe('');
+    const addedItem = { studentId: 1, courseRunId: 10, studentName: 'Child 1', weekday: 1, totalSar: 90, discountPct: 10 };
+    request.mockResolvedValueOnce(Response.json({ ...cart, items: [addedItem, saved], subtotalSar: 200, discountSar: 10, totalSar: 190 }));
+    await click('.r-actions button');
+    const discounted = lang === 'ar' ? 'تم تحديث السلة. الإجمالي الشهري: ١٩٠ ريال. خصم الأشقاء ١٠٪: ١٠ ريال.' : 'Cart updated. Monthly total: 190 SAR. 10% sibling discount: 10 SAR.';
+    expect(status.textContent).toBe(discounted);
+    request.mockResolvedValueOnce(failure());
+    await click('.enr-cart-line button');
+    expect(status.textContent).toBe(discounted);
+    request.mockResolvedValueOnce(Response.json(cart));
+    await click('.enr-cart-line button');
+    expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. الإجمالي الشهري: ١٠٠ ريال.' : 'Cart updated. Monthly total: 100 SAR.');
+  });
+
   it('shows the cart state for the selected child and class', async () => {
     const { click, check } = await renderEnrollment(lang, full);
     check(add, false);

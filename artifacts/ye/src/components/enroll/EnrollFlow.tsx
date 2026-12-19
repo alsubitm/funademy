@@ -85,6 +85,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     const target = removeButtons.current[Math.min(index, cart.items.length - 1)];
     (target ?? cartHeading.current)?.focus();
   }, [cart, removing]);
+  const [cartStatus, setCartStatus] = useState('');
 
   const errMsg = (k: string | null) => (k ? d.errors[k] ?? d.errors.generic : null);
 
@@ -165,6 +166,15 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       : list;
   }, [runs, selectedChild, preselectProgramSlug, year, selectedRunId]);
 
+  function applyCartChange(next: Cart) {
+    setCart(next);
+    const label = next.kitSar > 0 ? d.totalFirst : d.total;
+    const discount = next.discountSar > 0
+      ? ` ${d.siblingDiscount}: ${fmt(lang, next.discountSar)} ${d.sar}.`
+      : '';
+    setCartStatus(`${d.cartUpdated} ${label}: ${fmt(lang, next.totalSar)} ${d.sar}.${discount}`);
+  }
+
   async function addToCart(courseRunId: number) {
     if (!childId) return;
     setBusy(true);
@@ -177,7 +187,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? 'generic');
-      setCart(data);
+      applyCartChange(data);
       setChildId(null);
     } catch {
       setError('generic');
@@ -194,7 +204,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       if (!res.ok) return setError('remove_failed');
       const updated: Cart = await res.json();
       removedIndex.current = index;
-      setCart(updated);
+      applyCartChange(updated);
     } catch {
       setError('remove_failed');
     } finally {
@@ -382,6 +392,14 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       {/* Right: cart + payment */}
       <div className="enr-box enr-cart">
         <h3 ref={cartHeading} tabIndex={-1}>{d.cartTitle}</h3>
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}
+        >
+          {cartStatus}
+        </div>
         {cart.items.length === 0 ? (
           <div className="acct-empty">{d.cartEmpty}</div>
         ) : (
