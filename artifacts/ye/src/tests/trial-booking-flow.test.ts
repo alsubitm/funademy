@@ -72,11 +72,19 @@ describe.each(['ar', 'en'] as const)('trial booking flow (%s)', (lang) => {
     expect(html).toContain(d.inPersonTitle);
   });
 
-  it('shows a friendly WhatsApp note when no format is bookable', () => {
+  it('shows a friendly note when no format is bookable, with no WhatsApp booking route', () => {
     const html = render(lang, [slot(1, 'online', null, 0), slot(2, 'in_person', null)], [2, 1, null]);
     expect(html).toContain(d.noFormats.replaceAll("'", '&#x27;'));
-    expect(html).toContain('href="https://wa.me/');
+    // Booking is online only (owner, 19 Dec 2026): offer another programme, never WhatsApp.
+    expect(html).toContain(`>${d.otherProgram}<`);
+    expect(html).not.toContain('wa.me/');
     expect(html).not.toContain(`>${d.continue}<`);
+  });
+
+  it('shows a full time as full, with no WhatsApp waiting-list link', () => {
+    const html = render(lang, [slot(1, 'online', null, 0), slot(2, 'online', null)], [3, 1, 'online', null]);
+    expect(html).toContain(d.fullSlot);
+    expect(html).not.toContain('wa.me/');
   });
 
   it('lists the next concrete date and grammatical seat counts', () => {

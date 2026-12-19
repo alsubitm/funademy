@@ -5,7 +5,7 @@ import { useContact } from '@/components/SiteSettingsProvider';
 
 export function WhatsAppFloat({ lang }: { lang: 'ar' | 'en' }) {
   const { waLink } = useContact();
-  const msg = lang === 'ar' ? WA_DEFAULT_AR : 'Hello! I would like to book a free trial class.';
+  const msg = lang === 'ar' ? WA_DEFAULT_AR : 'Hello! I have a question about FunAdemy programs.';
   const link = waLink(msg);
 
   const handleClick = () => {
