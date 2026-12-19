@@ -184,6 +184,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
           body: JSON.stringify({
             programId: selectedProgram.id,
             slotId: selectedSlot.id,
+            nextStartsAt: selectedSlot.nextStartsAt,
             parentName: details.parentName.trim() || fam.parentName,
             phone: fam.phone,
             childFirstName: details.childFirstName.trim(),
@@ -205,8 +206,8 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
           });
           track('lead', { id: data?.id, program: selectedProgram.slug, format: selectedSlot.format });
           go(6);
-        } else if (['slot_full', 'slot_not_found', 'venue_unconfirmed'].includes(data?.error)) {
-          setError(d.slotFullError);
+        } else if (['slot_full', 'slot_not_found', 'venue_unconfirmed', 'slot_unavailable'].includes(data?.error)) {
+          setError(data?.error === 'slot_unavailable' ? d.slotUnavailable : d.slotFullError);
           setSlotId(null);
           go(3);
         } else if (res.status === 401) {

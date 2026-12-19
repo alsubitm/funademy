@@ -2,9 +2,7 @@ import type { Metadata } from 'next';
 export const revalidate = 300;
 import { prisma, withDbRetry } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
-import { withTrialSeats } from '@/lib/trial-capacity';
-import { nextOccurrence } from '@/lib/appointments';
-import { formatTrialDate, formatTrialTime } from '@/lib/trial-when';
+import { bookingSlots } from '@/lib/booking-slots';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
@@ -65,12 +63,7 @@ export default async function BookPageEn({ searchParams }: { searchParams: Promi
             where: { active: true },
             orderBy: [{ weekday: 'asc' }, { time: 'asc' }],
           })
-          .then((slots) => withTrialSeats(slots))
-          // Seats are per weekly date: show the parent the concrete next date.
-          .then((slots) => slots.map((slot) => {
-            const at = nextOccurrence(slot.weekday, slot.time);
-            return { ...slot, nextStartsAt: at.toISOString(), dateLabel: formatTrialDate(at, 'en'), timeLabel: formatTrialTime(at, 'en') };
-          })),
+          .then((slots) => bookingSlots(slots, 'en')),
       ]),
       { operation: 'book-en:availability', kind: 'read' },
     ),

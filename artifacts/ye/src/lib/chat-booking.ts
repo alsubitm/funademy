@@ -14,6 +14,8 @@ type TrialInput = {
   studentId?: number;
   neighborhood?: string;
   trialStartsAt?: Date;
+  /** Form snapshot for comparison only; never use it to choose the date. */
+  expectedStart?: string;
   /** Which ad or website brought the family (site booking form only). */
   source?: BookingSource | null;
   /** Google Ads click id for the Google Ads import file (site booking form only). */
@@ -48,7 +50,10 @@ export async function createTrialBooking(input: TrialInput) {
         const age = new Date().getFullYear() - input.childBirthYear;
         if (age < slot.program.ageMin || age > slot.program.ageMax) throw new Error('program_not_eligible');
         const trialStartsAt = input.trialStartsAt ?? nextOccurrence(slot.weekday, slot.time);
-        if (trialStartsAt.getTime() <= Date.now()) throw new Error('slot_unavailable');
+        if (trialStartsAt.getTime() <= Date.now() ||
+            (input.expectedStart !== undefined && input.expectedStart !== trialStartsAt.toISOString())) {
+          throw new Error('slot_unavailable');
+        }
         const minutes = trialMinutes(slot.program.slug);
         // Serialise every claim by this verified phone (any slot, any child).
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`trial-quota:${input.phone}`}))`;

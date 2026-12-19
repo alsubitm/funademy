@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
   if (
     !programId ||
     !slotId ||
+    (b.nextStartsAt !== undefined && typeof b.nextStartsAt !== 'string') ||
     !parentName ||
     !childFirstName ||
     !/^(\+?966|0)?5\d{8}$/.test(phone.replace(/[\s-]/g, '')) ||
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
       familyId,
       programId,
       slotId,
+      expectedStart: b.nextStartsAt,
       parentName,
       phone,
       email,
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
     if (code === 'unauthorized') return NextResponse.json({ error: code }, { status: 401 });
     if (code === 'trial_limit') return NextResponse.json({ error: code }, { status: 429 });
     if (code === 'slot_not_found') return NextResponse.json({ error: code }, { status: 404 });
-    if (['slot_full', 'already_booked', 'time_conflict', 'program_not_eligible', 'venue_unconfirmed', 'booking_closed'].includes(code)) {
+    if (['slot_full', 'slot_unavailable', 'already_booked', 'time_conflict', 'program_not_eligible', 'venue_unconfirmed', 'booking_closed'].includes(code)) {
       return NextResponse.json({ error: code }, { status: 409 });
     }
     console.error('[booking] trial booking failed', e);

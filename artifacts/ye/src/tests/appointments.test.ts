@@ -438,11 +438,26 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(remaining.reduce((sum, s) => sum + s.seatsLeft, 0)).toBe(3);
   });
 
+  it('rejects an expired form date rather than booking the following week', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    const next = nextOccurrence(slot.weekday, slot.time);
+    const res = await bookingsPOST(jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id),
+      nextStartsAt: new Date(next.getTime() - 7 * 86400_000).toISOString(),
+    }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'slot_unavailable' });
+    expect(await prisma.booking.count({ where: { slotId: slot.id } })).toBe(0);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('second booking into the same program/time reuses the event and adds the guest', async () => {
     const { program, slot } = await createProgramWithSlot();
     const expectedStart = nextOccurrence(slot.weekday, slot.time);
 
-    const r1 = await bookingsPOST(jsonReq('/svc/bookings', bookingBody(program.id, slot.id)));
+    const r1 = await bookingsPOST(jsonReq('/svc/bookings', {
+      ...bookingBody(program.id, slot.id), nextStartsAt: expectedStart.toISOString(),
+    }));
     expect(r1.status).toBe(201);
     const j1 = await r1.json();
     expect(j1.appointment?.startsAt).toBe(expectedStart.toISOString());
