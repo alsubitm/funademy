@@ -133,6 +133,51 @@ describe('kit pricing', () => {
     expect(cart.needsDelivery).toBe(true);
   });
 
+  it('moves full tuition to the next highest class after removal with no active enrollment', async () => {
+    const fresh = await prisma.family.create({
+      data: {
+        phone: freshPhone(), parentName: `Repricing ${RUN}`,
+        students: { create: ['A', 'B', 'C'].map(firstName => ({
+          firstName, birthYear: new Date().getFullYear() - 8,
+        })) },
+      },
+      include: { students: { orderBy: { id: 'asc' } } },
+    });
+    try {
+      const run = {
+        programId, format: 'online', weekday: 3, capacity: 12, seatsLeft: 12,
+        startDate: new Date(), endDate: new Date(Date.now() + 90 * 86_400_000),
+      };
+      // The cheapest class costs more with its kit than the middle class.
+      const low = await prisma.courseRun.create({
+        data: { ...run, time: '16:00', monthlyPriceSar: 900, kitFeeSar: 600 },
+      });
+      const middle = await prisma.courseRun.create({
+        data: { ...run, time: '18:00', monthlyPriceSar: 1200, kitFeeSar: 200 },
+      });
+      const cheapest = { studentId: fresh.students[0].id, courseRunId: low.id };
+      const highest = { studentId: fresh.students[1].id, courseRunId: onlineRunId };
+      const next = { studentId: fresh.students[2].id, courseRunId: middle.id };
+      const lines = [cheapest, highest, next];
+      const before = await priceCart(fresh.id, lines);
+      expect(before.items).toMatchObject([
+        { ...highest, discountPct: 0, kitSar: KIT, totalSar: PRICE + KIT },
+        { ...next, discountPct: 10, kitSar: 200, totalSar: 1080 + 200 },
+        { ...cheapest, discountPct: 10, kitSar: 600, totalSar: 810 + 600 },
+      ]);
+      expect(before).toMatchObject({ subtotalSar: 4850, kitSar: 1370, discountSar: 210, totalSar: 4640 });
+
+      const after = await priceCart(fresh.id, lines.filter(line => line.courseRunId !== highest.courseRunId));
+      expect(after.items).toMatchObject([
+        { ...next, discountPct: 0, kitSar: 200, totalSar: 1200 + 200 },
+        { ...cheapest, discountPct: 10, kitSar: 600, totalSar: 810 + 600 },
+      ]);
+      expect(after).toMatchObject({ subtotalSar: 2900, kitSar: 800, discountSar: 90, totalSar: 2810 });
+    } finally {
+      await prisma.family.delete({ where: { id: fresh.id } });
+    }
+  });
+
   it('does not charge a kit or require delivery for in-person runs', async () => {
     const cart = await priceCart(family.id, [{ studentId: kids[0].id, courseRunId: inPersonRunId }]);
     expect(cart.items[0]).toMatchObject({ kitSar: 0, totalSar: PRICE });

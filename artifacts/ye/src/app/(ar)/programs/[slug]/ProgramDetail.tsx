@@ -199,7 +199,9 @@ export function ProgramDetail({
                           {slot.location && <div className="sched-loc">{slot.location}</div>}
                         </div>
                         <div className={`sched-seats ${isFull ? 'full' : ''}`}>
-                          {isFull ? d.fullWaitlist : `${isAr ? arabicDigits(slot.seatsLeft) : slot.seatsLeft} ${d.seatsLeft}`}
+                          {isFull ? d.fullWaitlist
+                            : slot.seatsLeft === 1 ? d.oneSeat
+                            : `${isAr ? arabicDigits(slot.seatsLeft) : slot.seatsLeft} ${d.seatsLeft}`}
                         </div>
                       </div>
                     );

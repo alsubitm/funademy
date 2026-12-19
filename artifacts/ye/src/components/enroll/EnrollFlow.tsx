@@ -1,7 +1,7 @@
 'use client';
 
 import { TabbyPreview } from '@/components/TabbyPreview';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { track } from '@/lib/tracking';
 import { enrollDict } from '@/app/(ar)/enroll/dict';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
@@ -49,8 +49,19 @@ type Done = { reference: string; totalSar: number; discountSar: number; items: D
 
 const fmt = (lang: Lang, v: number | string) => (lang === 'ar' ? arabicDigits(v) : String(v));
 
+function seatLabel(lang: Lang, count: number) {
+  const d = enrollDict[lang];
+  if (count <= 0) return d.full;
+  if (count === 1) return d.oneSeat;
+  if (lang === 'ar' && count === 2) return enrollDict.ar.twoSeats;
+  const suffix = lang === 'ar' && count >= 3 && count <= 10 ? enrollDict.ar.fewSeats : d.seats;
+  return `${fmt(lang, count)} ${suffix}`;
+}
+
 export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lang: Lang; preselectProgramSlug?: string; trialBookingId?: number }) {
   const childHeadingId = useId();
+  const childHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterAdd = useRef(false);
   const d = enrollDict[lang];
   const weekdays = lang === 'ar' ? WEEKDAYS_AR : WEEKDAYS_EN;
   const accountHref = lang === 'ar' ? '/account' : '/en/account';
@@ -61,6 +72,9 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   const [students, setStudents] = useState<Student[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [cart, setCart] = useState<Cart>(EMPTY_CART);
+  const cartHeading = useRef<HTMLHeadingElement>(null);
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const removedIndex = useRef<number | null>(null);
 
   const [childId, setChildId] = useState<number | null>(null);
   const [provider, setProvider] = useState<string>('moyasar_mada');
@@ -72,6 +86,23 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   // Declared after the original state so existing hook order stays stable.
   const [delivery, setDelivery] = useState<Delivery>({ recipientName: '', recipientPhone: '', city: '', district: '', addressLine: '', nationalAddressCode: '', postalCode: '' });
   const [badField, setBadField] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [cartStatus, setCartStatus] = useState('');
+
+  useLayoutEffect(() => {
+    if (!focusAfterAdd.current || childId !== null) return;
+    focusAfterAdd.current = false;
+    childHeading.current?.focus();
+  }, [childId]);
+
+  useLayoutEffect(() => {
+    const index = removedIndex.current;
+    if (index === null || removing) return;
+    removedIndex.current = null;
+    // The next class takes the removed row's position unless it was last.
+    const target = removeButtons.current[Math.min(index, cart.items.length - 1)];
+    (target ?? cartHeading.current)?.focus();
+  }, [cart, removing]);
 
   const errMsg = (k: string | null) => (k ? d.errors[k] ?? d.errors.generic : null);
 
@@ -152,6 +183,15 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       : list;
   }, [runs, selectedChild, preselectProgramSlug, year, selectedRunId]);
 
+  function applyCartChange(next: Cart) {
+    setCart(next);
+    const label = next.kitSar > 0 ? d.totalFirst : d.total;
+    const discount = next.discountSar > 0
+      ? ` ${d.siblingDiscount}: ${fmt(lang, next.discountSar)} ${d.sar}.`
+      : '';
+    setCartStatus(`${d.cartUpdated(fmt(lang, next.items.length))} ${label}: ${fmt(lang, next.totalSar)} ${d.sar}.${discount}`);
+  }
+
   async function addToCart(courseRunId: number) {
     if (!childId) return;
     setBusy(true);
@@ -164,7 +204,8 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? 'generic');
-      setCart(data);
+      focusAfterAdd.current = true;
+      applyCartChange(data);
       setChildId(null);
     } catch {
       setError('generic');
@@ -173,9 +214,20 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     }
   }
 
-  async function removeItem(it: CartItem) {
-    const res = await fetch(`/svc/enroll/cart?studentId=${it.studentId}&courseRunId=${it.courseRunId}`, { method: 'DELETE' });
-    if (res.ok) setCart(await res.json());
+  async function removeItem(it: CartItem, index: number) {
+    setRemoving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/svc/enroll/cart?studentId=${it.studentId}&courseRunId=${it.courseRunId}`, { method: 'DELETE' });
+      if (!res.ok) return setError('remove_failed');
+      const updated: Cart = await res.json();
+      removedIndex.current = index;
+      applyCartChange(updated);
+    } catch {
+      setError('remove_failed');
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function checkout() {
@@ -302,8 +354,8 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     <div className="enr-grid">
       {/* Left: pick child + run */}
       <div className="enr-box enr-picker">
-        {error && <div className="acct-err" role="alert">{errMsg(error)}</div>}
-        <h3 id={childHeadingId}>{d.chooseChild}</h3>
+        {error && error !== 'remove_failed' && <div className="acct-err" role="alert">{errMsg(error)}</div>}
+        <h3 id={childHeadingId} ref={childHeading} tabIndex={-1}>{d.chooseChild}</h3>
         <div className="enr-kids" role="group" aria-labelledby={childHeadingId}>
           {students.map((s) => (
             <button key={s.id} type="button" aria-pressed={childId === s.id} className={`enr-kid ${childId === s.id ? 'sel' : ''}`} onClick={() => setChildId(s.id)}>
@@ -331,7 +383,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                         {' · '}{r.format === 'online' ? ONLINE_PLACE[lang] : <ClassroomLocation location={r.location} lang={lang} />}
                       </div>
                       <div className={`r-seats ${r.seatsLeft <= 3 ? 'low' : ''}`}>
-                        {full ? d.full : `${fmt(lang, r.seatsLeft)} ${d.seats}`}
+                        {seatLabel(lang, r.seatsLeft)}
                       </div>
                     </div>
                     <div className="r-actions">
@@ -341,7 +393,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                       {r.kitFeeSar > 0 && <div className="r-meta">{d.kitOnce(fmt(lang, r.kitFeeSar))}</div>}
                       <button
                         className="acct-btn"
-                        disabled={busy || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
+                        disabled={busy || removing || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
                         onClick={() => addToCart(r.id)}
                       >
                         {inCart ? d.inCart : full ? d.full : busy ? d.adding : d.addToCart}
@@ -357,12 +409,20 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
 
       {/* Right: cart + payment */}
       <div className="enr-box enr-cart">
-        <h3>{d.cartTitle}</h3>
+        <h3 ref={cartHeading} tabIndex={-1}>{d.cartTitle}</h3>
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}
+        >
+          {cartStatus}
+        </div>
         {cart.items.length === 0 ? (
           <div className="acct-empty">{d.cartEmpty}</div>
         ) : (
           <>
-            {cart.items.map((it) => (
+            {cart.items.map((it, index) => (
               <div key={`${it.studentId}-${it.courseRunId}`} className="enr-cart-line">
                 <div className="c-info">
                   <div className="c-kid">{it.studentName}</div>
@@ -382,11 +442,18 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                   {it.discountPct > 0 && <span className="tag">{d.siblingDiscount}</span>}
                   {it.kitSar > 0 && <div className="base">{d.kitIncluded(fmt(lang, it.kitSar))}</div>}
                 </div>
-                <button className="acct-btn danger" onClick={() => removeItem(it)}>
+                <button
+                  className="acct-btn danger"
+                  disabled={busy || removing}
+                  aria-label={d.removeClass(it.studentName, it.programNameEn, weekdays[it.weekday], it.time)}
+                  ref={(button) => { removeButtons.current[index] = button; }}
+                  onClick={() => removeItem(it, index)}
+                >
                   {d.remove}
                 </button>
               </div>
             ))}
+            {error === 'remove_failed' && <div className="acct-err" role="alert">{d.removeFailed}</div>}
             <div className="enr-totals">
               <div className="row">
                 <span>{cart.kitSar > 0 ? d.classFees : d.subtotal}</span>
@@ -459,7 +526,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                       </button>
                     ))}
                 </div>
-                <button className="acct-btn" onClick={checkout} disabled={busy}>
+                <button className="acct-btn" onClick={checkout} disabled={busy || removing}>
                   {busy ? d.paying : (provider === 'tamara' ? live.tamara : live.moyasar) ? d.payNowReal : d.payNow}
                 </button>
               </>
