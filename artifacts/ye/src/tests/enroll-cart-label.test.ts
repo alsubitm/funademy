@@ -78,6 +78,38 @@ describe.each([
     expect(status.textContent).toBe(lang === 'ar' ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.' : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
   });
 
+  it('announces the displayed first payment as kit fees and sibling discounts change on removal', async () => {
+    const { document, click } = await renderEnrollment(lang, full);
+    const items = [1, 2, 3].map(studentId => ({
+      studentId, studentName: `Child ${studentId}`, courseRunId: 10, weekday: 1,
+      programNameEn: 'Robotics', time: '12:00', baseSar: 100, kitSar: 40,
+      discountPct: studentId === 1 ? 0 : 10, totalSar: studentId === 1 ? 140 : 130,
+    }));
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ items, subtotalSar: 420, kitSar: 120, discountSar: 20, totalSar: 400 }))
+      .mockResolvedValueOnce(Response.json({ items: items.slice(0, 2), subtotalSar: 280, kitSar: 80, discountSar: 10, totalSar: 270 }))
+      .mockResolvedValueOnce(Response.json({ items: items.slice(0, 1), subtotalSar: 140, kitSar: 40, discountSar: 0, totalSar: 140 }));
+    vi.stubGlobal('fetch', request);
+    const status = document.querySelector('.enr-cart [role="status"]')!;
+    const checkTotal = (count: string, amount: string, discount = '') => {
+      const [label, displayed] = document.querySelectorAll('.enr-totals .grand span');
+      expect(label.textContent).toBe(lang === 'ar' ? 'إجمالي الدفعة الأولى (يشمل الطقم)' : 'First payment total (includes kit)');
+      expect(displayed.textContent).toBe(amount);
+      const update = lang === 'ar' ? `تم تحديث السلة. عدد الحصص: ${count}.` : `Cart updated. Classes: ${count}.`;
+      expect(status.textContent).toBe(`${update} ${label.textContent}: ${displayed.textContent}.${discount}`);
+    };
+
+    await click('.r-actions button');
+    if (lang === 'ar') checkTotal('٣', '٤٠٠ ريال', ' خصم الأشقاء ١٠٪: ٢٠ ريال.');
+    else checkTotal('3', '400 SAR', ' 10% sibling discount: 20 SAR.');
+    await click('.enr-cart-line button', 2);
+    if (lang === 'ar') checkTotal('٢', '٢٧٠ ريال', ' خصم الأشقاء ١٠٪: ١٠ ريال.');
+    else checkTotal('2', '270 SAR', ' 10% sibling discount: 10 SAR.');
+    await click('.enr-cart-line button', 1);
+    if (lang === 'ar') checkTotal('١', '١٤٠ ريال');
+    else checkTotal('1', '140 SAR');
+  });
+
   it('announces successful changes in the same polite region, not the saved cart', async () => {
     const { document, click } = await renderEnrollment(lang, full, 10);
     const status = document.querySelector<HTMLElement>('.enr-cart [role="status"]')!;
