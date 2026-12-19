@@ -58,6 +58,49 @@ describe.each(['ar', 'en'] as const)('trial booking flow (%s)', (lang) => {
   const d = bookDict[lang];
   const verifyStepName = d.step5.split('. ')[1];
 
+  // ——— Owner, 19 Dec 2026: "age first" ———
+  const year = new Date().getFullYear();
+  const ages = [
+    { ...program, id: 11, slug: 'young', nameEn: 'Young program', ageMin: 4, ageMax: 6 },
+    { ...program, id: 12, slug: 'middle', nameEn: 'Middle program', ageMin: 6, ageMax: 10 },
+    { ...program, id: 13, slug: 'teen', nameEn: 'Teen program', ageMin: 13, ageMax: 18 },
+  ];
+  const renderPrograms = (values: unknown[]) => {
+    state.values = values;
+    state.index = 0;
+    return renderToStaticMarkup(createElement(BookingFlow, { lang, programs: ages, slots: [] }));
+  };
+  const withYear = (birthYear: string) => ({ ...details, childFirstName: '', childBirthYear: birthYear });
+
+  it('asks the birth year first and shows no programme until it is chosen', () => {
+    const html = renderPrograms([1, null, null, null, null, withYear('')]);
+    expect(html).toContain(d.birthYearFirst);
+    expect(html).toContain(d.birthYearFirstHint);
+    expect(html).not.toContain('prog-card');
+    expect(html).toContain(d.step1.split('. ')[1].replaceAll('&', '&amp;'));
+  });
+
+  it('offers only the programmes that fit the child’s age', () => {
+    const html = renderPrograms([1, null, null, null, null, withYear(String(year - 8))]);
+    expect(html).toContain('Middle program');
+    expect(html).not.toContain('Young program');
+    expect(html).not.toContain('Teen program');
+    expect(html).toContain(d.childAgeIs(8).replaceAll("'", '&#x27;'));
+  });
+
+  it('says so when no programme fits the age', () => {
+    const html = renderPrograms([1, null, null, null, null, withYear(String(year - 12))]);
+    expect(html).toContain(d.noProgramForAge);
+    expect(html).not.toContain('prog-card');
+  });
+
+  it('keeps the birth year from step 1 on the details step, with a way back to change it', () => {
+    const html = render(lang, [slot(1, 'online', null)], [4, 1, 'online', 1, null, details, family]);
+    expect(html).not.toContain('<select id="book-birth-year"');
+    expect(html).toContain(details.childBirthYear);
+    expect(html).toContain(`>${d.changeAge}<`);
+  });
+
   it('offers only formats that have bookable slots; online needs no venue', () => {
     const html = render(lang, [slot(1, 'online', null), slot(2, 'in_person', 'Riyadh')], [2, 1, null]);
     expect(html).toContain(d.onlineTitle);
