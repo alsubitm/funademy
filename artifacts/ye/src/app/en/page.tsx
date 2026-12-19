@@ -25,7 +25,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSeo('home', 'en', baseMetadata());
 }
 
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { FunHome } from '@/components/home3/FunHome';
 import { copy } from '@/components/home3/data';
 import { applyOffer, offerNumbers, type OfferNumbers } from '@/lib/offer-copy';
@@ -60,7 +59,6 @@ export default async function EnglishHomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
       <FunHome lang="en" texts={texts} reviews={reviews} images={images} />
-      <WhatsAppFloat lang="en" />
     </>
   );
 }

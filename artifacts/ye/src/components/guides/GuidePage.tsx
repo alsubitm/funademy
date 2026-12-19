@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { prisma } from '@/lib/db';
 import { safeQuery } from '@/lib/safe-query';
 import { getSiteSettings } from '@/lib/site-settings';
@@ -194,7 +193,6 @@ export async function GuidePage({ slug, lang }: { slug: GuideSlug; lang: Lang })
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/SiteHeader', () => ({ SiteHeader: () => null }));
 vi.mock('@/components/SiteFooter', () => ({ SiteFooter: () => null }));
-vi.mock('@/components/WhatsAppFloat', () => ({ WhatsAppFloat: () => null }));
 vi.mock('@/lib/site-settings', () => ({
   getSiteSettings: async () => ({ 'offer.priceSar': 1500, 'offer.kitSar': 600, 'offer.siblingDiscountPct': 15, 'offer.startDate': '2027-02-07' }),
 }));

@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { CATALOG, FIELDS } from '@/lib/catalog';
 import { siteUrl } from '@/lib/site-url';
 
@@ -200,7 +199,6 @@ export function ProgramsListing({
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

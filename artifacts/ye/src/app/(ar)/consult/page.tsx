@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { ConsultFlow } from '@/components/consult/ConsultFlow';
 import { consultDict } from './dict';
 import '../book/page.css';
@@ -61,7 +60,6 @@ export default function ConsultPage() {
           <ConsultFlow lang="ar" />
         </div>
       </main>
-      <WhatsAppFloat lang="ar" />
       <SiteFooter lang="ar" />
     </>
   );

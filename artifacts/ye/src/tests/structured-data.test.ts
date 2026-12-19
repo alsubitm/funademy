@@ -21,7 +21,6 @@ vi.mock('@/lib/safe-query', () => ({
 }));
 vi.mock('@/components/SiteHeader', () => ({ SiteHeader: () => null }));
 vi.mock('@/components/SiteFooter', () => ({ SiteFooter: () => null }));
-vi.mock('@/components/WhatsAppFloat', () => ({ WhatsAppFloat: () => null }));
 vi.mock('@/components/blog/BlogArticle', () => ({
   BlogArticle: () => null,
   BlogArticleUnavailable: () => null,
