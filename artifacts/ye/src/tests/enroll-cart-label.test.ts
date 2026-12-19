@@ -25,7 +25,7 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = 
   const savedItem = { studentId: 1, courseRunId: 10, totalSar: 100, studentName: 'Child 1', weekday: 1 };
   const cart = { items: savedFullRun ? [savedItem] : [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0 };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (init.method === 'POST') {
+    if (url === '/svc/enroll/cart' && init.method === 'POST') {
       cart.items = [{ ...JSON.parse(String(init.body)), totalSar: 100, studentName: 'Child 1', weekday: 1 }];
     }
     if (init.method === 'DELETE' && url === '/svc/enroll/cart?studentId=1&courseRunId=10') cart.items = [];
@@ -40,7 +40,11 @@ async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRun = 
   };
   await act(async () => { root.render(createElement(EnrollFlow, { lang })); });
   await click('.enr-kid');
-  return { click, check, document };
+  const revisit = async () => {
+    await act(async () => { root.render(createElement(EnrollFlow, { lang, key: 'return' })); });
+    await click('.enr-kid');
+  };
+  return { click, check, document, runs, cart, revisit };
 }
 
 describe.each([
@@ -69,6 +73,29 @@ describe.each([
     await click('.enr-cart-line button');
     expect(document.querySelector('.enr-cart-line')).toBeNull();
     check(full, true);
+  });
+
+  it('lets a returning family add the previously full second class when one seat opens', async () => {
+    const { click, check, document, runs, cart, revisit } = await renderEnrollment(lang, full);
+    const secondSeats = () => document.querySelectorAll('.enr-run .r-seats')[1].textContent;
+    const secondAction = () => document.querySelectorAll<HTMLButtonElement>('.r-actions button')[1];
+    check(add, false);
+    expect(secondSeats()).toBe(full);
+
+    runs[1].seatsLeft = 1;
+    await revisit();
+    expect(cart.items).toEqual([]);
+    expect(document.querySelector('.enr-cart-line')).toBeNull();
+    expect(secondSeats()).toBe(lang === 'ar' ? '١ مقعداً متبقياً' : '1 seats left');
+    expect(secondAction().textContent).toBe(add);
+    expect(secondAction().disabled).toBe(false);
+
+    await click('.r-actions button', 1);
+    expect(cart.items).toMatchObject([{ studentId: 1, courseRunId: 11 }]);
+    expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(1);
+    await click('.enr-kid');
+    expect(secondAction().textContent).toBe(added);
+    expect(secondAction().disabled).toBe(true);
   });
 });
 
