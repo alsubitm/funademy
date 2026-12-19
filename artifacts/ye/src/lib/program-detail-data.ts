@@ -24,7 +24,9 @@ export function getProgramSiblings() {
   }), [], 'program:siblings');
 }
 
-export async function loadProgramSchedule(slots: ScheduleSlot[]) {
+export type ProgramSlot = Omit<ScheduleSlot, 'seatsLeft'> & { seatsLeft: number | null; nextStartsAt: Date };
+
+export async function loadProgramSchedule(slots: ScheduleSlot[]): Promise<ProgramSlot[]> {
   // Keep the date and count on the same week even if the lookup spans kickoff.
   const now = new Date();
   const checked = await safeQuery(() => withTrialSeats(slots, now), null, 'program:trialSeats');

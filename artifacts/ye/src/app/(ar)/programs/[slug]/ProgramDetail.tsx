@@ -6,14 +6,14 @@ import { waLink, arabicDigits } from '@/lib/constants';
 import { programDict } from './dict';
 import Link from 'next/link';
 import './page.css';
+import type { ProgramSlot } from '@/lib/program-detail-data';
 import type { Program } from '@prisma/client';
-import type { loadProgramSchedule } from '@/lib/program-detail-data';
-import { formatTrialWhen } from '@/lib/trial-when';
+import { ProgramSchedule } from './ProgramSchedule';
 import { ProgramPricing } from './ProgramPricing';
 import { BricksChallengeFaq } from './BricksChallengeFaq';
 import type { ProgramPricingRun } from '@/lib/program-pricing';
 
-type ProgWithSlots = Program & { slots: Awaited<ReturnType<typeof loadProgramSchedule>> };
+type ProgWithSlots = Program & { slots: ProgramSlot[] };
 
 export function ProgramDetail({
   program,
@@ -46,6 +46,7 @@ export function ProgramDetail({
   const desc = isAr ? program.descAr : program.descEn;
   const builds = isAr ? program.buildsAr : program.buildsEn;
   const terms = isAr ? program.termsAr : program.termsEn;
+
 
   const waMessage = isAr 
     ? `مرحباً! أريد الاستفسار عن برنامج ${name}.` 
@@ -183,36 +184,7 @@ export function ProgramDetail({
               </a>
             </div>
 
-            <div className="prog-slots">
-              <h4>{d.scheduleTitle}</h4>
-              {program.slots.length === 0 ? (
-                <div className="text-center text-sm opacity-60 py-4" style={{fontFamily: 'var(--font-mono)'}}>
-                  {isAr ? 'لا توجد مواعيد متاحة حالياً.' : 'No slots currently available.'}
-                </div>
-              ) : (
-                <div className="sched-list">
-                  {program.slots.map(slot => {
-                    const isFull = slot.seatsLeft !== null && slot.seatsLeft <= 0;
-                    return (
-                      <div key={slot.id} className={`sched-item ${isFull ? 'full' : ''}`}>
-                        <div>
-                          <time className="sched-time" dateTime={slot.nextStartsAt.toISOString()}>
-                            {formatTrialWhen(slot.nextStartsAt, lang)}
-                          </time>
-                          {slot.location && <div className="sched-loc">{slot.location}</div>}
-                        </div>
-                        <div className={`sched-seats ${slot.seatsLeft === null ? 'unknown' : isFull ? 'full' : ''}`}>
-                          {slot.seatsLeft === null ? d.availabilityUnconfirmed
-                            : isFull ? d.fullWaitlist
-                            : slot.seatsLeft === 1 ? d.oneSeat
-                            : `${isAr ? arabicDigits(slot.seatsLeft) : slot.seatsLeft} ${d.seatsLeft}`}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <ProgramSchedule key={program.slug} slug={program.slug} initialSlots={program.slots} lang={lang} />
           </div>
 
         </div>
