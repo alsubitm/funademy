@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { enrollDict } from '../src/app/(ar)/enroll/dict';
 
-async function openCart(page: Page, lang: 'ar' | 'en', { rejectFirst = false } = {}) {
+async function openCart(page: Page, lang: 'ar' | 'en', firstFailure?: 'rejected' | 'disconnected') {
   await page.addInitScript(() => localStorage.setItem('fa_consent', 'denied'));
   const students = [
     { id: 200, firstName: 'AlexandriaLongNameForWrapping', birthYear: 2017 },
@@ -16,7 +16,7 @@ async function openCart(page: Page, lang: 'ar' | 'en', { rejectFirst = false } =
     studentId: student.id, studentName: student.firstName, courseRunId, programNameEn: `Robotics ${courseRunId}`,
     weekday: 1, time: '17:00', totalSar: 300, kitSar: 0, discountPct: 0,
   });
-  const items = [cartItem(1, rejectFirst ? students[0] : students[1])];
+  const items = [cartItem(1, firstFailure ? students[0] : students[1])];
   let attempts = 0;
   await page.route('**/svc/account/me', r => r.fulfill({ json: { students } }));
   await page.route('**/svc/enroll/runs', r => r.fulfill({ json: { runs } }));
@@ -26,7 +26,8 @@ async function openCart(page: Page, lang: 'ar' | 'en', { rejectFirst = false } =
     if (r.request().method() === 'POST') {
       expect(r.request().postDataJSON()).toMatchObject({ studentId: 201, courseRunId: 2 });
       attempts++;
-      if (rejectFirst && attempts === 1) {
+      if (firstFailure && attempts === 1) {
+        if (firstFailure === 'disconnected') return r.abort('internetdisconnected');
         return r.fulfill({ status: 409, json: { error: 'run_full' } });
       }
       items.push(cartItem(2));
@@ -46,40 +47,42 @@ async function openCart(page: Page, lang: 'ar' | 'en', { rejectFirst = false } =
 
 for (const lang of ['ar', 'en'] as const) {
   const d = enrollDict[lang];
-  test(`${lang}: rejected add preserves the selected child and sibling’s cart item for one retry`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const attempts = await openCart(page, lang, { rejectFirst: true });
-    const child = page.getByRole('button', { name: /First child/ });
-    const add = page.locator('.enr-run').filter({ hasText: 'Robotics 2' })
-      .getByRole('button', { name: d.addToCart, exact: true });
-    const lines = page.locator('.enr-cart-line');
-    await expect(lines).toContainText('Robotics 1');
-    await expect(lines).toContainText('AlexandriaLongNameForWrapping');
-    const original = (await lines.textContent())!;
-    await child.click();
-    await add.click();
+  for (const failure of ['rejected', 'disconnected'] as const) {
+    test(`${lang}: ${failure} add preserves the selected child and sibling’s cart item for one retry`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const attempts = await openCart(page, lang, failure);
+      const child = page.getByRole('button', { name: /First child/ });
+      const add = page.locator('.enr-run').filter({ hasText: 'Robotics 2' })
+        .getByRole('button', { name: d.addToCart, exact: true });
+      const lines = page.locator('.enr-cart-line');
+      await expect(lines).toContainText('Robotics 1');
+      await expect(lines).toContainText('AlexandriaLongNameForWrapping');
+      const original = (await lines.textContent())!;
+      await child.click();
+      await add.click();
 
-    const error = page.getByRole('alert').filter({ hasText: d.errors.run_full });
-    await expect(error).toBeVisible();
-    await expect(child).toHaveAttribute('aria-pressed', 'true');
-    await expect(lines).toHaveText([original]);
-    await expect(add).toBeEnabled();
-    expect(attempts()).toBe(1);
+      const error = page.getByRole('alert').filter({ hasText: failure === 'disconnected' ? d.errors.generic : d.errors.run_full });
+      await expect(error).toBeVisible();
+      await expect(child).toHaveAttribute('aria-pressed', 'true');
+      await expect(lines).toHaveText([original]);
+      await expect(add).toBeEnabled();
+      expect(attempts()).toBe(1);
 
-    await add.click();
-    await expect(lines).toHaveCount(2);
-    for (const [index, child] of ['AlexandriaLongNameForWrapping', 'First child'].entries()) {
-      const name = lang === 'ar'
-        ? `إزالة تسجيل ${child} في Robotics ${index + 1}، الاثنين الساعة 17:00`
-        : `Remove ${child} from Robotics ${index + 1}, Monday at 17:00`;
-      await expect(lines.nth(index).getByRole('button', { name, exact: true })).toHaveText(d.remove);
-    }
-    await expect(error).toBeHidden();
-    await expect(lines.first()).toHaveText(original);
-    await expect(lines.last()).toContainText('First child');
-    await expect(lines.last()).toContainText('Robotics 2');
-    expect(attempts()).toBe(2);
-  });
+      await add.click();
+      await expect(lines).toHaveCount(2);
+      for (const [index, child] of ['AlexandriaLongNameForWrapping', 'First child'].entries()) {
+        const name = lang === 'ar'
+          ? `إزالة تسجيل ${child} في Robotics ${index + 1}، الاثنين الساعة 17:00`
+          : `Remove ${child} from Robotics ${index + 1}, Monday at 17:00`;
+        await expect(lines.nth(index).getByRole('button', { name, exact: true })).toHaveText(d.remove);
+      }
+      await expect(error).toBeHidden();
+      await expect(lines.first()).toHaveText(original);
+      await expect(lines.last()).toContainText('First child');
+      await expect(lines.last()).toContainText('Robotics 2');
+      expect(attempts()).toBe(2);
+    });
+  }
 
   for (const [width, height] of [[390, 844], [320, 700]]) {
     test(`${lang} ${width}px: chat leaves class selection, removal and simulated checkout clear`, async ({ page }) => {
@@ -91,9 +94,12 @@ for (const lang of ['ar', 'en'] as const) {
       await expect(launcher).toBeVisible();
       await page.getByRole('button', { name: /First child/ }).click();
       const add = page.getByRole('button', { name: d.addToCart, exact: true });
-      await expect(add).toHaveCount(2);
-      await expect(add.first()).toBeDisabled();
-      await add.last().scrollIntoViewIfNeeded();
+      const saved = page.getByRole('button', { name: d.inCart, exact: true });
+      await expect(saved).toHaveCount(1);
+      await expect(saved).toBeDisabled();
+      await expect(add).toHaveCount(1);
+      await expect(add).toBeEnabled();
+      await add.scrollIntoViewIfNeeded();
       // Disjoint horizontal spans guarantee clearance at every scroll offset.
       const chat = (await launcher.boundingBox())!;
       const controls = page.locator('.enr-grid button');
@@ -103,7 +109,7 @@ for (const lang of ['ar', 'en'] as const) {
         expect(rect.x + rect.width).toBeLessThanOrEqual(width);
         expect(rect.x + rect.width <= chat.x || rect.x >= chat.x + chat.width).toBe(true);
       }
-      await add.last().click();
+      await add.click();
       await expect(remove).toHaveCount(2);
       await expect(page.locator('.enr-cart-line').last()).toContainText('First child');
       await expect(page.locator('.enr-cart-line').last()).toContainText('Robotics 2');
