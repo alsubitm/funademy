@@ -72,6 +72,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   // Declared after the original state so existing hook order stays stable.
   const [delivery, setDelivery] = useState<Delivery>({ recipientName: '', recipientPhone: '', city: '', district: '', addressLine: '', nationalAddressCode: '', postalCode: '' });
   const [badField, setBadField] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const errMsg = (k: string | null) => (k ? d.errors[k] ?? d.errors.generic : null);
 
@@ -174,8 +175,17 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
   }
 
   async function removeItem(it: CartItem) {
-    const res = await fetch(`/svc/enroll/cart?studentId=${it.studentId}&courseRunId=${it.courseRunId}`, { method: 'DELETE' });
-    if (res.ok) setCart(await res.json());
+    setRemoving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/svc/enroll/cart?studentId=${it.studentId}&courseRunId=${it.courseRunId}`, { method: 'DELETE' });
+      if (!res.ok) return setError('remove_failed');
+      setCart(await res.json());
+    } catch {
+      setError('remove_failed');
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function checkout() {
@@ -302,7 +312,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
     <div className="enr-grid">
       {/* Left: pick child + run */}
       <div className="enr-box enr-picker">
-        {error && <div className="acct-err" role="alert">{errMsg(error)}</div>}
+        {error && error !== 'remove_failed' && <div className="acct-err" role="alert">{errMsg(error)}</div>}
         <h3 id={childHeadingId}>{d.chooseChild}</h3>
         <div className="enr-kids" role="group" aria-labelledby={childHeadingId}>
           {students.map((s) => (
@@ -341,7 +351,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                       {r.kitFeeSar > 0 && <div className="r-meta">{d.kitOnce(fmt(lang, r.kitFeeSar))}</div>}
                       <button
                         className="acct-btn"
-                        disabled={busy || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
+                        disabled={busy || removing || full || inCart || (r.format === 'in_person' && isCityOnlyLocation(r.location))}
                         onClick={() => addToCart(r.id)}
                       >
                         {inCart ? d.inCart : full ? d.full : busy ? d.adding : d.addToCart}
@@ -384,6 +394,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                 </div>
                 <button
                   className="acct-btn danger"
+                  disabled={busy || removing}
                   aria-label={d.removeClass(it.studentName, it.programNameEn, weekdays[it.weekday], it.time)}
                   onClick={() => removeItem(it)}
                 >
@@ -391,6 +402,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                 </button>
               </div>
             ))}
+            {error === 'remove_failed' && <div className="acct-err" role="alert">{d.removeFailed}</div>}
             <div className="enr-totals">
               <div className="row">
                 <span>{cart.kitSar > 0 ? d.classFees : d.subtotal}</span>
@@ -463,7 +475,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                       </button>
                     ))}
                 </div>
-                <button className="acct-btn" onClick={checkout} disabled={busy}>
+                <button className="acct-btn" onClick={checkout} disabled={busy || removing}>
                   {busy ? d.paying : (provider === 'tamara' ? live.tamara : live.moyasar) ? d.payNowReal : d.payNow}
                 </button>
               </>

@@ -46,6 +46,7 @@ export const enrollDict = {
     remove: 'إزالة',
     removeClass: (child: string, program: string, day: string, time: string) =>
       `إزالة تسجيل ${child} في ${program}، ${day} الساعة ${time}`,
+    removeFailed: 'تعذّرت إزالة الحصة من السلة. حاول مرة أخرى.',
     addAnother: '+ تسجيل طفل آخر',
     payTitle: 'اختر وسيلة الدفع',
     stubNote: 'وضع تجريبي — لن يتم خصم أي مبلغ. الدفع الحقيقي (ميسر وتمارا) يُفعَّل لاحقاً.',
@@ -130,6 +131,7 @@ export const enrollDict = {
     remove: 'Remove',
     removeClass: (child: string, program: string, day: string, time: string) =>
       `Remove ${child} from ${program}, ${day} at ${time}`,
+    removeFailed: 'We couldn’t remove this class from your cart. Please try again.',
     addAnother: '+ Enroll another child',
     payTitle: 'Choose a payment method',
     stubNote: 'Test mode — nothing will be charged. Real payments (Moyasar & Tamara) activate later.',
