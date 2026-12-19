@@ -130,7 +130,7 @@ describe.each([
     else checkTotal('1', '140 SAR');
   });
 
-  it('returns to monthly totals and hides delivery when only a kit-free class remains', async () => {
+  it('returns to monthly totals and omits delivery from checkout when only a kit-free class remains', async () => {
     const { document, click, cart, revisit } = await renderEnrollment(lang, full);
     const saved = {
       studentId: 1, studentName: 'Child 1', courseRunId: 11 as const, weekday: 1, time: '15:00',
@@ -141,7 +141,8 @@ describe.each([
     const kit = { ...saved, courseRunId: 10, weekday: 1, time: '12:00', programNameEn: 'Robotics', kitSar: 40, totalSar: 140 };
     const request = vi.fn()
       .mockResolvedValueOnce(Response.json({ ...cart, items: [saved, kit], subtotalSar: 240, kitSar: 40, totalSar: 240, needsDelivery: true }))
-      .mockResolvedValueOnce(Response.json({ ...cart, needsDelivery: false }));
+      .mockResolvedValueOnce(Response.json({ ...cart, needsDelivery: false }))
+      .mockResolvedValueOnce(Response.json({ error: 'generic' }, { status: 503 }));
     vi.stubGlobal('fetch', request);
     const status = document.querySelector('.enr-cart [role="status"]')!;
     const summary = () => [...document.querySelectorAll('.enr-totals .grand span')].map(span => span.textContent);
@@ -152,7 +153,16 @@ describe.each([
     expect(status.textContent).toBe(lang === 'ar'
       ? 'تم تحديث السلة. عدد الحصص: ٢. إجمالي الدفعة الأولى (يشمل الطقم): ٢٤٠ ريال.'
       : 'Cart updated. Classes: 2. First payment total (includes kit): 240 SAR.');
-    expect(document.querySelector('.enr-delivery input')).not.toBeNull();
+    const address = {
+      recipientName: 'Test Parent', city: 'Riyadh', district: 'Test District', addressLine: '123 Test Street',
+    };
+    for (const [field, value] of Object.entries(address)) {
+      const input = document.querySelector<HTMLInputElement>(`.enr-delivery #delivery-${field}`)!;
+      // Linkedom lacks native text editing. Drive the controlled input's change handler.
+      const propsKey = Object.keys(input).find(key => key.startsWith('__reactProps$'))!;
+      await act(async () => { Reflect.get(input, propsKey).onChange({ target: { value } }); });
+      expect(input.value).toBe(value);
+    }
 
     await click('.enr-cart-line button', 1);
     expect(request).toHaveBeenLastCalledWith('/svc/enroll/cart?studentId=1&courseRunId=10', expect.objectContaining({ method: 'DELETE' }));
@@ -163,6 +173,10 @@ describe.each([
       ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.'
       : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
     expect(document.querySelector('.enr-delivery')).toBeNull();
+
+    await click('.enr-pay-opts + button.acct-btn');
+    expect(request).toHaveBeenLastCalledWith('/svc/enroll/checkout', expect.objectContaining({ method: 'POST' }));
+    expect(JSON.parse(request.mock.lastCall![1].body)).toEqual({ provider: 'moyasar_mada', lang });
   });
 
   it('announces successful changes in the same polite region, not the saved cart', async () => {
