@@ -2,7 +2,6 @@ import { CATALOG, FIELDS } from '@/lib/catalog';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { waLink, WEEKDAYS_AR, WEEKDAYS_EN, arabicDigits } from '@/lib/constants';
 import { programDict } from './dict';
 import Link from 'next/link';
@@ -241,7 +240,6 @@ export function ProgramDetail({
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

@@ -2,7 +2,6 @@ import { getBrickCount } from '@/lib/bricks';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SandStripe } from '@/components/SandStripe';
-import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { ClientBricks } from './ClientBricks';
 import { WatanScrolly } from './WatanScrolly';
 import { Countdown } from './Countdown';
@@ -162,7 +161,6 @@ export async function WatanonaPage({ lang }: { lang: 'ar' | 'en' }) {
       </main>
       <SandStripe />
       <SiteFooter lang={lang} />
-      <WhatsAppFloat lang={lang} />
     </>
   );
 }

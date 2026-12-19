@@ -36,9 +36,6 @@ vi.mock('@/components/SandStripe', () => ({
   SandStripe: () => null,
 }));
 
-vi.mock('@/components/WhatsAppFloat', () => ({
-  WhatsAppFloat: () => null,
-}));
 
 // blog.css is a side-effect import; mock it so vitest doesn't fail on CSS
 vi.mock('@/components/blog/blog.css', () => ({}));
