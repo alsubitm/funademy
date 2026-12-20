@@ -343,6 +343,34 @@ describe('chat messages and action confirmation', () => {
     }
   });
 
+  it('rejects approval after trial kickoff without booking this week or rolling into next week', async () => {
+    const kickoff = nextOccurrence(1, '17:00');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(kickoff.getTime() - 1_000);
+      const { c, f, input } = await trialActionFixture();
+      asFamily(f.id);
+      const action = await prepareChatAction(c.id, f.id, input);
+      expect(action.payload).toMatchObject({ trialStartsAt: kickoff.toISOString() });
+
+      vi.setSystemTime(kickoff.getTime() + 1_000);
+      // Confirmation also executes the action.
+      const response = await confirmPOST(request('', 'POST', { confirm: true }), actionParams(c.id, action.id));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'slot_unavailable' });
+      expect(await prisma.chatActionAudit.findUniqueOrThrow({ where: { id: action.id } })).toMatchObject({
+        status: 'failed', errorCode: 'slot_unavailable', executionAttempts: 1,
+      });
+
+      // The fixture owns this program, so check every date, including both weeks.
+      const where = { programId: input.programId };
+      expect(await prisma.booking.count({ where })).toBe(0);
+      expect(await prisma.appointment.count({ where })).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the checked trial date when kickoff passes during the seat lookup', async () => {
     const { c, f, input } = await trialActionFixture();
     const kickoff = nextOccurrence(1, '17:00');
