@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getFamilyId } from '@/lib/family-auth';
 import { paymentMethodLabel } from '@/lib/payment-methods';
+import { getSiteSettings } from '@/lib/site-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         vatNote: 'All amounts include 15% VAT. This is a payment receipt, not a tax invoice; the tax invoice is issued separately.',
       };
   const fd = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  // Welcome code (first checkout, Dec 2026): the payment's subtotal holds the
+  // original prices, the items hold each group's price; the gap is the code.
+  const itemsAtGroupPrice = payment.items.reduce((sum, i) => sum + i.baseSar + i.kitFeeSar, 0);
+  const promoSar = payment.kind === 'enrollment' ? Math.max(0, Math.min(payment.discountSar, payment.subtotalSar - itemsAtGroupPrice)) : 0;
+  const siblingSar = payment.discountSar - promoSar;
+  const promoCode = promoSar > 0 ? String((await getSiteSettings())['offer.welcomeCode'] ?? '').trim() : '';
+  const promoLabel = ar ? `كود الخصم${promoCode ? ` ${esc(promoCode)}` : ''}` : `Discount code${promoCode ? ` ${esc(promoCode)}` : ''}`;
+  const siblingLabel = ar ? 'خصم الأشقاء' : 'Sibling discount';
 
   // The kit (online enrollments) is shown as its own line; totalSar includes it.
   const rows = payment.items.map((i) => `
@@ -109,7 +119,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     </table>
     <div class="totals">
       <div><span>${t.subtotal}</span><span dir="ltr">${payment.subtotalSar} SAR</span></div>
-      ${payment.discountSar > 0 ? `<div><span>${t.discount}</span><span dir="ltr">−${payment.discountSar} SAR</span></div>` : ''}
+      ${promoSar > 0 ? `<div><span>${promoLabel}</span><span dir="ltr">−${promoSar} SAR</span></div>` : ''}
+      ${siblingSar > 0 ? `<div><span>${promoSar > 0 ? siblingLabel : t.discount}</span><span dir="ltr">−${siblingSar} SAR</span></div>` : ''}
       <div class="grand"><span>${t.total}</span><span dir="ltr">${payment.totalSar} SAR</span></div>
     </div>
     <div class="sim" style="background:none;border:0;padding:0;margin-top:12px">${t.vatNote}</div>
