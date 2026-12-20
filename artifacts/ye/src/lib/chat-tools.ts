@@ -172,12 +172,13 @@ export async function prepareChatAction(conversationId: string, familyId: number
     if (!student) throw new Error('student_not_owned');
     if (!slot) throw new Error('slot_unavailable');
     // Early, friendly check only; createTrialBooking re-checks under the seat lock.
-    if ((await withTrialSeats([slot]))[0].seatsLeft <= 0) throw new Error('slot_unavailable');
+    const now = new Date();
+    if ((await withTrialSeats([slot], now))[0].seatsLeft <= 0) throw new Error('slot_unavailable');
     actionPayload = {
       studentId: input.studentId,
       programId: input.programId,
       slotId: input.slotId,
-      trialStartsAt: nextOccurrence(slot.weekday, slot.time).toISOString(),
+      trialStartsAt: nextOccurrence(slot.weekday, slot.time, now).toISOString(),
     };
   }
 
@@ -362,7 +363,10 @@ export async function executeChatAction(id: string, conversationId: string, fami
       data: { status: 'succeeded', result, executedAt: new Date() },
     });
   } catch (error) {
-    const code = error instanceof Error ? error.message.slice(0, 120) : 'execution_failed';
+    const failure = current.kind === 'book_trial' && error instanceof Error && error.message === 'slot_not_found'
+      ? new Error('slot_unavailable')
+      : error;
+    const code = failure instanceof Error ? failure.message.slice(0, 120) : 'execution_failed';
     const afterError = await reconcileAction(current, familyId).catch(() => null);
     if (afterError) {
       return prisma.chatActionAudit.update({
@@ -379,6 +383,6 @@ export async function executeChatAction(id: string, conversationId: string, fami
         data: { conversationId, reason: 'action_outcome_uncertain', summary: 'Action outcome requires review', expiresAt: chatExpiry() },
       });
     }
-    throw error;
+    throw failure;
   }
 }

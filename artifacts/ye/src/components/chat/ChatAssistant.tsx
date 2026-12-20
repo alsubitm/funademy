@@ -37,6 +37,7 @@ const copy = {
     loading: 'يفكر المساعد…',
     loadingHistory: 'جارٍ تحميل المحادثات…',
     error: 'تعذر إكمال الطلب. حاول مرة أخرى.',
+    slotUnavailable: 'لم يعد هذا الموعد متاحًا. اختر موعدًا آخر.',
     retry: 'إعادة المحاولة',
     offline: 'أنت غير متصل بالإنترنت. ستتمكن من الإرسال عند عودة الاتصال.',
     source: 'المصادر',
@@ -89,6 +90,7 @@ const copy = {
     loading: 'Assistant is thinking…',
     loadingHistory: 'Loading conversations…',
     error: 'We could not complete that request. Please try again.',
+    slotUnavailable: 'That time is no longer available. Please choose another time.',
     retry: 'Try again',
     offline: 'You are offline. You can send when your connection returns.',
     source: 'Sources',
@@ -602,9 +604,9 @@ export function ChatAssistant({ lang, mode = 'widget' }: { lang: Lang; mode?: 'w
       });
       const actionResult = isRecord(result) && isRecord(result.action) ? result.action : {};
       setPreparedActions((current) => current.map((action) => action.id === actionId ? { ...action, status: actionResult.status === 'succeeded' ? 'succeeded' : 'failed', result: actionResult.result } : action));
-    } catch {
+    } catch (error) {
       setPreparedActions((current) => current.map((action) => action.id === actionId ? { ...action, status: 'failed' } : action));
-      setError(t.error);
+      setError(error instanceof Error && error.message === 'slot_unavailable' ? t.slotUnavailable : t.error);
     } finally {
       setConfirming(undefined);
     }
