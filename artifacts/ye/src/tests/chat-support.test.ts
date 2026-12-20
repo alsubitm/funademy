@@ -26,7 +26,7 @@ import { answerWithOpenAI } from '@/lib/chat-openai';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { withTrialSeats } from '@/lib/trial-capacity';
 import * as trialCapacity from '@/lib/trial-capacity';
-import { resetTrialCalendar } from './trial-test-helpers';
+import { resetTrialCalendar, setFamiliesPerTrialTime } from './trial-test-helpers';
 import { nextOccurrence } from '@/lib/appointments';
 import { executeChatAction, prepareChatAction } from '@/lib/chat-tools';
 import { POST as conversationsPOST, GET as conversationsGET } from '@/app/(ar)/svc/chat/conversations/route';
@@ -292,17 +292,21 @@ describe('chat messages and action confirmation', () => {
     expect(await prisma.makeupRequest.count({ where: { studentId: 999 } })).toBe(0);
   });
 
-  async function trialActionFixture() {
-    const f = await family('idempotent');
-    const child = await prisma.student.create({ data: { familyId: f.id, firstName: 'Child', birthYear: new Date().getFullYear() - 8 } });
+  async function trialProgramSlot(key: string, time: string) {
     const program = await prisma.program.create({ data: {
-      slug: `chat-action-${f.id}-${RUN}`, kitCode: 'KIT-01', nameEn: 'Test', nameAr: 'اختبار', ageMin: 4, ageMax: 14, format: 'in_person', color: '#101010', level: 1,
+      slug: `chat-action-${key}-${RUN}`, kitCode: 'KIT-01', nameEn: 'Test', nameAr: 'اختبار', ageMin: 4, ageMax: 14, format: 'in_person', color: '#101010', level: 1,
       taglineEn: 't', taglineAr: 'ت', descEn: 'd', descAr: 'د', buildsEn: [], buildsAr: [], termsEn: [], termsAr: [],
     } });
     programIds.push(program.id);
-    const slot = await prisma.scheduleSlot.create({ data: { programId: program.id, weekday: 1, time: '17:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 2, seatsLeft: 2 } });
+    return prisma.scheduleSlot.create({ data: { programId: program.id, weekday: 1, time, format: 'in_person', location: 'Synthetic Test Centre', capacity: 2, seatsLeft: 2 } });
+  }
+
+  async function trialActionFixture() {
+    const f = await family('idempotent');
+    const child = await prisma.student.create({ data: { familyId: f.id, firstName: 'Child', birthYear: new Date().getFullYear() - 8 } });
+    const slot = await trialProgramSlot(String(f.id), '17:00');
     const c = await conversation(f.id);
-    const input = { kind: 'book_trial' as const, studentId: child.id, programId: program.id, slotId: slot.id, idempotencyKey: `action-${RUN}-${f.id}-same-key` };
+    const input = { kind: 'book_trial' as const, studentId: child.id, programId: slot.programId, slotId: slot.id, idempotencyKey: `action-${RUN}-${f.id}-same-key` };
     return { c, f, input, slot };
   }
 
@@ -384,6 +388,39 @@ describe('chat messages and action confirmation', () => {
       expect(await prisma.appointment.count({ where })).toBe(0);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('reports time_conflict when the family books an overlapping program before confirming despite spare capacity', async () => {
+    const { c, f, input, slot } = await trialActionFixture();
+    const other = await trialProgramSlot(`overlap-${f.id}`, '17:30');
+    asFamily(f.id);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await setFamiliesPerTrialTime(2);
+      const action = await prepareChatAction(c.id, f.id, input);
+      // Both trials last 45 minutes; the sibling's trial starts 30 minutes later.
+      const trialStartsAt = new Date(nextOccurrence(slot.weekday, slot.time).getTime() + 30 * 60_000);
+      const { booking } = await createTrialBooking({
+        familyId: f.id, phone: f.phone, parentName: f.parentName, email: null,
+        childFirstName: 'Sibling', childBirthYear: new Date().getFullYear() - 9,
+        programId: other.programId, slotId: other.id, trialStartsAt,
+      });
+      expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(1);
+
+      const response = await confirmPOST(request('', 'POST', { confirm: true }), actionParams(c.id, action.id));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'time_conflict' });
+      expect(await prisma.chatActionAudit.findUniqueOrThrow({ where: { id: action.id } })).toMatchObject({
+        status: 'failed', errorCode: 'time_conflict', result: null,
+      });
+      expect(await prisma.booking.findMany({
+        where: { phone: f.phone },
+        select: { id: true, programId: true, slotId: true, trialStartsAt: true },
+      })).toEqual([{ id: booking.id, programId: other.programId, slotId: other.id, trialStartsAt }]);
+    } finally {
+      vi.useRealTimers();
+      await resetTrialCalendar();
     }
   });
 
