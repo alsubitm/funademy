@@ -155,3 +155,7 @@
 .enr-done .ref { font-family: var(--font-mono); font-size: 13px; color: var(--mut); direction: ltr; }
 
 .enr-cta-row { display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+
+/* Welcome code (owner, 20 Dec 2026): original price crossed out, code applied automatically. */
+.enr-cart-line .c-price .tag.promo { background: rgba(28, 84, 203, 0.12); color: #1C54CB; font-weight: 700; }
+.enr-totals .row.promo { color: #1C54CB; font-weight: 700; }
