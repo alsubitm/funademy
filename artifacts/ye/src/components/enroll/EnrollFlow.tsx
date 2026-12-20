@@ -36,12 +36,18 @@ type CartItem = {
   weekday: number;
   time: string;
   baseSar: number;
+  /** Original monthly price, crossed out at the first checkout (welcome code). */
+  listSar?: number;
+  promoSar?: number;
   discountPct: number;
   kitSar: number;
   totalSar: number;
 };
-type Cart = { items: CartItem[]; subtotalSar: number; discountSar: number; totalSar: number; kitSar: number; needsDelivery: boolean };
-const EMPTY_CART: Cart = { items: [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0, needsDelivery: false };
+type Cart = {
+  items: CartItem[]; subtotalSar: number; discountSar: number; totalSar: number; kitSar: number; needsDelivery: boolean;
+  promoCode?: string | null; promoSar?: number;
+};
+const EMPTY_CART: Cart = { items: [], subtotalSar: 0, discountSar: 0, totalSar: 0, kitSar: 0, needsDelivery: false, promoCode: null, promoSar: 0 };
 const DELIVERY_FIELDS = ['recipientName', 'recipientPhone', 'city', 'district', 'addressLine', 'nationalAddressCode', 'postalCode'] as const;
 type Delivery = Record<(typeof DELIVERY_FIELDS)[number], string>;
 type DoneItem = Partial<CartItem> & { studentName: string; programNameAr: string; programNameEn: string; totalSar: number; studentId: number; courseRunId: number };
@@ -431,14 +437,15 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
                   </div>
                 </div>
                 <div className="c-price">
-                  {it.discountPct > 0 && (
+                  {(it.discountPct > 0 || (it.promoSar ?? 0) > 0) && (
                     <div className="base off">
-                      {fmt(lang, it.baseSar + it.kitSar)} {d.sar}
+                      {fmt(lang, (it.listSar ?? it.baseSar) + it.kitSar)} {d.sar}
                     </div>
                   )}
                   <div className="final">
                     {fmt(lang, it.totalSar)} {d.sar}
                   </div>
+                  {(it.promoSar ?? 0) > 0 && cart.promoCode && <span className="tag promo">{d.promoTag(cart.promoCode)}</span>}
                   {it.discountPct > 0 && <span className="tag">{d.siblingDiscount}</span>}
                   {it.kitSar > 0 && <div className="base">{d.kitIncluded(fmt(lang, it.kitSar))}</div>}
                 </div>
@@ -458,9 +465,17 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
               <div className="row">
                 <span>{cart.kitSar > 0 ? d.classFees : d.subtotal}</span>
                 <span>
-                  {fmt(lang, cart.subtotalSar - cart.kitSar)} {d.sar}
+                  {fmt(lang, cart.subtotalSar - cart.kitSar + (cart.promoSar ?? 0))} {d.sar}
                 </span>
               </div>
+              {(cart.promoSar ?? 0) > 0 && cart.promoCode && (
+                <div className="row promo" data-testid="row-welcome-code">
+                  <span>{d.promoLine(cart.promoCode)}</span>
+                  <span>
+                    −{fmt(lang, cart.promoSar ?? 0)} {d.sar}
+                  </span>
+                </div>
+              )}
               {cart.kitSar > 0 && (
                 <div className="row">
                   <span>{d.kitLine}</span>
@@ -471,7 +486,7 @@ export function EnrollFlow({ lang, preselectProgramSlug, trialBookingId }: { lan
               )}
               {cart.discountSar > 0 && (
                 <div className="row">
-                  <span>{d.discount}</span>
+                  <span>{(cart.promoSar ?? 0) > 0 ? d.siblingDiscount : d.discount}</span>
                   <span>
                     −{fmt(lang, cart.discountSar)} {d.sar}
                   </span>

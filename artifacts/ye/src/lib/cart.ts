@@ -84,6 +84,10 @@ export type PricedItem = {
   location: string | null;
   seatsLeft: number;
   baseSar: number;
+  /** Original monthly price shown crossed out at the first checkout (= baseSar when no welcome code). */
+  listSar: number;
+  /** Welcome-code discount on this line: listSar − baseSar (0 when off). */
+  promoSar: number;
   discountPct: number;
   /** One-time kit fee for a new ONLINE enrollment (0 otherwise). Never discounted; included in totalSar. */
   kitSar: number;
@@ -93,8 +97,13 @@ export type PricedItem = {
 
 export type PricedCart = {
   items: PricedItem[];
+  /** Class fees at each group's price + kits (the welcome code is NOT in here). */
   subtotalSar: number;
+  /** Sibling discount only. */
   discountSar: number;
+  /** Automatic welcome code shown at the first checkout (null when off), and its total discount. */
+  promoCode: string | null;
+  promoSar: number;
   totalSar: number;
   /** Sum of kit fees in the cart (already included in subtotal and total). */
   kitSar: number;
@@ -148,7 +157,12 @@ export async function firstChildId(familyId: number): Promise<number | null> {
  * and price them. Invalid items are dropped. Discount: see firstChildId().
  */
 export async function priceCart(familyId: number, items: CartItem[]): Promise<PricedCart> {
-  const siblingPct = (await getSiteSettings())['offer.siblingDiscountPct'];
+  const settings = await getSiteSettings();
+  const siblingPct = settings['offer.siblingDiscountPct'];
+  // First checkout only (renewals are priced elsewhere): original price crossed
+  // out, welcome code applied automatically down to the group's own price.
+  const promoCode = settings['offer.welcomeOn'] ? String(settings['offer.welcomeCode'] ?? '').trim() || null : null;
+  const listPrice = promoCode ? Number(settings['offer.listPriceSar']) || 0 : 0;
   const currentYear = new Date().getFullYear();
   const [family, students, runs, trialBookings, kitHeld, activeFirstChild] = await Promise.all([
     prisma.family.findUnique({ where: { id: familyId }, select: { phone: true } }),
@@ -221,6 +235,8 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
       location: r.location,
       seatsLeft: r.seatsLeft,
       baseSar: r.monthlyPriceSar,
+      listSar: Math.max(r.monthlyPriceSar, listPrice),
+      promoSar: Math.max(0, listPrice - r.monthlyPriceSar),
       discountPct,
       kitSar,
       totalSar,
@@ -231,5 +247,9 @@ export async function priceCart(familyId: number, items: CartItem[]): Promise<Pr
   const kitSar = priced.reduce((sum, i) => sum + i.kitSar, 0);
   const subtotalSar = priced.reduce((sum, i) => sum + i.baseSar, 0) + kitSar;
   const totalSar = priced.reduce((sum, i) => sum + i.totalSar, 0);
-  return { items: priced, subtotalSar, discountSar: subtotalSar - totalSar, totalSar, kitSar, needsDelivery: kitSar > 0 };
+  const promoSar = priced.reduce((sum, i) => sum + i.promoSar, 0);
+  return {
+    items: priced, subtotalSar, discountSar: subtotalSar - totalSar, totalSar, kitSar, needsDelivery: kitSar > 0,
+    promoCode: promoSar > 0 ? promoCode : null, promoSar,
+  };
 }

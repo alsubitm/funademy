@@ -27,6 +27,7 @@ vi.mock('next/headers', () => ({
 
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/db';
+import { clearSiteSettingsCache, updateSiteSettings } from '@/lib/site-settings';
 import { FAMILY_COOKIE, familyToken } from '@/lib/family-auth';
 import { createPaymentReturnState, verifyPaymentReturnState } from '@/lib/payment-return-state';
 import { CART_COOKIE, encodeCart } from '@/lib/cart';
@@ -97,6 +98,10 @@ function freshPhone(): string {
 }
 
 beforeAll(async () => {
+  // These checks cover plain group prices; the welcome code has its own tests (welcome-code.test.ts).
+  const off = await updateSiteSettings({ 'offer.welcomeOn': false }, 'test');
+  if (!off.ok) throw new Error('could not switch the welcome code off');
+  clearSiteSettingsCache();
   const program = await prisma.program.create({
     data: {
       slug: `prog-${RUN}`,
@@ -145,6 +150,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.siteSetting.deleteMany({ where: { key: 'offer.welcomeOn' } });
+  clearSiteSettingsCache();
   cookieJar.clear();
   // Program cascade removes runs/enrollments/payment items via FK cascades;
   // payments hang off families, so delete families explicitly.
