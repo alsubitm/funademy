@@ -301,6 +301,13 @@
   background: #EBF7EE;
   color: var(--green);
 }
+.sched-seats.unknown {
+  background: #E9EDF5;
+  color: #48556A;
+  text-align: center;
+  max-width: 55%;
+  border-radius: 8px;
+}
 .sched-seats.full {
   background: #FFEDED;
   color: #E03131;

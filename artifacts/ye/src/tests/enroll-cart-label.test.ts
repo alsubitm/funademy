@@ -1,18 +1,25 @@
 import { parseHTML } from 'linkedom';
 import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { EnrollFlow } from '@/components/enroll/EnrollFlow';
 
 vi.mock('@/components/TabbyPreview', () => ({ TabbyPreview: () => null }));
 
-async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?: 10 | 11, search = '') {
+async function createTestRoot(search = '') {
   const { window, document } = parseHTML('<html><body><div></div></body></html>');
   vi.stubGlobal('location', { search });
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', document);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // React detects input event support when the client module first loads.
+  Object.assign(document, { oninput: null });
+  const { createRoot } = await import('react-dom/client');
   const root = createRoot(document.querySelector('div')!);
+  return { document, root };
+}
+
+async function renderEnrollment(lang: 'en' | 'ar', full: string, savedFullRunId?: 10 | 11, search = '') {
+  const { document, root } = await createTestRoot(search);
   onTestFinished(async () => {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
@@ -130,7 +137,7 @@ describe.each([
     else checkTotal('1', '140 SAR');
   });
 
-  it('returns to monthly totals and hides delivery when only a kit-free class remains', async () => {
+  it('preserves delivery on failed kit removal and omits delivery from checkout only after a successful retry', async () => {
     const { document, click, cart, revisit } = await renderEnrollment(lang, full);
     const saved = {
       studentId: 1, studentName: 'Child 1', courseRunId: 11 as const, weekday: 1, time: '15:00',
@@ -141,7 +148,9 @@ describe.each([
     const kit = { ...saved, courseRunId: 10, weekday: 1, time: '12:00', programNameEn: 'Robotics', kitSar: 40, totalSar: 140 };
     const request = vi.fn()
       .mockResolvedValueOnce(Response.json({ ...cart, items: [saved, kit], subtotalSar: 240, kitSar: 40, totalSar: 240, needsDelivery: true }))
-      .mockResolvedValueOnce(Response.json({ ...cart, needsDelivery: false }));
+      .mockResolvedValueOnce(Response.json({ error: 'generic' }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ...cart, needsDelivery: false }))
+      .mockResolvedValueOnce(Response.json({ error: 'generic' }, { status: 503 }));
     vi.stubGlobal('fetch', request);
     const status = document.querySelector('.enr-cart [role="status"]')!;
     const summary = () => [...document.querySelectorAll('.enr-totals .grand span')].map(span => span.textContent);
@@ -152,10 +161,36 @@ describe.each([
     expect(status.textContent).toBe(lang === 'ar'
       ? 'تم تحديث السلة. عدد الحصص: ٢. إجمالي الدفعة الأولى (يشمل الطقم): ٢٤٠ ريال.'
       : 'Cart updated. Classes: 2. First payment total (includes kit): 240 SAR.');
-    expect(document.querySelector('.enr-delivery input')).not.toBeNull();
+    const firstPayment = summary();
+    const announcement = status.textContent;
+    const address = {
+      recipientName: 'Test Parent', city: 'Riyadh', district: 'Test District', addressLine: '123 Test Street',
+    };
+    const deliveryField = (field: string) => document.querySelector<HTMLInputElement>(`.enr-delivery #delivery-${field}`)!;
+    for (const [field, value] of Object.entries(address)) {
+      const input = deliveryField(field);
+      // Linkedom omits the default text type; bypass React's value tracker like native typing.
+      input.type = 'text';
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+      expect(input.value).toBe(value);
+    }
 
     await click('.enr-cart-line button', 1);
     expect(request).toHaveBeenLastCalledWith('/svc/enroll/cart?studentId=1&courseRunId=10', expect.objectContaining({ method: 'DELETE' }));
+    expect(document.querySelector('.enr-cart [role="alert"]')?.textContent).toBe(lang === 'ar'
+      ? 'تعذّرت إزالة الحصة من السلة. حاول مرة أخرى.'
+      : 'We couldn’t remove this class from your cart. Please try again.');
+    expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(2);
+    for (const [field, value] of Object.entries(address)) expect(deliveryField(field).value).toBe(value);
+    expect(summary()).toEqual(firstPayment);
+    expect(document.querySelector('.enr-cart [role="status"]')?.textContent).toBe(announcement);
+
+    await click('.enr-cart-line button', 1);
+    expect(request).toHaveBeenLastCalledWith('/svc/enroll/cart?studentId=1&courseRunId=10', expect.objectContaining({ method: 'DELETE' }));
+    expect(document.querySelector('.enr-cart [role="alert"]')).toBeNull();
     expect(document.querySelectorAll('.enr-cart-line')).toHaveLength(1);
     expect(document.querySelector('.enr-cart-line')?.textContent).toContain('15:00');
     expect(summary()).toEqual(lang === 'ar' ? ['الإجمالي الشهري', '١٠٠ ريال'] : ['Monthly total', '100 SAR']);
@@ -163,7 +198,12 @@ describe.each([
       ? 'تم تحديث السلة. عدد الحصص: ١. الإجمالي الشهري: ١٠٠ ريال.'
       : 'Cart updated. Classes: 1. Monthly total: 100 SAR.');
     expect(document.querySelector('.enr-delivery')).toBeNull();
+
+    await click('.enr-pay-opts + button.acct-btn');
+    expect(request).toHaveBeenLastCalledWith('/svc/enroll/checkout', expect.objectContaining({ method: 'POST' }));
+    expect(JSON.parse(request.mock.lastCall![1].body)).toEqual({ provider: 'moyasar_mada', lang });
   });
+
 
   it('announces successful changes in the same polite region, not the saved cart', async () => {
     const { document, click } = await renderEnrollment(lang, full, 10);
@@ -292,12 +332,7 @@ describe.each([
 });
 
 it.each(['en', 'ar'] as const)('focuses the next removal button, previous button, then empty cart heading (%s)', async lang => {
-  const { window, document } = parseHTML('<html><body><div></div></body></html>');
-  vi.stubGlobal('location', { search: '' });
-  vi.stubGlobal('window', window);
-  vi.stubGlobal('document', document);
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  const root = createRoot(document.querySelector('div')!);
+  const { document, root } = await createTestRoot();
   const students = [1, 2, 3].map(id => ({ id, firstName: `Child ${id}`, birthYear: 2018 }));
   let items = students.map(s => ({ studentId: s.id, studentName: s.firstName, courseRunId: 10,
     programNameEn: 'Robotics', weekday: 1, time: '12:00', totalSar: 100 }));
