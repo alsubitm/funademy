@@ -172,12 +172,13 @@ export async function prepareChatAction(conversationId: string, familyId: number
     if (!student) throw new Error('student_not_owned');
     if (!slot) throw new Error('slot_unavailable');
     // Early, friendly check only; createTrialBooking re-checks under the seat lock.
-    if ((await withTrialSeats([slot]))[0].seatsLeft <= 0) throw new Error('slot_unavailable');
+    const now = new Date();
+    if ((await withTrialSeats([slot], now))[0].seatsLeft <= 0) throw new Error('slot_unavailable');
     actionPayload = {
       studentId: input.studentId,
       programId: input.programId,
       slotId: input.slotId,
-      trialStartsAt: nextOccurrence(slot.weekday, slot.time).toISOString(),
+      trialStartsAt: nextOccurrence(slot.weekday, slot.time, now).toISOString(),
     };
   }
 

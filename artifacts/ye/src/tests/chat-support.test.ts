@@ -25,6 +25,7 @@ import { CHAT_VISITOR_COOKIE, chatExpiry, visitorTokenHash } from '@/lib/chat-au
 import { answerWithOpenAI } from '@/lib/chat-openai';
 import { createTrialBooking } from '@/lib/chat-booking';
 import { withTrialSeats } from '@/lib/trial-capacity';
+import * as trialCapacity from '@/lib/trial-capacity';
 import { resetTrialCalendar } from './trial-test-helpers';
 import { nextOccurrence } from '@/lib/appointments';
 import { executeChatAction, prepareChatAction } from '@/lib/chat-tools';
@@ -291,17 +292,43 @@ describe('chat messages and action confirmation', () => {
     expect(await prisma.makeupRequest.count({ where: { studentId: 999 } })).toBe(0);
   });
 
-  it('uses the idempotency key to return the original prepared action only once', async () => {
+  async function trialActionFixture() {
     const f = await family('idempotent');
     const child = await prisma.student.create({ data: { familyId: f.id, firstName: 'Child', birthYear: new Date().getFullYear() - 8 } });
     const program = await prisma.program.create({ data: {
-      slug: `chat-idempotent-${RUN}`, kitCode: 'KIT-01', nameEn: 'Test', nameAr: 'اختبار', ageMin: 4, ageMax: 14, format: 'in_person', color: '#101010', level: 1,
+      slug: `chat-action-${f.id}-${RUN}`, kitCode: 'KIT-01', nameEn: 'Test', nameAr: 'اختبار', ageMin: 4, ageMax: 14, format: 'in_person', color: '#101010', level: 1,
       taglineEn: 't', taglineAr: 'ت', descEn: 'd', descAr: 'د', buildsEn: [], buildsAr: [], termsEn: [], termsAr: [],
     } });
     programIds.push(program.id);
     const slot = await prisma.scheduleSlot.create({ data: { programId: program.id, weekday: 1, time: '17:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 2, seatsLeft: 2 } });
     const c = await conversation(f.id);
-    const input = { kind: 'book_trial' as const, studentId: child.id, programId: program.id, slotId: slot.id, idempotencyKey: `action-${RUN}-same-key` };
+    const input = { kind: 'book_trial' as const, studentId: child.id, programId: program.id, slotId: slot.id, idempotencyKey: `action-${RUN}-${f.id}-same-key` };
+    return { c, f, input };
+  }
+
+  it('keeps the checked trial date when kickoff passes during the seat lookup', async () => {
+    const { c, f, input } = await trialActionFixture();
+    const kickoff = nextOccurrence(1, '17:00');
+    const checkSeats = trialCapacity.withTrialSeats;
+    const lookup = vi.spyOn(trialCapacity, 'withTrialSeats').mockImplementationOnce(async (...args) => {
+      const checked = await checkSeats(...args);
+      vi.setSystemTime(kickoff);
+      return checked;
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(kickoff.getTime() - 1);
+      const action = await prepareChatAction(c.id, f.id, input);
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(action.payload).toMatchObject({ trialStartsAt: kickoff.toISOString() });
+    } finally {
+      lookup.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses the idempotency key to return the original prepared action only once', async () => {
+    const { c, f, input } = await trialActionFixture();
     const first = await prepareChatAction(c.id, f.id, input);
     const replay = await prepareChatAction(c.id, f.id, input);
     expect(replay.id).toBe(first.id);
