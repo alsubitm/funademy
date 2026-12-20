@@ -82,7 +82,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         <div className="bpgrid light"></div>
         <div className="wrap" style={{ position: 'relative', paddingTop: '60px' }}>
           <div style={{ textAlign: 'center' }}>
-            <span className="kick" style={{ color: 'var(--blue)', borderColor: 'var(--blue)' }}>TRIAL CLASS</span>
+            <span className="kick" style={{ color: 'var(--blue)', borderColor: 'var(--blue)' }}>{'يستغرق الحجز دقيقتين'}</span>
             <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '32px' }}>{d.title}</h1>
             <p className="sub" style={{ margin: '8px auto 0' }}>{d.desc}</p>
           </div>
