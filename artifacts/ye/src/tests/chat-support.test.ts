@@ -306,6 +306,22 @@ describe('chat messages and action confirmation', () => {
     return { c, f, input, slot };
   }
 
+  it('reports a withdrawn trial time as unavailable without booking or escalating', async () => {
+    const { c, f, input, slot } = await trialActionFixture();
+    asFamily(f.id);
+    const action = await prepareChatAction(c.id, f.id, input);
+    await prisma.scheduleSlot.update({ where: { id: slot.id }, data: { active: false } });
+
+    const response = await confirmPOST(request('', 'POST', { confirm: true }), actionParams(c.id, action.id));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'slot_unavailable' });
+    expect(await prisma.chatActionAudit.findUniqueOrThrow({ where: { id: action.id } })).toMatchObject({
+      status: 'failed', errorCode: 'slot_unavailable', result: null,
+    });
+    expect(await prisma.booking.count({ where: { programId: input.programId } })).toBe(0);
+    expect(await prisma.chatEscalation.count({ where: { conversationId: c.id } })).toBe(0);
+  });
+
   it('rejects a prepared trial when another family takes the last seat without switching weeks', async () => {
     const { c, f, input, slot } = await trialActionFixture();
     asFamily(f.id);

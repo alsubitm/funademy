@@ -363,7 +363,10 @@ export async function executeChatAction(id: string, conversationId: string, fami
       data: { status: 'succeeded', result, executedAt: new Date() },
     });
   } catch (error) {
-    const code = error instanceof Error ? error.message.slice(0, 120) : 'execution_failed';
+    const failure = current.kind === 'book_trial' && error instanceof Error && error.message === 'slot_not_found'
+      ? new Error('slot_unavailable')
+      : error;
+    const code = failure instanceof Error ? failure.message.slice(0, 120) : 'execution_failed';
     const afterError = await reconcileAction(current, familyId).catch(() => null);
     if (afterError) {
       return prisma.chatActionAudit.update({
@@ -380,6 +383,6 @@ export async function executeChatAction(id: string, conversationId: string, fami
         data: { conversationId, reason: 'action_outcome_uncertain', summary: 'Action outcome requires review', expiresAt: chatExpiry() },
       });
     }
-    throw error;
+    throw failure;
   }
 }
