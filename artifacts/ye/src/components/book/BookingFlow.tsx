@@ -8,14 +8,16 @@ import { WEEKDAYS_AR, WEEKDAYS_EN } from '@/lib/constants';
 import { getSavedAge, saveAge } from '@/lib/savedAge';
 import { AccountFlow } from '@/components/account/AccountFlow';
 import { classroomLocation, isCityOnlyLocation } from '@/lib/classroom-location';
-import { ONLINE_PLACE } from '@/lib/class-place';
 import { ClassroomLocation } from '@/components/ClassroomLocation';
 import '@/app/(ar)/account/page.css';
 import { useContact } from '@/components/SiteSettingsProvider';
 
 type Lang = 'ar' | 'en';
 type Format = 'online' | 'in_person';
-type Program = { id: number; slug: string; nameAr: string; nameEn: string; ageMin: number; ageMax: number; kitCode?: string | null };
+type Program = {
+  id: number; slug: string; nameAr: string; nameEn: string; ageMin: number; ageMax: number; kitCode?: string | null;
+  color?: string | null; taglineAr?: string | null; taglineEn?: string | null;
+};
 type Slot = {
   id: number; programId: number; weekday: number; time: string; format: string;
   location?: string | null; seatsLeft: number;
@@ -149,6 +151,10 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     .filter((s) => s.format === format)
     .sort((a, b) => (a.nextStartsAt && b.nextStartsAt ? a.nextStartsAt.localeCompare(b.nextStartsAt) : 0));
   const selectedSlot = slots.find((s) => s.id === slotId);
+  // All trials are online today (owner, Dec 2026): when only ONE class type can
+  // be booked, the "online or in person" step is skipped (and hidden).
+  const bookableFormats = selectedProgram ? formats : FORMATS.filter((f) => slots.some((s) => s.format === f && isBookable(s)));
+  const skipFormat = bookableFormats.length === 1;
   const slotWhen = (s: Slot) => (s.dateLabel && s.timeLabel ? `${s.dateLabel} — ${s.timeLabel}` : `${weekdays[s.weekday]} — ${s.time}`);
 
   const currentYear = new Date().getFullYear();
@@ -267,6 +273,11 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
       if (!selectedProgram || !fits(selectedProgram)) return setError(d.pickProgramError);
       trackTrialStep(milestones.current, 'trial_program_selected', lang, selectedProgram.slug);
       if (!format || !formats.includes(format)) setFormat(formats.length === 1 ? formats[0] : null);
+      if (formats.length === 1) {
+        trackTrialStep(milestones.current, 'trial_format_selected', lang, selectedProgram.slug, formats[0]);
+        if (selectedSlot && selectedSlot.format !== formats[0]) setSlotId(null);
+        return go(3);
+      }
       return go(2);
     }
     if (step === 2) {
@@ -293,6 +304,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
 
   const prevStep = () => {
     setError('');
+    if (step === 3 && skipFormat) return go(1);
     go(Math.max(1, step - 1) as Step);
   };
 
@@ -349,7 +361,11 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
     );
   }
 
-  const stepLabels = family ? [d.step1, d.step2, d.step3, d.step4] : [d.step1, d.step2, d.step3, d.step4, d.step5];
+  const allSteps: { n: Step; label: string }[] = [
+    { n: 1, label: d.step1 }, { n: 2, label: d.step2 }, { n: 3, label: d.step3 }, { n: 4, label: d.step4 }, { n: 5, label: d.step5 },
+  ];
+  const visibleSteps = allSteps.filter(({ n }) => !(n === 2 && skipFormat) && !(n === 5 && family));
+  const stepNumber = (i: number) => (lang === 'ar' ? (i + 1).toLocaleString('ar-SA') : String(i + 1));
   const headings: Record<number, string> = { 1: d.selectProgram, 2: d.selectFormat, 3: d.selectSlot, 4: d.fillDetails, 5: d.verifyTitle };
 
   return (
@@ -357,21 +373,27 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
       <div className="w-header">
         {/* WCAG 1.3.1: step indicators as semantic ordered list with aria-current */}
         <ol className="w-steps" aria-label={d.stepsLabel}>
-          {stepLabels.map((label, i) => {
-            // "٢. نوع الحصة" → number + name; on phones only the current step shows its name.
-            const [num, ...name] = label.split('. ');
+          {visibleSteps.map(({ n, label }, i) => {
+            // "٢. نوع الحصة" → name; numbers follow the VISIBLE steps. On phones only the current step shows its name.
+            const name = label.split('. ').slice(1).join('. ');
+            const done = step > n;
             return (
               <li
-                key={i}
-                className={`w-step ${step === i + 1 ? 'active' : step > i + 1 ? 'done' : ''}`}
-                aria-current={step === i + 1 ? 'step' : undefined}
+                key={n}
+                className={`w-step ${step === n ? 'active' : done ? 'done' : ''}`}
+                aria-current={step === n ? 'step' : undefined}
               >
-                <span className="w-step-num">{num}</span>
-                <span className="w-step-name">. {name.join('. ')}</span>
+                <span className="w-step-num">{done ? '✓' : stepNumber(i)}</span>
+                <span className="w-step-name">. {name}</span>
               </li>
             );
           })}
         </ol>
+        {step === 1 && (
+          <ul className="bk-perks" aria-label={d.perksLabel}>
+            {d.perks.map((perk) => <li key={perk}>{perk}</li>)}
+          </ul>
+        )}
         <h3>{headings[step]}</h3>
       </div>
 
@@ -423,6 +445,7 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                       type="button"
                       aria-pressed={isSelected}
                       className={`prog-card ${isSelected ? 'sel' : ''}`}
+                      style={p.color ? ({ '--pc': p.color } as React.CSSProperties) : undefined}
                       onClick={() => {
                         if (p.id !== programId) {
                           setFormat(null);
@@ -432,9 +455,9 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                       }}
                     >
                       <div className="check">✓</div>
-                      {p.kitCode && <div className="p-code">{p.kitCode}</div>}
                       <h4><bdi>{p.nameEn}</bdi></h4>
-                      <div className="p-age">{d.ageRange} {p.ageMin}-{p.ageMax} {d.years}</div>
+                      {(lang === 'ar' ? p.taglineAr : p.taglineEn) && <p className="p-tag">{lang === 'ar' ? p.taglineAr : p.taglineEn}</p>}
+                      <div className="p-age">{d.ageRange} {lang === 'ar' ? `${p.ageMin.toLocaleString('ar-SA')}–${p.ageMax.toLocaleString('ar-SA')}` : `${p.ageMin}–${p.ageMax}`} {d.years}</div>
                     </button>
                   );
                 })}
@@ -501,14 +524,16 @@ export function BookingFlow({ programs, slots, lang, preselectProgramSlug, prese
                 <>
                   <div className="slot-main">
                     <div className="slot-time">{slotWhen(s)}</div>
-                    <div className="slot-meta">
-                      <span className={`slot-fmt ${s.format === 'online' ? 'online' : 'in-person'}`}>{fmtLabel}</span>
-                      <span>{s.format === 'online' ? ONLINE_PLACE[lang] : `📍 ${classroomLocation(s.location, lang)}`}</span>
-                    </div>
+                    {s.format !== 'online' && (
+                      <div className="slot-meta">
+                        <span className="slot-fmt in-person">{fmtLabel}</span>
+                        <span>{`📍 ${classroomLocation(s.location, lang)}`}</span>
+                      </div>
+                    )}
                   </div>
                   <div className="slot-action">
                     <div className="slot-seats">
-                      {unconfirmed ? d.venueUnconfirmed : isFull ? d.fullSlot : d.seatsLeft(s.seatsLeft)}
+                      {unconfirmed ? d.venueUnconfirmed : isFull ? d.fullSlot : s.seatsLeft === 1 ? d.availableOne : d.seatsLeft(s.seatsLeft)}
                     </div>
                   </div>
                 </>

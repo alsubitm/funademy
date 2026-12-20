@@ -471,3 +471,27 @@
 .f-label { font-weight: 700; font-size: 14px; color: var(--ink); }
 .bk-fixed-year { margin: 0; padding: 14px 18px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bk-link { background: none; border: none; padding: 0; color: var(--blue); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; margin-inline-start: auto; }
+
+/* Visual refresh (owner, 20 Dec 2026: "booking page look"). */
+.bk-perks { list-style: none; padding: 0; margin: -24px auto 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; }
+.bk-perks li { background: #FFF7D6; border: 1px solid #FFE38A; color: var(--ink); font-weight: 700; font-size: 13.5px; padding: 7px 14px; border-radius: 999px; }
+.w-step.done .w-step-num { color: var(--green); }
+.prog-card { text-align: start; padding: 20px 20px 18px; border-top: 6px solid var(--pc, var(--blue)); }
+.prog-card h4 { font-size: 19px; }
+.prog-card .p-tag { margin: 4px 0 10px; color: var(--mut); font-size: 14px; line-height: 1.6; }
+.prog-card .p-age { display: inline-block; background: color-mix(in srgb, var(--pc, var(--blue)) 12%, #fff); color: var(--ink); padding: 3px 10px; border-radius: 999px; font-size: 12.5px; }
+.prog-card .check { inset-inline-end: 12px; inset-inline-start: auto; right: auto; top: 14px; }
+[dir='rtl'] .prog-card .check { left: 12px; }
+[dir='ltr'] .prog-card .check { right: 12px; }
+.prog-card.sel { border-top-color: var(--pc, var(--blue)); }
+.slot-where { text-align: center; font-weight: 600; color: var(--ink); background: #F4F8FF; border-radius: 12px; padding: 10px 14px; }
+.slot-item { align-items: center; }
+.slot-item .slot-time { font-size: 18px; }
+.slot-item.full { padding-block: 10px; opacity: .65; }
+.slot-item.full .slot-time { font-size: 15px; }
+@media (max-width: 600px) {
+  .w-box { padding: 28px 18px; margin-top: 28px; }
+  .w-header .w-steps { margin-bottom: 20px; }
+  .bk-perks { margin: 0 auto 18px; }
+  .bk-perks li { font-size: 12.5px; padding: 6px 11px; }
+}
