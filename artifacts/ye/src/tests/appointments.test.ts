@@ -451,6 +451,38 @@ describe('POST /svc/bookings — trial meeting reuse', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it('requires a fresh selection when an admin moves a still-future trial on the same day', async () => {
+    const { program, slot } = await createProgramWithSlot();
+    // Keep both times several days ahead, even when running near a Sunday cutoff.
+    const weekday = (new Date(Date.now() + RIYADH_OFFSET_MS).getUTCDay() + 3) % 7;
+    const original = await prisma.scheduleSlot.update({ where: { id: slot.id }, data: { weekday } });
+    const selected = nextOccurrence(original.weekday, original.time);
+    const body = bookingBody(program.id, slot.id);
+    const submit = (start: Date) => bookingsPOST(jsonReq('/svc/bookings', {
+      ...body, nextStartsAt: start.toISOString(),
+    }));
+
+    const edited = await prisma.scheduleSlot.update({ where: { id: slot.id }, data: { time: '18:00' } });
+    const updated = nextOccurrence(edited.weekday, edited.time);
+    expect(updated.getTime() - selected.getTime()).toBe(3600_000);
+    expect(selected.getTime()).toBeGreaterThan(Date.now());
+    const stale = await submit(selected);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({ error: 'slot_unavailable' });
+    expect(await prisma.booking.count({ where: { slotId: slot.id } })).toBe(0);
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockAddAttendee).not.toHaveBeenCalled();
+
+    const fresh = await submit(updated);
+    expect(fresh.status).toBe(201);
+    expect((await fresh.json()).trial.startsAt).toBe(updated.toISOString());
+    expect(await prisma.booking.findMany({
+      where: { slotId: slot.id }, select: { trialStartsAt: true },
+    })).toEqual([{ trialStartsAt: updated }]);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ attendeeEmail: body.email }));
+  });
+
   it('second booking into the same program/time reuses the event and adds the guest', async () => {
     const { program, slot } = await createProgramWithSlot();
     const expectedStart = nextOccurrence(slot.weekday, slot.time);
