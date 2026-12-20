@@ -303,8 +303,45 @@ describe('chat messages and action confirmation', () => {
     const slot = await prisma.scheduleSlot.create({ data: { programId: program.id, weekday: 1, time: '17:00', format: 'in_person', location: 'Synthetic Test Centre', capacity: 2, seatsLeft: 2 } });
     const c = await conversation(f.id);
     const input = { kind: 'book_trial' as const, studentId: child.id, programId: program.id, slotId: slot.id, idempotencyKey: `action-${RUN}-${f.id}-same-key` };
-    return { c, f, input };
+    return { c, f, input, slot };
   }
+
+  it('rejects a prepared trial when another family takes the last seat without switching weeks', async () => {
+    const { c, f, input, slot } = await trialActionFixture();
+    asFamily(f.id);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const trialStartsAt = nextOccurrence(slot.weekday, slot.time);
+      expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(1);
+      const action = await prepareChatAction(c.id, f.id, input);
+      expect(action.payload).toMatchObject({ trialStartsAt: trialStartsAt.toISOString() });
+
+      const other = await family('Last seat');
+      const { booking } = await createTrialBooking({
+        familyId: other.id, phone: other.phone, parentName: other.parentName, email: null,
+        childFirstName: 'Other child', childBirthYear: new Date().getFullYear() - 8,
+        programId: input.programId, slotId: slot.id, trialStartsAt,
+      });
+      expect((await withTrialSeats([slot]))[0].seatsLeft).toBe(0);
+      const afterKickoff = new Date(trialStartsAt.getTime() + 60_000);
+      expect((await withTrialSeats([slot], afterKickoff))[0].seatsLeft).toBe(1);
+
+      const response = await confirmPOST(request('', 'POST', { confirm: true }), actionParams(c.id, action.id));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'slot_full' });
+      expect(await prisma.chatActionAudit.findUniqueOrThrow({ where: { id: action.id } })).toMatchObject({
+        status: 'failed', errorCode: 'slot_full', result: null,
+        payload: { trialStartsAt: trialStartsAt.toISOString() },
+      });
+      // Query every date so a silent fallback to another week also fails.
+      expect(await prisma.booking.findMany({
+        where: { programId: input.programId },
+        select: { id: true, phone: true, slotId: true, trialStartsAt: true },
+      })).toEqual([{ id: booking.id, phone: other.phone, slotId: slot.id, trialStartsAt }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('keeps the checked trial date when kickoff passes during the seat lookup', async () => {
     const { c, f, input } = await trialActionFixture();
