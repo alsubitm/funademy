@@ -64,7 +64,9 @@ export const SETTING_DEFS = {
   'offer.siblingDiscountPct': { group: 'offer', label: 'خصم الإخوة على رسوم الحصص (٪)', kind: 'int', min: 0, max: 50, public: true, default: () => OFFER.siblingDiscountPct },
   // Owner, 20 Dec 2026: first checkout shows the original monthly price crossed
   // out with a discount code applied automatically, down to each group's price.
-  'offer.welcomeOn': { group: 'offer', label: 'إظهار السعر الأصلي وكود الخصم في أول دفعة', help: 'في صفحة الدفع لأول تسجيل: يظهر السعر الأصلي مشطوباً ثم يُطبّق كود الخصم تلقائياً حتى سعر المجموعة. التجديد الشهري بدون كود.', kind: 'bool', public: false, default: () => true },
+  // Owner, 27 Dec 2026: OFF, before it ever went live. Bank promo codes cannot be
+  // combined with another coupon, and the crossed-out price must be a real one.
+  'offer.welcomeOn': { group: 'offer', label: 'إظهار السعر الأصلي وكود الخصم في أول دفعة', help: 'في صفحة الدفع لأول تسجيل: يظهر السعر الأصلي مشطوباً ثم يُطبّق كود الخصم تلقائياً حتى سعر المجموعة. التجديد الشهري بدون كود.', kind: 'bool', public: false, default: () => false },
   'offer.listPriceSar': { group: 'offer', label: 'السعر الأصلي الشهري قبل الخصم (ريال)', help: 'يظهر مشطوباً في أول دفعة فقط. يجب أن يكون سعراً حقيقياً.', kind: 'int', min: 1, max: 100000, public: false, default: () => 2680 },
   'offer.welcomeCode': { group: 'offer', label: 'اسم كود الخصم التلقائي', help: 'يظهر للأهالي في صفحة الدفع والإيصال.', kind: 'text', max: 24, public: false, default: () => 'WELCOME' },
   'offer.termAr': { group: 'offer', label: 'وصف الفصل الدراسي (عربي)', kind: 'textarea', max: 300, public: true, default: () => OFFER.ar.term },
