@@ -85,7 +85,15 @@ afterAll(async () => {
 afterEach(() => cookieJar.clear());
 
 describe('WELCOME code at the first checkout', () => {
-  it('is on by default: 2,680 crossed out, WELCOME takes it to the group price, kit and sibling rules unchanged', async () => {
+  it('is off by default: plain group prices, no code and no crossed-out price', async () => {
+    const cart = await priceCart(familyId, [{ studentId: kids[0], courseRunId: onlineRunId }]);
+    expect(cart.promoCode).toBeNull();
+    expect(cart.promoSar).toBe(0);
+    expect(cart.items[0]).toMatchObject({ listSar: 1380, promoSar: 0, baseSar: 1380, kitSar: 570, totalSar: 1950 });
+  });
+
+  it('when the owner switches it on: 2,680 crossed out, WELCOME takes it to the group price, kit and sibling rules unchanged', async () => {
+    await setWelcome(true);
     const cart = await priceCart(familyId, kids.map((studentId) => ({ studentId, courseRunId: onlineRunId })));
     expect(cart.promoCode).toBe('WELCOME');
     expect(cart.items.map((i) => ({ list: i.listSar, promo: i.promoSar, base: i.baseSar, kit: i.kitSar, total: i.totalSar }))).toEqual([
